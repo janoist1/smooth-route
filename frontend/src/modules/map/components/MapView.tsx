@@ -9,6 +9,7 @@ import { pathMidpoint } from '../segments/geometry'
 import type { Bounds, RoadSegment } from '../segments/types'
 import { isNarrowScreen } from '../screen'
 import PointDetailCard from './PointDetailCard'
+import { useViewer } from '../../auth'
 import SegmentDetailCard from './SegmentDetailCard'
 import SegmentLayer from './SegmentLayer'
 import MapStyleSwitcher from './MapStyleSwitcher'
@@ -163,6 +164,7 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     segmentFocus,
     selectSegment,
   } = useRoadSegments()
+  const { isAdmin } = useViewer()
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark')
   // One canvas for every vector layer (segments, dots, route). The tolerance
   // widens the hit area so thin road lines can be tapped on a phone.
@@ -175,8 +177,11 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
   // Which layers this zoom shows: grid (overview) -> road segments -> + frame dots.
   const layers = layersForZoom(viewport.zoom, segmentsSupported)
   // Below the dot zoom, frames only appear around the selected segment.
-  const dots = layers.frames ? points : layers.segments && selectedSegment ? segmentFrames : []
-  const pointCardOpen = Boolean(selectedPointDetail || loadingDetail)
+  // Frame dots open the photo card: insiders only (owner, 2026-12-02). The
+  // public map shows road segments; we do not show photos to visitors.
+  const dots = !isAdmin ? []
+    : layers.frames ? points : layers.segments && selectedSegment ? segmentFrames : []
+  const pointCardOpen = isAdmin && Boolean(selectedPointDetail || loadingDetail)
 
   // Keyboard: Escape closes the open card (point card first, then segment).
   useEffect(() => {

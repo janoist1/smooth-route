@@ -5,6 +5,7 @@ import { useRoadSegments } from '../segments/hooks'
 import { rqiLabelHu } from '../segments/labels'
 import { layersForZoom, segmentOpacity } from '../segments/style'
 import { isCompactScreen } from '../screen'
+import { useViewer } from '../../auth'
 import './roadCards.css'
 
 const roadColor = (color: string) => ({ '--road-color': color }) as React.CSSProperties
@@ -42,6 +43,7 @@ const LineSample: React.FC<{ opacity: number; dashed?: boolean }> = ({ opacity, 
  * screen (it starts collapsed on both).
  */
 export const MapLegend: React.FC = () => {
+  const { isAdmin } = useViewer()
   const { viewport, routePoints } = useMap()
   // null = no choice made yet: open where there is room, and step aside while
   // a planned route's summary fills the left column. A click settles it.
@@ -91,7 +93,7 @@ export const MapLegend: React.FC = () => {
                 <span>szaggatott: alacsony (kevés vagy ellentmondó kép)</span>
               </div>
               <div style={{ marginTop: 4 }}>
-                {layers.frames
+                {layers.frames && isAdmin
                   ? 'A pontok az egyes képkockák – koppints rájuk a fotóért.'
                   : 'Koppints egy útszakaszra a részletekért.'}
               </div>
@@ -100,7 +102,9 @@ export const MapLegend: React.FC = () => {
             <div data-testid="legend-overview">
               {layers.grid
                 ? 'Áttekintő nézet: a négyzetek színe a terület átlagos útminősége. Nagyíts rá az egyes utakért.'
-                : 'A pontok az egyes képkockák – koppints rájuk a fotóért.'}
+                : isAdmin
+                  ? 'A pontok az egyes képkockák – koppints rájuk a fotóért.'
+                  : 'Koppints egy útszakaszra a részletekért.'}
             </div>
           )}
 
