@@ -59,6 +59,28 @@ than the image quality.
 2. **Without a spare phone:** an SJ4000 in no-link mode, or the 5k Ft ESP32-S3 as an experiment.
 3. **Later:** the DJI Osmo Action stays the clean "phone = brain" option once it is worth the money.
 
+**SJCAM SJ4000 with our own firmware (T-119, 2026-12-02).** The owner likes both the
+spare-phone idea and an SJ4000 running our own software.
+- **"SJ4000" is several different cameras.** Check the board before buying, because the product name proves nothing:
+  - The current **SJ4000 Air** (18,780 Ft): Allwinner V3 SoC, GC4653 sensor, ST7789V display, modified Android 4.4.
+  - Older SJ4000 / SJ4000 WiFi units: Novatek NT9665X, a different firmware format.
+- **Custom firmware exists for the Air:** [keowu/sjcam "Lelouch"](https://github.com/keowu/sjcam) (2026). It replaces the camera's main program (`sdv`) and supports:
+  - camera preview;
+  - Wi-Fi hotspot control;
+  - **Wi-Fi station mode**, so the camera could join the phone's hotspot;
+  - its own UI on the 320×240 screen.
+  - **Flashing:** with LiveSuit over USB, or through the camera's unauthenticated OTA upload (CVE-2026-52656).
+  - **Risk:** a bad image can brick the camera.
+  - **Licence:** the project has **no licence** and links against proprietary SJCAM/Allwinner libraries. So it is fine as a guide for our own cameras, but we may not copy its code into this repo or ship it to volunteers.
+  - Still capture on command is not listed. Only preview frames are, which would need more reversing.
+- **Even without custom firmware the stock Air can be controlled over its Wi-Fi.** The proprietary SJCAM Zone protocol (TCP 6666) is reverse-engineered: a Python client can take photos, start and stop recording, and list or download files. A native phone app (not a web page) could use it.
+- **Bluetooth:** the research mentions only Wi-Fi.
+- **Suggested path:**
+  1. Buy one SJ4000 Air and confirm the chipset.
+  2. Test image quality at speed, with video and photo modes on stock firmware.
+  3. Try the Wi-Fi control from a laptop.
+  4. Only if that falls short, our own firmware on that one unit.
+
 **Open points (unverified).** Two DJI questions are still open:
 - **Media download:** can the DJI protocol download media over Wi-Fi, or is it the SD card or USB after the drive?
 - **Photo interval:** does it offer a photo interval or timelapse, or should frames be extracted from video by distance? For video, lock a fast shutter (Pro mode) against motion blur.
