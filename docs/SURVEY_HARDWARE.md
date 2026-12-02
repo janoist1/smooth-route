@@ -1,0 +1,87 @@
+# Own survey hardware mounted outside the car (T-115)
+
+*Research 2026-12-02 (Codex, web sources; prices are Nov/Dec 2026 listings, before
+tax and shipping). The owner's idea: besides the phone app, a device mounted at the
+front of the car. The phone kit itself is in [IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#own-capture--community-the-target-t-110).
+Not legal advice.*
+
+## Short answer
+
+- **First own device: a dual-view camera box (~€800).** It has one forward camera
+  like our Street View frames, one downward camera for crack/patch detail, and IMU
+  plus GNSS, all time-synchronised. The GNSS course gives the travel direction of
+  every frame, which is what per-side quality needs ([ROAD_SIDES.md](ROAD_SIDES.md)).
+- **An outside mount alone does not measure roughness (IRI).** Body or wheel
+  accelerometers measure how the *car* responds. A Raspberry Pi vibration box
+  (~€140 of parts) matched a reference profiler about as well as a phone did
+  (R² 0.78–0.82, [Iowa report](https://www.intrans.iastate.edu/wp-content/uploads/2023/12/smartphone-based_road_performance_data_collection_tool_t2.pdf)).
+  So it adds little over the phone for roughness.
+- **Real roughness needs an inertial profiler.** That means a fast laser height
+  sensor and an accelerometer on one rigid beam (ASTM E950 principle), at
+  ~€2,000–2,700 in parts and months of work. Hobby rangefinders are too coarse:
+  TFmini-S ±60 mm, VL53L4CD ±8 %, and ultrasonic sensors at 7 Hz. An industrial
+  laser such as Micro-Epsilon optoNCDT 1220 (2 kHz, from ~€470) is the realistic
+  candidate.
+- **Volunteers get the phone kit**, or a light camera on a quick-release mount.
+  Beams, knuckle sensors and bolted brackets stay on a project car.
+
+## Concepts
+
+| Concept | Parts (EUR) | Measures | Effort | Mounting / legal risk |
+|---|---|---|---|---|
+| Volunteer kit | phone 0, mount 35, power 25, misc 10 → **~70** | Street-View-like images, phone vibration | days | lowest |
+| **Dual-view box** | Pi 5 125, 2× Pi Global Shutter camera 120, lenses 80, u-blox M9N + antenna 100, IMU/MCU 50, storage 50, 12 V power 50, IP66 case + cables 100, mount + safety restraint 100 → **~775** | forward + downward images, vibration, GNSS course | weeks | moderate, depends on the car |
+| Front inertial profiler | industrial laser 800–1,500, Pi 125, ADXL355 150, GNSS 100, acquisition 100, wheel encoder 250, beam 300, case/power 150 → **~2,000–2,700** | longitudinal profile → IRI, after validation | months | highest |
+
+## Key engineering facts
+
+**Cameras**
+- At 50–90 km/h the road moves 14–25 mm in 1 ms. Detail shots need exposures of about 200 µs and enough light.
+- A global shutter avoids row skew. Pi Global Shutter: 1456×1088, up to 60 Hz, exposure down to 30 µs.
+- A 3 m wide footprint at 600 px is 5 mm/pixel. Keep the native resolution for cracks.
+- Matching our model: the forward camera at pitch about −20°, heading along the road. Matching the pitch alone does not prove the domain matches, so validate as in [IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#before-any-mapillary-score-reaches-the-map).
+- Start in daylight. Night needs synchronised LED strobes, because the Pi camera has an IR-cut filter. Fit a hood and a replaceable window; later add cleaning.
+
+**GNSS**
+- **Accuracy:** a phone is about 4.9 m, u-blox M9N 1.5–2 m CEP, F9P RTK about 1 cm.
+- **Travel direction:** the course comes from motion and is unreliable near standstill.
+- **RTK in Hungary:** GNSSnet.hu sells NTRIP. Its linked tariff is about €33 to register, €98 for 30 survey days or €407 a year, plus VAT and mobile data. An F9P starter kit is about €211. Needed only for lane assignment.
+
+**Timing and power**
+- **Timing:** GNSS PPS → MCU timer → camera trigger. Timestamp IMU data-ready events, not their USB arrival. Target under 1 ms uncertainty.
+- **Power:** an automotive 12 V converter with fuse, reverse-polarity and load-dump protection.
+- **Enclosure:** IP66/67. Watch the Pi's 0–70 °C range in winter.
+
+**Compute.** Pi 5 is enough as the logger. Jetson Orin Nano (~€366) only if onboard
+inference is ever needed. An ESP32 can serve as the timing/IMU co-processor.
+
+## Mounting and law (Hungary)
+
+- **Mount options:**
+  - **Tow-eye adapter:** the stiffest; needs the car-specific thread and an anti-rotation restraint.
+  - **Plate frame:** convenient, but the plastic flexes and it risks covering the plate.
+  - **Bumper or grille clamp, magnets, vacuum mounts:** quick, but the stiffness varies. Always add an independent safety restraint.
+- **Rules to respect:**
+  - The number plate must stay readable and uncovered: KRESZ §5(5).
+  - No injury-causing projections: 6/1990 KöHÉM §9(2).
+  - Lights must stay clear: §37.
+  - No confusing markings near the plate: §97.
+  - UNECE R26 covers external projections.
+- **Open questions:**
+  - Whether a bolted bracket counts as an *alteration* that needs an inspection (5/1990 KöHÉM) is unverified. Ask for a classification with the actual drawing and car.
+  - Insurance cover for a detached device is unverified. Ask the insurer.
+- **Privacy:** GDPR as for the phone. Blur before storing durably ([IMAGERY_SOURCES.md](IMAGERY_SOURCES.md)).
+
+## Proposed test plan (before spending more)
+
+1. **Bench.** Check exposure, timestamps, dropped frames, mount vibration and sealing.
+2. **Paired drives.** Phone and box record together, in both directions, on a mixed 20–50 km loop, several times.
+3. **Blind comparison.** Compare the usable-frame rate, how visible defects are, the RQI error on held-out frames, and repeatability. Build further only with a pre-agreed gain, e.g. +10 percentage points of usable frames or −20 % error.
+
+## Prior art
+
+- **[ARRB Hawkeye 1000](https://arrbsystems.com/wp-content/uploads/2023/09/PB_H1000.pdf):** a detachable profiling beam with lasers, accelerometers and an encoder.
+- **[StreetScan](https://www.countyofessex.ca/news/posts/vehicle-mounted-technology-used-to-assess-essex-county-roads/):** roof and rear-bumper cameras on a hatchback.
+- **[Pavemetrics LCMS](https://www.pavemetrics.com/wp-content/uploads/2026/01/LCMS_Texture.pdf):** laser and camera profilers for highway-speed texture.
+- **[BME](https://www.isprs.org/proceedings/XXXVII/congress/5_pdf/156.pdf):** a downward camera with a projected laser; Hungarian precedent.
+- **Phone systems:** Roadroid, RoadBotics, Vialytics, Vaisala, and the open-source [RoadLab Pro](https://github.com/WorldBank-Transport/RoadLab-Pro).
