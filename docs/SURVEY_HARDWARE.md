@@ -45,6 +45,20 @@ than the image quality.
 - a small **native iOS app** (Core Bluetooth). It can reuse the protocol logic of the DJI demo or of Open GoPro;
 - **or no link at all for the first test:** the camera records video on its own, the phone records the tier-1 trace, and we match them by time afterwards. Clocks are synced once with a visible cue.
 
+**Budget options.** The owner said 70k Ft is too much (checked 2026-12-02).
+- **Used market (hardverapro.hu) is barely cheaper:** an Osmo Action 3 is 60,000 Ft, a GoPro HERO 8 is 60–72k Ft, and HERO 8 is not Open GoPro.
+
+| Option | Cost | Link to the phone | Image quality | Note |
+|---|---|---|---|---|
+| **A spare old smartphone at the front** | **0 Ft** + case/mount ~5–10k Ft | **none needed**: it runs our web page in a "camera mode" with its own GPS and clock, and frames are paired with the main phone by time | best per forint (real phone camera, fast exposure in daylight) | first choice if a spare phone exists; watch heat, rain and a secure mount |
+| SJCAM SJ4000 Air / WiFi | 18,780 / 21,580 Ft | no BLE; SJ4000 WiFi has a reverse-engineered Wi-Fi HTTP API ([Zsub/SJCam-API](https://github.com/Zsub/SJCam-API)). An HTTPS web page cannot call the camera's plain-HTTP API (mixed content) | Full HD, waterproof case included | no-link mode: video on SD, synced by time afterwards |
+| DIY ESP32-S3 + OV5640 module | ~4,850–5,650 Ft at HESTORE (in stock in HU), + case + power | BLE 5 + Wi-Fi + microSD, our own firmware, full control | 1/4" 5 MP rolling shutter: **untested at road speed** | cheapest with a real link; BLE from an iPhone still needs a native app |
+
+**Recommendation on a budget:**
+1. **Pilot:** a spare phone at the front, with no Bluetooth needed.
+2. **Without a spare phone:** an SJ4000 in no-link mode, or the 5k Ft ESP32-S3 as an experiment.
+3. **Later:** the DJI Osmo Action stays the clean "phone = brain" option once it is worth the money.
+
 **Open points (unverified).** Two DJI questions are still open:
 - **Media download:** can the DJI protocol download media over Wi-Fi, or is it the SD card or USB after the drive?
 - **Photo interval:** does it offer a photo interval or timelapse, or should frames be extracted from video by distance? For video, lock a fast shutter (Pro mode) against motion blur.
