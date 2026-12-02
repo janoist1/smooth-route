@@ -158,12 +158,16 @@ read-only deploy (`PUBLIC_READ_ONLY`), and reads only the pre-built
 type RoadSegment {
   id: ID!                   # "<osmWayId>:<pieceIndex>", stable across rebuilds
   path: [[Float!]!]!        # [[lat, lng], ...]
-  rqi: Int                  # RQI level, 5 = Kiváló … 2 = Rossz (see "The RQI scale" below)
+  rqi: Int                  # canonical RQI level, including human-only levels
   score: Float              # aggregated continuous score, same scale
   pBad: Float               # 0–1, mean P(bad) of the frames
   confidence: Float!        # 0–1, after the image-age factor
   confidenceLevel: String!  # "high" | "medium" | "low"
   nImages: Int!
+  humanChecked: Boolean!    # displayed grade comes from usable human-labelled frames
+  nHumanLabels: Int!
+  modelScore: Float         # original model aggregate; null for non-admins
+  modelRqi: Int             # original model grade; null for non-admins
   lengthM: Float!
   roadName: String          # OSM name, else ref
   highway: String           # OSM highway class
@@ -175,7 +179,7 @@ type RoadSegment {
 type RouteQuality {
   totalLengthM: Float!
   coveredLengthM: Float!    # = sum(lengthByRqi)
-  lengthByRqi: [Float!]!    # metres per class, BEST FIRST: Kiváló, Jó, Közepes, Rossz
+  lengthByRqi: [Float!]!    # metres per class, BEST FIRST: all canonical levels, including Nagyon rossz
   meanScore: Float          # length-weighted, on the score scale; null if nothing covered
   impactScore: Float        # speed-weighted impact, lower is better (see Routes)
   worstSegments: [RoadSegment!]!
@@ -197,6 +201,15 @@ segments per call (best-supported first). Geometry is simplified with
 from zoom 18. Unmeasured geometry is stored for matching but excluded from
 this map query, so returned `rqi` / `score` are in practice never null.
 
+- `humanChecked` / `nHumanLabels` — human labels override the model only on
+  the segment their usable, scored frames snap to (the same frame set as
+  `segmentFrames`). `score` is the mean `training_data.manual_rqi`; `rqi` is
+  `SCALE.nearest(score)` on the canonical scale, without model cut-points.
+  Checked segments have `confidence = 1`, `confidenceLevel = "high"` and no
+  confidence reason, even with one frame; the unlabelled-area cap never applies.
+  `pBad` is null on checked segments. `modelScore` / `modelRqi` retain the
+  model-only estimate and resolve to null for visitors. The segment card marks
+  human verification publicly and shows the model comparison only to admins.
 - `confidenceReason` — the factor of the confidence formula that limits it
   most (the smallest of the four factors); `few_images` whenever the segment
   has fewer than `min_images` frames; `unlabelled_area` when the
@@ -224,7 +237,8 @@ are stored (default/minimum 30 m = twice the 15 m match radius).
 - `meanScore` is the length-weighted mean of the segments' `score` over the
   covered part; `null` when `coveredLengthM` is 0.
 - `meanRqi` classifies the unrounded mean using the segment cut-points, so
-  the route badge agrees with segment colours; `null` without coverage.
+  the route badge agrees with segment colours; a mean nearest to a human-only
+  level outside the model range uses that canonical level. `null` without coverage.
 - `worstSegments`: up to 5, **worst first**, **excluding
   `confidenceLevel = "low"`**, only segments the route really runs along
   (≥ 25 m, or half of a shorter segment). Same `id`s as `roadSegments`.
@@ -273,7 +287,7 @@ to one gives `Point.segmentId = null`; they cannot become a detail card.
   segment's **newest** capture month (no age factor when unknown).
 - `confidenceLevel`: `high` ≥ `confidence.high`, `medium` ≥
   `confidence.medium`, else `low`; fewer than `min_images` frames is always
-  `low` (the class is still reported).
+  `low` (the class is still reported), except human-checked segments.
 - `unlabelled_area` (`radius_km` 3, `cap_level` medium): a segment with no
   human-labelled frame within the radius is capped at the top of that level —
   a product honesty rule, not a fitted factor (measured: distance to labels does
@@ -305,7 +319,8 @@ is an error, not a silent default. Stored values were converted by Alembic
 - Table `road_segments` (Alembic `0005`, additive): `id`, `osm_way_id`,
   `piece_index`, `geom` (LineString 4326, GiST), `length_m`, `road_name`,
   `highway`, `n_images`, `score`, `rqi`, `p_bad`, `confidence`,
-  `unlabelled_area` (`0007`), `capture_date_min/max`, `updated_at`. Derived data —
+  `unlabelled_area` (`0007`), `human_checked`, `n_human_labels`, `model_score`,
+  `model_rqi` (`0011`), `capture_date_min/max`, `updated_at`. Derived data —
   safe to rebuild. Measured pieces and unmeasured pieces within the configured
   neighbourhood are stored. `osm_way_id` is the smallest OSM way id of the stitched road.
 - Builder: `cd backend && ../.venv/bin/python scripts/build_segments.py` (writes)
@@ -330,11 +345,23 @@ is an error, not a silent default. Stored values were converted by Alembic
   finished analysis job rebuilds all of them (`services/tasks.py`). Best
   effort — if Overpass is unreachable for a new area the refresh is logged and
   skipped, the job still succeeds, and the next builder run catches up.
+- Label writes (`quickLabel`, `undoQuickLabel`, `saveTrainingData`,
+  `deleteTrainingData`) call `refresh_segments_for_labels` before commit.
+  It finds the owning segment(s), reloads their exact usable frames and updates
+  only their aggregates under the builder's advisory lock. No OSM request or
+  geometry rebuild; label and segment updates commit or roll back together.
+  Removing the final label restores the model estimate and confidence rules.
+  On map return, the frontend waits for the label outbox, then refetches the
+  layer and selected segment's frames; the layer response updates the card.
 - Publishing: `scripts/publish.py` full-replaces `road_segments` on the target
   together with `street_view_images` (`--dry-run` reports without touching
   the target). This includes the bounded null-score neighbours needed by
   public `routeQuality`; dropping them would restore false parallel-road coverage.
-  Run the builder before publishing.
+  Run the builder before publishing. `SEGMENT_COLUMNS` derives from the ORM,
+  so all `0011` columns are copied; raw training labels remain local. For the
+  first upgrade, migrate the local source (`alembic upgrade head`) and run
+  `scripts/build_segments.py --offline` to apply existing labels. Then use the
+  normal owner-approved publish flow (target migrations run automatically).
 
 **Attribution (required).** The geometry is © OpenStreetMap contributors,
 ODbL. Any map that draws `RoadSegment.path` must show
@@ -421,18 +448,25 @@ Resolvers in `app/graphql/label_queue.py`, selection logic in
 screen is `/training/quick`; the model guess is hidden until a frame is rated.
 
 `labelQueue(strategy: LabelQueueStrategy = MIXED, limit: Int = 20,
-excludeIds: [Int!], segmentId: ID)` optionally targets one map segment.
-With `segmentId`, it uses `segment_read.frame_ids_on_segment` (and its shared
-`match_frames_to_segment` rule), serving only that segment's scored, usable
-frames with images on disk. Unlabelled frames come first, then already-labelled
-frames for blind relabelling; each group is ordered by descending model
-uncertainty, with frame id breaking ties. Only exact `excludeIds` are removed:
-nearby labels, adjacent frames and repeat panoramas do not thin this explicit
-review queue. This scope overrides `strategy`; without it all strategies below
-are unchanged. Missing/unmeasured segments yield an empty queue, never a fallback.
-The result's nullable `segment { id roadName totalFrames }` supplies the header;
-`totalFrames` counts all available segment frames before `excludeIds` and `limit`.
-This remains admin-only and absent from the public read schema.
+excludeIds: [Int!], segmentId: ID, dense: Boolean = false)` optionally targets
+one map segment. With `segmentId`, it uses `segment_read.frame_ids_on_segment`
+(and its shared `match_frames_to_segment` rule): only that segment's scored,
+usable frames, ordered along it, with images on disk. By default it serves
+about one frame per `label_queue.DUP_RADIUS_M` (50 m). Existing human-labelled
+usable frames on the same segment cover their neighbourhood, including when
+an already-labelled image is missing on disk. Held/skipped `excludeIds` also
+reserve their neighbourhood during refills. `dense: true` retains all available
+frames, including labels for blind relabelling, in segment order; only exact
+`excludeIds` are then removed. This scope overrides `strategy`; without a
+`segmentId` all strategies below are unchanged and `dense` has no effect.
+Missing/unmeasured segments yield an empty queue, never a fallback.
+
+The nullable `segment { id roadName totalFrames sampledFrames spacingM }`
+supplies the header: `totalFrames` counts usable segment frames available on
+disk, `sampledFrames` counts the sample before client exclusions and `limit`,
+and `spacingM` is 50 (0 in dense mode). Counts reflect current labels and may
+fall during the session. This remains admin-only and absent from the public
+read schema.
 
 | `labelQueue` strategy | Serves |
 |---|---|

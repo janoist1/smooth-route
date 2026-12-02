@@ -29,7 +29,7 @@ const LABEL_QUEUE = gql(`
   query LabelQueue($strategy: LabelQueueStrategy!, $limit: Int!, $excludeIds: [Int!], $segmentId: ID) {
     labelQueue(strategy: $strategy, limit: $limit, excludeIds: $excludeIds, segmentId: $segmentId) {
       strategy
-      segment { id roadName totalFrames }
+      segment { id roadName totalFrames sampledFrames spacingM }
       items {
         id
         imageUrl

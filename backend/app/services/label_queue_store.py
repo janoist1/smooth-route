@@ -38,6 +38,7 @@ from app.core.rqi_scale import SCALE, SEVERITY
 from app.core.timeutil import utcnow
 from app.services import label_queue as lq
 from app.services.segment_aggregation import frame_usable
+from app.services.road_segments import refresh_segments_for_labels
 from app.services.sv_client import is_google_pano
 
 SCORE_CACHE_FIELDS = ["image_filename", "score", "p_bad", "model_version"]
@@ -292,11 +293,13 @@ def build_recheck(db: Session, limit: int, exclude_ids: Iterable[int] = ()):
     return result, info, cut_points()
 
 
-def build_segment(db: Session, segment_id: str, limit: int, exclude_ids: Iterable[int] = ()):
-    """Read the map's exact frame set, including labels, without spatial thinning."""
+def build_segment(db: Session, segment_id: str, limit: int, exclude_ids: Iterable[int] = (),
+                  *, dense: bool = False):
+    """Read the map's usable frames, then sample them in segment order."""
     from app.services.segment_read import frame_ids_on_segment
 
-    matched = set(frame_ids_on_segment(db, segment_id))
+    matched = frame_ids_on_segment(db, segment_id)
+    matched_ids = set(matched)
     row = db.execute(text("SELECT road_name FROM road_segments WHERE id = :id"),
                      {"id": segment_id}).first()
     labelled_names = {name for (name,) in db.execute(text(
@@ -305,10 +308,15 @@ def build_segment(db: Session, segment_id: str, limit: int, exclude_ids: Iterabl
     cache = load_score_cache()
     frames: list[lq.Frame] = []
     labelled_ids: set[int] = set()
+    labelled_positions: list[tuple[float, float]] = []
     info: dict[int, FrameInfo] = {}
     for (fid, url, lat, lon, heading, pitch, pano, cdate, score, p_bad) in _frame_rows(db):
         name = _filename(url)
-        if fid not in matched or not name or name not in files:
+        if fid not in matched_ids or not name:
+            continue
+        if name in labelled_names:
+            labelled_positions.append((lat, lon))
+        if name not in files:
             continue
         score, p_bad = _float(score), _float(p_bad)
         if score is None and name in cache:
@@ -320,8 +328,14 @@ def build_segment(db: Session, segment_id: str, limit: int, exclude_ids: Iterabl
         if name in labelled_names:
             labelled_ids.add(fid)
     cuts = cut_points()
-    result = lq.build_segment_queue(frames, labelled_ids, limit, cuts, exclude_ids)
-    return result, info, cuts, row[0] if row else None, len(frames)
+    by_id = {f.id: f for f in frames}
+    frames = [by_id[fid] for fid in matched if fid in by_id]
+    # Count the sample before client exclusions and pagination for the header.
+    sampled = lq.build_segment_queue(frames, labelled_ids, 0, cuts, dense=dense,
+                                     labelled_positions=labelled_positions).eligible
+    result = lq.build_segment_queue(frames, labelled_ids, limit, cuts, exclude_ids, dense=dense,
+                                    labelled_positions=labelled_positions)
+    return result, info, cuts, row[0] if row else None, len(frames), sampled
 
 
 def build(db: Session, strategy: str, limit: int, exclude_ids: Iterable[int] = ()):
@@ -533,6 +547,7 @@ def save_quick_label(db: Session, point_id: int, rqi: int, *,
         row.manual_rqi = float(rqi)
         row.meta_data = meta  # new dict: JSON column change detection
         row.updated_at = now
+    refresh_segments_for_labels(db, [name])
     db.commit()
     return name
 
@@ -569,6 +584,7 @@ def undo_quick_label(db: Session, point_id: int) -> bool:
                 meta.pop("relabel_history")
         row.meta_data = meta
         row.updated_at = utcnow()
+    refresh_segments_for_labels(db, [name])
     db.commit()
     return True
 

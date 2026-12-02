@@ -80,7 +80,19 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           )}
         </div>
 
-        {segment.pBad != null && (
+        {segment.humanChecked && (
+          <div data-testid="segment-human-checked">
+            Ember által ellenőrzött ({segment.nHumanLabels} kép)
+          </div>
+        )}
+        {segment.humanChecked && isAdmin && !loading && segment.modelRqi != null && (
+          <div className="road-card__dim" data-testid="segment-model-estimate">
+            Modell becslése: {rqiLabelHu(segment.modelRqi)}
+            {segment.modelScore != null && ` (${formatScore(segment.modelScore)})`}
+          </div>
+        )}
+
+        {!segment.humanChecked && segment.pBad != null && (
           <div data-testid="segment-pbad">
             <div className="road-card__row road-card__dim">
               <span>Rossz út valószínűsége</span>
@@ -113,7 +125,9 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
             </span>
           </div>
           <div className="road-card__dim" style={{ marginTop: 2 }}>
-            {confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
+            {segment.humanChecked
+              ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
+              : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
           </div>
         </div>
 

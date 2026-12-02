@@ -71,6 +71,8 @@ class LabelQueueSegment:
     id: strawberry.ID
     road_name: Optional[str]
     total_frames: int
+    sampled_frames: int
+    spacing_m: float
 
 
 @strawberry.type
@@ -181,20 +183,24 @@ class LabelQueueQuery:
         limit: int = 20,
         exclude_ids: Optional[List[int]] = None,
         segment_id: Optional[strawberry.ID] = None,
+        dense: bool = False,
     ) -> LabelQueueResult:
         """Next frames worth labelling. ``excludeIds``: frames the client
         already holds (queued / skipped / just rated) — never returned, and
         their near-duplicates are not served either. With ``segmentId``, use
-        the map's exact usable frame set, unlabelled first, without thinning."""
+        the map's usable frames in segment order, sampled every DUP_RADIUS_M;
+        ``dense`` retains all frames for explicit rechecking."""
         from app.services import label_queue_store as store
 
         db = get_db_session()
         segment = None
         try:
             if segment_id is not None:
-                result, info, cuts, name, count = store.build_segment(
-                    db, str(segment_id), limit, exclude_ids or ())
-                segment = LabelQueueSegment(id=segment_id, road_name=name, total_frames=count)
+                result, info, cuts, name, count, sampled = store.build_segment(
+                    db, str(segment_id), limit, exclude_ids or (), dense=dense)
+                segment = LabelQueueSegment(id=segment_id, road_name=name, total_frames=count,
+                                            sampled_frames=sampled,
+                                            spacing_m=0.0 if dense else lq.DUP_RADIUS_M)
             else:
                 result, info, cuts = store.build(db, strategy.value, limit, exclude_ids or ())
             total, today = store.label_counts(db)
