@@ -725,6 +725,28 @@ disagree with their neighbours more than clear ones, and they are rare. The segm
 median already absorbs them. The CSV (`ml/cache/occlusion.csv`) stays available as
 a feature if a later model wants it.
 
+## Era 20 — Claude as a blind labeller (T-125, 2026-12-02)
+
+**Question.** Owner: "why should I label? you or Codex can." A Claude subagent
+(Opus 5.5) rated 92 owner-labelled frames blind, stratified 44 Budapest / 48
+elsewhere and over classes 2–5. It saw only the TrainingGuide scale and contact
+sheets: no labels, no model scores. Half steps were allowed.
+
+| Subset | n | QWK vs owner | MAE | Same class |
+|---|---|---|---|---|
+| All | 92 | 0.371 | 0.74 | 39 % |
+| Budapest | 44 | −0.076 | 0.89 | 34 % |
+| Elsewhere | 48 | 0.678 | 0.60 | 44 % |
+
+The AI compresses everything into 3.5–4.5: of the owner's 5s, 17 of 24 got 4, and
+the owner's 2s spread over 2–4. The live model reaches spatial-CV QWK 0.774
+(Budapest 0.62), so the AI is far worse, and in Budapest no better than chance.
+This matches Codex in Era 15 (Budapest QWK 0.26).
+
+**Decision.** AI labels do not replace the owner's labels and must not enter
+training. On the Károly körút frames the AI said 4.0 on average, agreeing with
+the owner's impression. With this compression, though, that is no evidence.
+
 ## Lessons
 
 1. **With little data the recipe matters, not model size** — the same backbone gave
