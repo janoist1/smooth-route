@@ -136,6 +136,7 @@ const routeAlt = (index: number, lat: number, extra: Record<string, unknown>) =>
   coverage: 0,
   isFastest: false,
   isSmoothest: false,
+  smoothestConfident: false,
   points: [
     { lat, lng: BALATON.lng - 0.05, __typename: 'RouteStep' },
     { lat, lng: BALATON.lng + 0.05, __typename: 'RouteStep' },
@@ -145,6 +146,8 @@ const routeAlt = (index: number, lat: number, extra: Record<string, unknown>) =>
     coveredLengthM: 0,
     lengthByRqi: [0, 0, 0, 0, 0],
     meanScore: null,
+    meanRqi: null,
+    impactScore: null,
     __typename: 'RouteQuality',
   },
   __typename: 'RouteAlternative',
@@ -161,7 +164,9 @@ test('route planner: alternatives, selection and quality summary', async ({ page
       smoothestIndex: 1,
       routes: [
         routeAlt(0, BALATON.lat, { isFastest: true }),
-        routeAlt(1, BALATON.lat + 0.01, { isSmoothest: true }),
+        // Confident (enough coverage): shown first. An unconfident winner is
+        // only badged "Legsimább?" and the fastest stays selected.
+        routeAlt(1, BALATON.lat + 0.01, { isSmoothest: true, smoothestConfident: true }),
       ],
       __typename: 'RouteAlternatives',
     },
@@ -190,7 +195,7 @@ test('route planner: alternatives, selection and quality summary', async ({ page
     destination: 'Balatonfüred',
   })
 
-  // Both alternatives, badged; the smoothest one is selected by default.
+  // Both alternatives, badged; the confident smoothest one is selected by default.
   const alternatives = page.getByRole('region', { name: 'Útvonal-változatok' })
   const fastest = alternatives.getByTestId('route-alt-0')
   const smoothest = alternatives.getByTestId('route-alt-1')
