@@ -36,7 +36,7 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | **Team, briefs, merge/push flow** | [docs/TEAM.md](docs/TEAM.md) | — |
 | **Ticket board** (what's in progress, your ticket) | `python3 tools/board.py list` — rules in [docs/TEAM.md](docs/TEAM.md#ticket-board) | — |
 | **Launch copy / name / checklist** | [docs/LAUNCH.md](docs/LAUNCH.md); Hungarian brand copy: [brand/copy.md](brand/copy.md) | — |
-| **Logo / visual identity** | [docs/BRAND.md](docs/BRAND.md); offline comparison: [brand/preview.html](brand/preview.html); tokens: [brand/palette.json](brand/palette.json) | `ml/**`, `frontend/**` |
+| **Logo / visual identity** | [docs/BRAND.md](docs/BRAND.md); Hungarian road visuals (facts, sources): [docs/research/hu-road-visuals.md](docs/research/hu-road-visuals.md); offline comparison: [brand/preview.html](brand/preview.html); tokens: [brand/palette.json](brand/palette.json) | `ml/**`, `frontend/**` |
 | **Product context / similar initiatives** (competitors, reusable datasets, OSM smoothness routing, partners) | [docs/LANDSCAPE.md](docs/LANDSCAPE.md) | — |
 
 Never load `docs/archive/**`, `ml/legacy/`, `scripts/legacy/` — history only.
