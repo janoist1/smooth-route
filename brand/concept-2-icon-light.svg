@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+<title id="title">Simaút — Open waypoint, icon, for light backgrounds</title>
+<rect width="64" height="64" rx="16" fill="#E4EDE5"/>
+<path d="M32 52L15 35Q10 30 15 25L28 12Q32 8 36 12L49 25Q54 30 49 35L38 46L30 38Q26 34 30 30L34 26" fill="none" stroke="#12624D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32 52L15 35Q10 30 15 25L28 12Q32 8 36 12L49 25Q54 30 49 35L38 46L30 38Q26 34 30 30L34 26" fill="none" stroke="#E4EDE5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
