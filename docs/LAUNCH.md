@@ -5,6 +5,23 @@ Written 2026-07-03, accuracy claims updated 2026-11-26 to the spatial-CV numbers
 ([ml/README.md](../ml/README.md)). Nothing here is implemented yet: `frontend/index.html`
 still has `<title>frontend</title>`, and there is no welcome card or `/rolunk` page.
 
+## 0. Mission (owner, 2026-12-02)
+
+The owner's own words, in short (English for this doc; the Hungarian copy follows from it):
+
+- **The problem.** Hungary still has very many bad roads, full of potholes and defects, even though many new roads were built and there are encouraging signs.
+  - Potholes cause **immediate damage** to cars and **wear them down** over time.
+  - They are **dangerous**: the pothole itself can deflect the car, and swerving around it creates risky situations.
+- **Goal 1: a tool now.** People should have a tool today to choose a **smoother alternative** route.
+- **Goal 2: awareness.** Draw attention to the problem and make the road situation **tangible**. Anyone should see at once:
+  - the **current state**;
+  - the **trend**: where it is getting worse or better, on which stretches, and how fast.
+
+Consequences for product and brand:
+- The brand is not only "smooth": it also tells the truth about road condition. Honest, a little activist, never official or "pothole police".
+- Trend is a first-class feature (T-127).
+- Copy names the costs plainly: damage, wear, safety.
+
 ## 1. Name
 
 "Kátyúőr" sells the negative (potholes) and "-őr" sounds official. Sell the promise
