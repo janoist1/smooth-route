@@ -61,6 +61,8 @@ class DbFrameStore:
         return False
 
     def save(self, frame: NewFrame, jpeg: bytes) -> int:
+        from sqlalchemy import null as sa_null
+
         from app.models.models import StreetViewImage, street_view_location
 
         row: Any = StreetViewImage(  # ORM row: legacy Column models type as Column[...] (see DEVELOPMENT.md)
@@ -68,7 +70,9 @@ class DbFrameStore:
             location=street_view_location(frame.lat, frame.lon),
             pano_id=frame.pano_id, capture_date=frame.capture_date,
             image_url=None, rqi_score=None,       # pending analysis
-            analysis_metadata={"imagery": frame.imagery} if frame.imagery else None,
+            # SQL NULL, not JSON null: the jsonb merges downstream (frame_quality write,
+            # rescore_dino) treat a JSON null as a scalar and would wrap it in an array.
+            analysis_metadata={"imagery": frame.imagery} if frame.imagery else sa_null(),
         )
         self.db.add(row)
         self.db.flush()                            # assigns the id the file name needs
