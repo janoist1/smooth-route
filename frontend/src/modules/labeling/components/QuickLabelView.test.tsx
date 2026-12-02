@@ -16,20 +16,25 @@ const queried: unknown[] = []
 
 vi.mock('../../graphql', () => ({
   gql: (source: string) => source,
-  *gqlQuery(options: { query: string; variables?: { strategy?: string } }) {
+  *gqlQuery(options: { query: string; variables?: { strategy?: string; segmentId?: string; excludeIds?: number[] } }) {
     queried.push(options)
     yield delay(1)
     if (options.query.includes('labelExamples')) return { labelExamples: [] }
     return {
       labelQueue: {
         strategy: options.variables?.strategy ?? 'MIXED',
-        items: (options.variables?.strategy === 'WEAK_SPOTS' ? [17, 18, 19] : [7, 8]).map(id => ({
+        segment: options.variables?.segmentId ? {
+          id: options.variables.segmentId, roadName: 'Károly körút', totalFrames: 24,
+        } : null,
+        items: (options.variables?.strategy === 'WEAK_SPOTS' && !options.variables.segmentId ? [17, 18, 19] : [7, 8])
+          .filter(id => !options.variables?.excludeIds?.includes(id)).map(id => ({
           id,
           imageUrl: `images/sv_${id}_x.jpg`,
           latitude: 47.5,
           longitude: 19.05,
           streetViewUrl: 'https://example.invalid',
-          reason: options.variables?.strategy === 'WEAK_SPOTS' ? 'weak_spots' : 'diverse',
+          reason: options.variables?.segmentId ? (id === 8 ? 'recheck_segment' : 'segment')
+            : options.variables?.strategy === 'WEAK_SPOTS' ? 'weak_spots' : 'diverse',
           area: 'budapest',
           cellLabels: 0,
           // the API sends canonical values; the model said Jó (severity 2.1)
@@ -56,6 +61,56 @@ const { QuickLabelView } = await import('./QuickLabelView')
 
 describe('QuickLabelView', () => {
   afterEach(cleanup)
+  it('loads a segment through the hook, keeps relabelling blind, and supports undo and map return', async () => {
+    window.localStorage.clear()
+    window.localStorage.setItem('quickLabel.strategy', 'WEAK_SPOTS')
+    window.localStorage.setItem('quickLabel.skipped', '[7,8]')
+    const middleware = createSagaMiddleware()
+    const store = configureStore({ reducer: combineReducers({ labeling: reducer }), middleware: gdm => gdm().concat(middleware) })
+    const task = middleware.run(function* () { yield all(sagas) })
+    const onBack = vi.fn()
+    try {
+      render(<Provider store={store}><QuickLabelView segmentId="57403752:2" onBack={onBack} /></Provider>)
+      await act(async () => { await new Promise(r => setTimeout(r, 400)) })
+      expect(queried).toContainEqual(expect.objectContaining({
+        variables: { strategy: 'WEAK_SPOTS', limit: 20, excludeIds: [], segmentId: '57403752:2' },
+      }))
+      expect(screen.getByText('Károly körút · 24 kép')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Páros' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Gyenge pontok' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Modell: /)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /Kihagyás/ }))
+      expect(store.getState().labeling.queue[0].id).toBe(8)
+      fireEvent.click(screen.getByRole('button', { name: /Visszavonás/ }))
+      expect(store.getState().labeling.queue[0].id).toBe(7)
+      await act(async () => { await new Promise(r => setTimeout(r, 350)) })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Jó' }))
+        await new Promise(r => setTimeout(r, 350))
+      })
+      expect(saved).toContainEqual(expect.objectContaining({ input: expect.objectContaining({
+        pointId: 7, strategy: 'segment', reason: 'segment', revealedModel: false,
+      }) }))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Jó' }))
+        await new Promise(r => setTimeout(r, 30))
+      })
+      expect(saved).toContainEqual(expect.objectContaining({ input: expect.objectContaining({
+        pointId: 8, strategy: 'segment', reason: 'recheck_segment', revealedModel: false,
+      }) }))
+      expect(screen.getByText('Ezen az útszakaszon most nincs több címkézhető kép.')).toBeInTheDocument()
+      expect(store.getState().labeling.stats?.totalLabelled).toBe(11)
+      expect(store.getState().labeling.stats?.sprintLabelled).toBe(199)
+      fireEvent.click(screen.getByRole('button', { name: 'Vissza a térképre' }))
+      expect(onBack).toHaveBeenCalledOnce()
+    } finally {
+      task.cancel()
+      window.localStorage.clear()
+      saved.length = 0
+      queried.length = 0
+    }
+  })
   it('switches Gyenge pontok to the right queue, shows the hint once, and shares sprint/skip/undo', async () => {
     window.localStorage.clear()
     const middleware = createSagaMiddleware()

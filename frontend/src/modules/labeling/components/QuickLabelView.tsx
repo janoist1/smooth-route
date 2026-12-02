@@ -34,6 +34,7 @@ import type { LabelExample, QueueItem } from '../types'
 
 interface QuickLabelViewProps {
   onBack: () => void
+  segmentId?: string | null
 }
 
 const css = `
@@ -370,13 +371,13 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
   </div>
 )
 
-export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
+export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId }) => {
   const q = useQuickLabel()
   const { enter } = q
   // Mounted only after RequireAdmin has resolved the viewer.
   useEffect(() => {
-    enter()
-  }, [enter])
+    enter(segmentId || undefined)
+  }, [enter, segmentId])
   const [zoomFor, setZoomFor] = useState<number | null>(null)
   const [rubricOpen, setRubricOpen] = useState(false)
   const current = q.current
@@ -444,7 +445,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         <button
           className="ql-btn"
           onClick={onBack}
-          aria-label="Vissza"
+          aria-label={segmentId ? 'Vissza a térképre' : 'Vissza'}
           style={{ background: 'none', color: '#cbd5e1', padding: 4, display: 'flex' }}>
           <ArrowLeft size={22} />
         </button>
@@ -478,6 +479,14 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       </header>
 
+      {segmentId && (
+        <div style={{ padding: '4px 12px', fontSize: 14 }} aria-live="polite">
+          {q.segment
+            ? `${q.segment.roadName?.trim() || 'Névtelen út'} · ${q.segment.totalFrames} kép`
+            : 'Útszakasz képeinek betöltése…'}
+        </div>
+      )}
+
       <div
         className="ql-scroll"
         style={{
@@ -487,15 +496,15 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
           overflowX: 'auto',
           scrollbarWidth: 'none',
         }}>
-        <button
+        {!segmentId && <button
           className="ql-btn"
           onClick={() => q.setMode(q.mode === 'pair' ? 'rate' : 'pair')}
           aria-pressed={q.mode === 'pair'}
           title="Két kép: melyiken rosszabb az út?"
           style={pill(q.mode === 'pair')}>
           Páros
-        </button>
-        {q.mode === 'rate' &&
+        </button>}
+        {!segmentId && q.mode === 'rate' &&
           STRATEGIES.map(s => (
             <button
               key={s.value}
@@ -521,7 +530,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         )}
       </div>
 
-      {q.retrainMilestone !== null && (
+      {!segmentId && q.retrainMilestone !== null && (
         <div
           role="status"
           style={{
@@ -548,14 +557,14 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       )}
 
-      {q.mode === 'rate' && q.strategy === 'WEAK_SPOTS' && !q.weakSpotsHintSeen && (
+      {!segmentId && q.mode === 'rate' && q.strategy === 'WEAK_SPOTS' && !q.weakSpotsHintSeen && (
         <div role="status" style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           Itt azok a képek jönnek, ahol a modell a legtöbbet téved (sztrádák, belvárosi felfestések).{' '}
           <button className="ql-btn" onClick={q.dismissWeakSpotsHint} style={pill(false)}>Rendben</button>
         </div>
       )}
 
-      {q.mode === 'rate' && isSprintStrategy(q.strategy) && stats?.sprintTarget ? (
+      {!segmentId && q.mode === 'rate' && isSprintStrategy(q.strategy) && stats?.sprintTarget ? (
         <div style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>{q.strategy === 'WEAK_SPOTS' ? 'Sprint: gyenge pontok' : 'Sprint: új utcák'}</span>
@@ -586,7 +595,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       ) : null}
 
-      {q.mode === 'rate' && q.strategy === 'RECHECK' && (
+      {!segmentId && q.mode === 'rate' && q.strategy === 'RECHECK' && (
         <div style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           Önkonzisztencia a véletlen kontrollmintán (régi vs. új):{' '}
           {consistencyText(stats) ?? 'a gyanús képek után indul'}
@@ -634,7 +643,9 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
                     <span>Képek keresése…</span>
                   </>
                 ) : q.exhausted ? (
-                  <span>Ebben a módban most nincs több címkézetlen kép. Válts módot fent.</span>
+                  <span>{segmentId
+                    ? 'Ezen az útszakaszon most nincs több címkézhető kép.'
+                    : 'Ebben a módban most nincs több címkézetlen kép. Válts módot fent.'}</span>
                 ) : (
                   <button className="ql-btn" onClick={q.retry} style={pill(true)}>
                     Újrapróbálás

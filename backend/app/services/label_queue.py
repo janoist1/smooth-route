@@ -585,6 +585,27 @@ def consistency_stats(histories: Iterable[list], scale, reason: Optional[str] = 
     }
 
 
+def build_segment_queue(frames: Sequence[Frame], labelled_ids: set[int], limit: int,
+                        cut_points: Sequence[float], exclude_ids: Iterable[int] = ()) -> QueueResult:
+    """Explicit segment review: keep adjacent frames and allow relabelling.
+
+    Membership and usability come from the map's segment-frame reader. Only
+    held ids are excluded; proximity and panorama thinning do not apply here.
+    """
+    excluded = set(exclude_ids)
+    items = [QueueItem(
+        frame=f, reason="recheck_segment" if f.id in labelled_ids else "segment",
+        area=area_of(f.lat, f.lon), uncertainty=uncertainty(f.score, f.p_bad, cut_points),
+        cell_labels=0, boundary=boundary_label(boundary(f.score, f.p_bad, cut_points)),
+    ) for f in frames if f.id not in excluded]
+    items.sort(key=lambda it: (it.frame.id in labelled_ids,
+                               -(it.uncertainty if it.uncertainty is not None else -1),
+                               it.frame.id))
+    return QueueResult(items=items[:max(0, min(int(limit), MAX_LIMIT))],
+                       eligible=len(items),
+                       scored=sum(it.frame.score is not None for it in items))
+
+
 def build_queue(candidates: Iterable[Frame],
                 labelled: Iterable[tuple[float, float]],
                 strategy: Strategy | str = Strategy.MIXED,

@@ -67,10 +67,18 @@ class LabelQueueStats:
 
 
 @strawberry.type
+class LabelQueueSegment:
+    id: strawberry.ID
+    road_name: Optional[str]
+    total_frames: int
+
+
+@strawberry.type
 class LabelQueueResult:
     strategy: LabelQueueStrategy
     items: List[LabelQueueItem]
     stats: LabelQueueStats
+    segment: Optional[LabelQueueSegment] = None
 
 
 @strawberry.type
@@ -172,15 +180,23 @@ class LabelQueueQuery:
         strategy: LabelQueueStrategy = LabelQueueStrategy.MIXED,
         limit: int = 20,
         exclude_ids: Optional[List[int]] = None,
+        segment_id: Optional[strawberry.ID] = None,
     ) -> LabelQueueResult:
         """Next frames worth labelling. ``excludeIds``: frames the client
         already holds (queued / skipped / just rated) — never returned, and
-        their near-duplicates are not served either."""
+        their near-duplicates are not served either. With ``segmentId``, use
+        the map's exact usable frame set, unlabelled first, without thinning."""
         from app.services import label_queue_store as store
 
         db = get_db_session()
+        segment = None
         try:
-            result, info, cuts = store.build(db, strategy.value, limit, exclude_ids or ())
+            if segment_id is not None:
+                result, info, cuts, name, count = store.build_segment(
+                    db, str(segment_id), limit, exclude_ids or ())
+                segment = LabelQueueSegment(id=segment_id, road_name=name, total_frames=count)
+            else:
+                result, info, cuts = store.build(db, strategy.value, limit, exclude_ids or ())
             total, today = store.label_counts(db)
             consistency = store.recheck_consistency(db)
             sprint_n = store.sprint_count(db)
@@ -192,6 +208,7 @@ class LabelQueueQuery:
         return LabelQueueResult(
             strategy=strategy,
             items=items,
+            segment=segment,
             stats=LabelQueueStats(total_labelled=total, labelled_today=today,
                                   eligible=result.eligible, scored=result.scored,
                                   rechecked=consistency["n"],

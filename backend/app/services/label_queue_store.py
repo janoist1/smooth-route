@@ -292,6 +292,38 @@ def build_recheck(db: Session, limit: int, exclude_ids: Iterable[int] = ()):
     return result, info, cut_points()
 
 
+def build_segment(db: Session, segment_id: str, limit: int, exclude_ids: Iterable[int] = ()):
+    """Read the map's exact frame set, including labels, without spatial thinning."""
+    from app.services.segment_read import frame_ids_on_segment
+
+    matched = set(frame_ids_on_segment(db, segment_id))
+    row = db.execute(text("SELECT road_name FROM road_segments WHERE id = :id"),
+                     {"id": segment_id}).first()
+    labelled_names = {name for (name,) in db.execute(text(
+        "SELECT image_filename FROM training_data WHERE manual_rqi IS NOT NULL"))}
+    files = image_files()
+    cache = load_score_cache()
+    frames: list[lq.Frame] = []
+    labelled_ids: set[int] = set()
+    info: dict[int, FrameInfo] = {}
+    for (fid, url, lat, lon, heading, pitch, pano, cdate, score, p_bad) in _frame_rows(db):
+        name = _filename(url)
+        if fid not in matched or not name or name not in files:
+            continue
+        score, p_bad = _float(score), _float(p_bad)
+        if score is None and name in cache:
+            score, p_bad = cache[name]
+        frames.append(lq.Frame(id=fid, lat=lat, lon=lon, pano_id=pano,
+                               score=score, p_bad=p_bad, heading=heading))
+        info[fid] = FrameInfo(filename=name, heading=heading, pitch=pitch,
+                              pano_id=pano, capture_date=cdate)
+        if name in labelled_names:
+            labelled_ids.add(fid)
+    cuts = cut_points()
+    result = lq.build_segment_queue(frames, labelled_ids, limit, cuts, exclude_ids)
+    return result, info, cuts, row[0] if row else None, len(frames)
+
+
 def build(db: Session, strategy: str, limit: int, exclude_ids: Iterable[int] = ()):
     if strategy == lq.Strategy.RECHECK.value:
         return build_recheck(db, limit, exclude_ids)

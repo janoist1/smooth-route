@@ -96,6 +96,7 @@ export const useQuickLabel = () => {
     current,
     queueLength: state.queue.length,
     strategy: state.strategy,
+    segment: state.segment,
     stats: state.stats,
     sessionRated: state.sessionRated,
     examples: state.examples,

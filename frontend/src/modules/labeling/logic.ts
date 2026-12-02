@@ -61,6 +61,7 @@ export const isSprintStrategy = (strategy: LabelStrategy): boolean =>
 
 /** Short Hungarian chip: why this frame is in the queue. */
 export const reasonLabel = (item: Pick<QueueItem, 'reason' | 'area' | 'cellLabels' | 'boundary'>): string => {
+  if (item.reason === 'segment' || item.reason === 'recheck_segment') return 'Kiválasztott útszakasz'
   if (item.reason === 'weak_spots') return 'Gyenge pontok'
   if (item.reason === 'model_best') return `Sprint · legjobbnak becsült · ${areaLabel(item.area)}`
   if (item.reason === 'recheck_suspicious') return 'Újraellenőrzés · gyanús'

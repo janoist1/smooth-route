@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { ViewerContext } from '../../auth/viewerContext'
 import { RQI_LEVELS, fromSeverity as sv } from '../../ui'
 import SegmentDetailCard from './SegmentDetailCard'
 import { formatScore } from '../segments/labels'
@@ -41,6 +43,28 @@ describe('SegmentDetailCard', () => {
     renderCard()
     expect(screen.getByRole('heading', { name: 'Váci út' })).toBeInTheDocument()
     expect(screen.getByTestId('segment-subtitle')).toHaveTextContent('főút · 430 m')
+  })
+
+  it.each([
+    { viewer: null, isAdmin: false, loading: false },
+    { viewer: { clerkId: 'user', email: null, role: 'user' }, isAdmin: false, loading: false },
+    { viewer: null, isAdmin: true, loading: true },
+  ])('hides labelling until the viewer is a resolved admin: %j', viewer => {
+    render(<ViewerContext.Provider value={viewer}>
+      <SegmentDetailCard segment={segment()} onClose={() => {}} />
+    </ViewerContext.Provider>)
+    expect(screen.queryByText('Képek címkézése')).not.toBeInTheDocument()
+  })
+
+  it('links an admin to quick-rate for exactly the selected segment', () => {
+    render(<MemoryRouter><ViewerContext.Provider value={{
+      viewer: { clerkId: 'owner', email: null, role: 'admin' }, isAdmin: true, loading: false,
+    }}>
+      <SegmentDetailCard segment={segment({ id: '57403752:2' })} onClose={() => {}} />
+    </ViewerContext.Provider></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Képek címkézése' })).toHaveAttribute(
+      'href', '/training/quick?segment=57403752%3A2',
+    )
   })
 
   it('titles an unnamed road by its type (without repeating it)', () => {

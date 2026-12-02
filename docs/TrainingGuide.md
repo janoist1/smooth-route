@@ -54,6 +54,13 @@ in route scoring, not in the label). Each level has a driver's test:
 
 ## Quick-rate weak spots
 
+To correct a segment from the map, an admin can tap **Képek címkézése** on its
+detail card. `/training/quick?segment=<id>` shows the road name and available
+frame count, then serves exactly that segment's usable local frames: unlabelled
+first, most uncertain first within each group, followed by labelled frames for
+blind relabelling. Adjacent frames and nearby labels do not exclude images in
+this mode. Rating, skip and undo work as usual; the back arrow returns to the map.
+
 On the phone, open `/training/quick` and choose **Gyenge pontok**. This targets
 the systematic errors found in [Era 16](MODEL_EXPERIMENTS.md#era-16--external-training-data-streetsurfacevis-and-the-budapest-errors-t-58-t-43-2026-11-26):
 aged motorway asphalt with cracks, and inner-city road markings the model
