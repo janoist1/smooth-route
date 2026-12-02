@@ -5,6 +5,28 @@ tax and shipping). The owner's idea: besides the phone app, a device mounted at 
 front of the car. The phone kit itself is in [IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#own-capture--community-the-target-t-110).
 Not legal advice.*
 
+## Owner decision (2026-12-02): two tiers, the phone is the brain
+
+1. **Tier 1, entry package: the volunteer's own phone, no images.** It records
+   GPS position, speed, course (travel direction) and acceleration: potholes and
+   roughness as the car drives over them. No camera means no bystanders in the
+   data, so GDPR covers only the volunteer's own trip, under their consent.
+   Spec: [PHONE_SURVEY.md](PHONE_SURVEY.md) (T-116).
+2. **Tier 2: the same phone plus ONE small camera at the front of the car,
+   linked over Bluetooth.** The phone stays the brain: GPS, IMU, the distance
+   trigger and the travel direction. The camera is the eye (T-117).
+   - **Bluetooth is too slow to carry the photos.** BLE moves about 1 Mbit/s at
+     best. One frame every 10 m at 90 km/h is 2.5 frames/s, about 0.9 Mbit/s even
+     at 600×400.
+   - So Bluetooth (BLE) carries the **control**: trigger, frame id, clock sync.
+     The **images** go to the camera's own storage and reach the phone later over
+     Wi-Fi, or straight to the upload.
+   - Action cameras work this way (e.g. GoPro: BLE control plus Wi-Fi media).
+     So would a DIY ESP32-S3 camera.
+
+The concepts below are the research behind this. The dual-view box and the laser
+profiler stay as later options.
+
 ## Short answer
 
 - **First own device: a dual-view camera box (~€800).** It has one forward camera
