@@ -152,5 +152,5 @@ def merge_ways(ways: Mapping[int, Way]) -> dict[int, Way]:
         base = ways[anchor]
         # Every member shares name, class and speed limit.
         merged[anchor] = Way(id=anchor, coords=tuple(coords), name=base.name, highway=base.highway,
-                             maxspeed=base.maxspeed)
+                             maxspeed=base.maxspeed, lanes=base.lanes, oneway=base.oneway)
     return merged

@@ -8,17 +8,23 @@ The board lives in the MAIN checkout (shared by every git worktree):
 Usage (from any worktree):
     python3 tools/board.py list [--status doing]
     python3 tools/board.py add "Title" [--status todo] [--who backend] [--branch b] [--note "…"]
-    python3 tools/board.py move T-7 doing|review|owner|done|todo [--note "…"]
-    python3 tools/board.py note T-7 "short progress note"
+    python3 tools/board.py move T-7 doing|review|done|todo [--note "…"]
+    python3 tools/board.py set T-7 --waiting yes|no                 # "needs you" label (owner action)
+    python3 tools/board.py note T-7 "short progress note"      # kept in the card's notes log
+    python3 tools/board.py set T-7 --info "key facts for the owner"  # the card's Key info box
     python3 tools/board.py decide T-7 "what we chose and why, in plain words"
     python3 tools/board.py set T-7 --who qa --branch claude/x --title "…" \
         --goal "why" --context "background" --ac "criterion 1; criterion 2"
     python3 tools/board.py work T-7 --who codex --model gpt-6.1-sol --effort xhigh --codex-session <id>
     python3 tools/board.py ask T-7 --question "…" --option "A::why" --option "B::why" --recommended 1
+    python3 tools/board.py answer T-7 "what the owner chose"        # records it, clears the question
     python3 tools/board.py render
 
-Columns: todo → doing → review (ready to merge / in QA) → done; "owner" = waiting
-on a decision or action by the owner. Keep titles short and notes to one line.
+Columns: todo → doing → review (ready to merge / in QA) → done. A card waiting on a
+decision or action by the owner stays in its real column and gets the orange
+"needs you" label (owner, 2026-12-02: label + filter instead of a separate column);
+the header button filters the board to those cards. `move T-7 owner` still works and
+only sets the label. Keep titles short and notes to one line.
 """
 from __future__ import annotations
 
@@ -37,10 +43,19 @@ COLUMNS = [
     ("todo", "To do"),
     ("doing", "Doing"),
     ("review", "Review / merge"),
-    ("owner", "Waiting on owner"),
     ("done", "Done"),
 ]
 KEYS = [c[0] for c in COLUMNS]
+
+
+def normalize(data: dict) -> None:
+    """Cards from the old "owner" column go back to their last real column and
+    keep the "needs you" label instead."""
+    for t in data["tickets"]:
+        if t.get("status") == "owner":
+            real = [s for _, s in t.get("history") or [] if s in KEYS]
+            t["status"] = real[-1] if real else "todo"
+            t["waiting"] = True
 
 
 def board_dir() -> Path:
@@ -76,6 +91,7 @@ class Board:
         self.lock = open(DIR / ".lock", "w")
         fcntl.flock(self.lock, fcntl.LOCK_EX)
         self.data = json.loads(DATA.read_text()) if DATA.exists() else {"next_id": 1, "tickets": []}
+        normalize(self.data)
         return self.data
 
     def __exit__(self, exc_type, *_):
@@ -141,8 +157,11 @@ def render(data) -> None:
             bits.append(f"{fmt_tokens(total)} tok" + (f" ({share:.0%} cache)" if share else ""))
         meta = " · ".join(html.escape(b) for b in bits if b)
         note = f'<p class="note">{html.escape(t["note"])}</p>' if t.get("note") else ""
-        pill = '<span class="pill">decision needed</span>' if t.get("ask") and t["status"] == "owner" else ""
-        return (f'<article class="card" data-id="{t["id"]}" tabindex="0" role="button">'
+        waiting = bool(t.get("waiting") or t.get("ask")) and t["status"] != "done"
+        pill = (f'<span class="pill">{"decision needed" if t.get("ask") else "needs you"}</span>'
+                if waiting else "")
+        return (f'<article class="card{" waiting" if waiting else ""}" data-id="{t["id"]}" '
+                f'tabindex="0" role="button">'
                 f'<header><b>{t["id"]}</b><time>{t["updated"]}</time></header>'
                 f'<h3>{html.escape(t["title"])}</h3>{pill}{note}'
                 f'{f"<footer>{meta}</footer>" if meta else ""}</article>')
@@ -155,8 +174,10 @@ def render(data) -> None:
             items = items[:40]
         cols.append(f'<section class="col {key}"><h2>{en}<em>{len(items)}</em></h2>'
                     f'<div class="list" data-col="{key}">' + "".join(card(t) for t in items) + "</div></section>")
-    keep = ("id", "title", "status", "who", "branch", "note", "goal", "context", "ac", "decisions",
-            "workers", "ask", "history", "created", "updated")
+    keep = ("id", "title", "status", "who", "branch", "note", "notes", "info", "goal", "context", "ac",
+            "decisions", "workers", "ask", "waiting", "history", "created", "updated")
+    n_waiting = sum(1 for t in data["tickets"]
+                    if (t.get("waiting") or t.get("ask")) and t["status"] != "done")
     payload = json.dumps({t["id"]: {k: t.get(k) for k in keep} for t in data["tickets"]},
                          ensure_ascii=False).replace("</", "<\\/")
     # Trello-like: the page never scrolls; columns scroll sideways on narrow
@@ -170,8 +191,8 @@ def render(data) -> None:
 *{{box-sizing:border-box}}html,body{{height:100%}}
 body{{margin:0;padding:16px 16px 12px;background:var(--bg);color:var(--fg);font:14px/1.4 system-ui,-apple-system,sans-serif;height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}}
 h1{{flex:none;font-size:18px;margin:0 0 12px}}h1 small{{color:var(--muted);font-weight:400;font-size:13px}}
-main{{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(240px,1fr));gap:12px;align-items:stretch;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}}
-@media (max-width:900px){{main{{grid-template-columns:repeat(5,minmax(78vw,1fr));scroll-snap-type:x proximity}}.col{{scroll-snap-align:start}}}}
+main{{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(240px,1fr));gap:12px;align-items:stretch;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}}
+@media (max-width:900px){{main{{grid-template-columns:repeat(4,minmax(78vw,1fr));scroll-snap-type:x proximity}}.col{{scroll-snap-align:start}}}}
 .col{{display:flex;flex-direction:column;min-height:0;background:var(--colbg);border-top:4px solid var(--line);border-radius:8px;padding:8px 8px 0}}
 .list{{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;padding-bottom:8px}}
 .col h2{{flex:none;font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:0 0 8px;display:flex;gap:6px;align-items:baseline}}
@@ -181,7 +202,7 @@ main{{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(240
 .card:hover,.card:focus-visible{{border-color:var(--accent);outline:none}}
 .card header{{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}}
 .card h3{{font-size:14px;margin:4px 0}}.note{{margin:4px 0;color:var(--muted);font-size:13px}}
-.card footer{{font-size:12px;color:var(--muted);word-break:break-word}}.owner .card{{border-color:var(--owner)}}
+.card footer{{font-size:12px;color:var(--muted);word-break:break-word}}.card.waiting{{border-color:var(--owner);border-left:4px solid var(--owner)}}body.only-waiting .card:not(.waiting){{display:none}}#needs{{margin-left:8px;font:inherit;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--owner);background:transparent;color:var(--fg);cursor:pointer}}body.only-waiting #needs{{background:var(--owner);color:#1d1400}}
 .pill{{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--owner);color:#1d1400}}
 dialog{{border:1px solid var(--line);border-radius:12px;padding:0;width:min(640px,94vw);max-height:86vh;background:var(--card);color:var(--fg)}}
 dialog::backdrop{{background:rgba(10,14,20,.45)}}
@@ -197,7 +218,7 @@ th,td{{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white
 .tbl{{overflow-x:auto}}
 .opt{{border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:6px 0}}.opt.rec{{border-color:var(--accent);background:var(--rec)}}
 .opt b{{display:block}}.opt span{{color:var(--muted);font-size:13px}}
-</style></head><body><h1>Team board <small>updated {now()} · auto-refresh 1 min · tap a card for details</small></h1>
+</style></head><body><h1>Team board <button type="button" id="needs" aria-pressed="false">Needs you ({n_waiting})</button> <small>updated {now()} · auto-refresh 1 min · tap a card for details</small></h1>
 <main>{''.join(cols)}</main>
 <dialog id="dlg"><div class="dlg"><div class="dlg-head"><h2 id="dlg-title"></h2><button type="button" id="dlg-close" aria-label="Close" title="Close">&times;</button></div><div class="dlg-body" id="dlg-body"></div></div></dialog>
 <script id="tickets" type="application/json">{payload}</script>
@@ -214,7 +235,9 @@ th,td{{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white
     var t=T[id]; if(!t) return; openId=id;
     title.innerHTML=esc(t.id+" · "+t.title)+"<small>"+esc([t.status,t.who,t.branch].filter(Boolean).join(" · "))+" · updated "+esc(t.updated)+"</small>";
     var h="";
-    if(t.note) h+=sec("Note","<p>"+esc(t.note)+"</p>");
+    if(t.info) h+=sec("Key info","<p>"+esc(t.info).replace(/\\n/g,"<br>")+"</p>");
+    var ns=(t.notes&&t.notes.length)?t.notes.slice().reverse():(t.note?[["",t.note]]:[]);
+    h+=sec("Notes",list(ns,function(x){{return "<li>"+esc(x[1])+(x[0]?" <small>("+esc(x[0])+")</small>":"")+"</li>"}}));
     if(t.ask){{
       var a=t.ask, o=(a.options||[]).map(function(x,i){{return '<div class="opt'+(i+1===a.recommended?' rec':'')+'"><b>'+esc(x.label)+(i+1===a.recommended?' (recommended)':'')+'</b><span>'+esc(x.description||"")+'</span></div>'}}).join("");
       h+=sec("Decision needed","<p>"+esc(a.question)+"</p>"+o+(a.why?"<p><i>"+esc(a.why)+"</i></p>":""));
@@ -234,6 +257,10 @@ th,td{{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white
     body.innerHTML=h; body.scrollTop=0;
     if(!dlg.open) dlg.showModal();
   }}
+  var nb=document.getElementById("needs");
+  function setOnly(on){{document.body.classList.toggle("only-waiting",on);nb.setAttribute("aria-pressed",on?"true":"false");try{{sessionStorage.setItem("board-only-waiting",on?"1":"")}}catch(e){{}}}}
+  try{{setOnly(sessionStorage.getItem("board-only-waiting")==="1")}}catch(e){{}}
+  nb.addEventListener("click",function(){{setOnly(!document.body.classList.contains("only-waiting"))}});
   document.querySelectorAll("article.card").forEach(function(a){{
     a.addEventListener("click",function(){{show(a.dataset.id)}});
     a.addEventListener("keydown",function(e){{if(e.key==="Enter"||e.key===" "){{e.preventDefault();show(a.dataset.id)}}}});
@@ -332,6 +359,14 @@ def claude_usage(transcript: str, since: str | None = None, until: str | None = 
     return tot
 
 
+def add_note(t: dict, text: str) -> None:
+    """Append to the card's notes log; ``note`` stays the latest one (card preview)."""
+    if t.get("note") and not t.get("notes"):
+        t["notes"] = [[t.get("updated") or now(), t["note"]]]   # pre-log cards keep their last note
+    t.setdefault("notes", []).append([now(), text])
+    t["note"] = text
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -339,12 +374,18 @@ def main() -> None:
     a.add_argument("--who"); a.add_argument("--branch"); a.add_argument("--note")
     for x in (a,):
         x.add_argument("--goal"); x.add_argument("--context"); x.add_argument("--ac", help="acceptance criteria, ';'-separated")
-    m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("status", choices=KEYS); m.add_argument("--note")
+        x.add_argument("--info", help="key facts the owner needs on the card (newlines kept)")
+    m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("status", choices=KEYS + ["owner"])
+    m.add_argument("--note")
+    an = sub.add_parser("answer", help="record the owner's answer and clear the question / label")
+    an.add_argument("id"); an.add_argument("text")
     n = sub.add_parser("note"); n.add_argument("id"); n.add_argument("text")
     dc = sub.add_parser("decide", help="record a decision (plain language: what + why)")
     dc.add_argument("id"); dc.add_argument("text")
     s = sub.add_parser("set"); s.add_argument("id"); s.add_argument("--who"); s.add_argument("--branch"); s.add_argument("--title")
     s.add_argument("--goal"); s.add_argument("--context"); s.add_argument("--ac", help="acceptance criteria, ';'-separated")
+    s.add_argument("--info", help="key facts the owner needs on the card (replaces the previous info; newlines kept)")
+    s.add_argument("--waiting", choices=["yes", "no"], help="the orange 'needs you' label")
     w = sub.add_parser("work", help="record who worked on a ticket (model, effort, tokens)")
     w.add_argument("id"); w.add_argument("--who", required=True); w.add_argument("--model"); w.add_argument("--effort")
     w.add_argument("--note")
@@ -381,19 +422,24 @@ def main() -> None:
             t = {"id": f'T-{data["next_id"]}', "title": args.title, "status": args.status, "who": args.who,
                  "branch": args.branch, "note": args.note, "goal": args.goal, "context": args.context,
                  "ac": split_ac(args.ac), "created": now(), "updated": now(),
-                 "history": [[now(), args.status]]}
+                 "history": [[now(), args.status]], "info": args.info,
+                 "notes": [[now(), args.note]] if args.note else []}
             data["next_id"] += 1
             data["tickets"].append(t)
             print(t["id"])
             return
         t = find(data, args.id)
-        if args.cmd == "move":
+        if args.cmd == "move" and args.status == "owner":
+            t["waiting"] = True                      # old column name = label only
+            if args.note:
+                add_note(t, args.note)
+        elif args.cmd == "move":
             t["status"] = args.status
             t.setdefault("history", []).append([now(), args.status])
             if args.note:
-                t["note"] = args.note
+                add_note(t, args.note)
         elif args.cmd == "note":
-            t["note"] = args.text
+            add_note(t, args.text)
         elif args.cmd == "work":
             tok = {"uncached": args.uncached, "cached": args.cached, "write": args.write,
                    "output": args.output, "total_only": args.total}
@@ -415,12 +461,19 @@ def main() -> None:
                 opts.append({"label": label.strip(), "description": desc.strip()})
             t["ask"] = {"question": args.question, "options": opts, "recommended": args.recommended,
                         "why": args.why}
+            t["waiting"] = True
         elif args.cmd == "decide":
             t.setdefault("decisions", []).append([now(), args.text])
+        elif args.cmd == "answer":
+            t.setdefault("decisions", []).append([now(), f"Owner: {args.text}"])
+            t.pop("ask", None)
+            t["waiting"] = False
         elif args.cmd == "set":
-            for k in ("who", "branch", "title", "goal", "context"):
+            for k in ("who", "branch", "title", "goal", "context", "info"):
                 if getattr(args, k):
                     t[k] = getattr(args, k)
+            if args.waiting:
+                t["waiting"] = args.waiting == "yes"
             if args.ac:
                 t["ac"] = split_ac(args.ac)
         t["updated"] = now()

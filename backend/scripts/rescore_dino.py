@@ -69,9 +69,9 @@ LOG_FIELDS = ["id", "old_rqi", "old_score", "new_score", "new_rqi", "new_p_bad"]
 UPDATE_SQL = """
     UPDATE street_view_images
     SET analysis_metadata = (
-            COALESCE(analysis_metadata::jsonb, '{}'::jsonb)
+            COALESCE(NULLIF(analysis_metadata::jsonb, 'null'::jsonb), '{}'::jsonb)
             || CASE
-                 WHEN jsonb_exists(COALESCE(analysis_metadata::jsonb, '{}'::jsonb),
+                 WHEN jsonb_exists(COALESCE(NULLIF(analysis_metadata::jsonb, 'null'::jsonb), '{}'::jsonb),
                                    'dino_rqi_score_prev')
                  THEN '{}'::jsonb
                  ELSE jsonb_build_object('dino_rqi_score_prev', dino_rqi_score)

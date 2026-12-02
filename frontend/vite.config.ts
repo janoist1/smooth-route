@@ -11,6 +11,9 @@ const proxied = { target: apiTarget, changeOrigin: true }
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  define: {
+    'import.meta.env.VITE_APP_VERSION': JSON.stringify(process.env.VITE_APP_VERSION ?? process.env.npm_package_version ?? 'development'),
+  },
   plugins: [
     react(),
     checker({
@@ -39,10 +42,13 @@ export default defineConfig({
         codeSplitting: {
           groups: [
             { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/, priority: 30 },
+            // Keep the lazy survey's shared state/router dependencies in one cacheable
+            // chunk, instead of adding small shared chunks to the map download.
+            { name: 'vendor-state', test: /node_modules[\\/](@reduxjs|@redux-saga|redux|redux-saga|redux-thunk|react-redux|saga-toolkit|immer|reselect|use-sync-external-store|react-router|react-router-dom)[\\/]/, priority: 25 },
             { name: 'vendor-leaflet', test: /node_modules[\\/](leaflet|react-leaflet|@react-leaflet)[\\/]/, priority: 20 },
             {
               name: 'vendor-apollo',
-              test: /node_modules[\\/](@apollo|graphql|rxjs|optimism|@wry|tslib|ts-invariant)[\\/]/,
+              test: /node_modules[\\/](@apollo|graphql|graphql-tag|rxjs|optimism|@wry|tslib|ts-invariant)[\\/]/,
               priority: 10,
             },
           ],

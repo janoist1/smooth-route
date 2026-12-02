@@ -29,6 +29,8 @@ ml/cache/experiments_*.csv
 ml/cache/rqi_model_candidate*.joblib
 ml/cache/oof_*.npy
 ml/cache/oof_table.csv
+ml/cache/occlusion*.csv
+ml/cache/occlusion_sheet.jpg
 ml/cache/spatial_analysis.json
 ml/cache/frame_quality/
 ml/missing_labelled_mapped.csv

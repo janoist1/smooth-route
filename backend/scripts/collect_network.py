@@ -5,6 +5,7 @@ Usage (from backend/):
     ../.venv/bin/python scripts/collect_network.py                    # pass 1: every 50 m
     ../.venv/bin/python scripts/collect_network.py --densify          # pass 2: 30 m on low-confidence segments
     ../.venv/bin/python scripts/collect_network.py --report           # what this job added
+    ../.venv/bin/python scripts/collect_network.py --second-drive     # T-112: another drive on wide roads
 
 Options: [--bbox minLng,minLat,maxLng,maxLat] [--job NAME] [--job-cap N]
          [--max-mb MB] [--spacing M] [--offline] [--board-ticket T-34]
@@ -33,6 +34,13 @@ Safety (see app/services/sv_quota.py and sv_client.py)
 - Resumable: every handled point is logged in data/collect/<job>.jsonl; run
   the same command again to continue. Ctrl-C stops cleanly.
 
+Second-drive pass (--second-drive, T-112; docs/ROAD_SIDES.md)
+- Only two-way roads with >= --min-lanes (3) lanes that already carry frames.
+  Per point (every 50 m) the free metadata is asked 6 m right AND 6 m left of
+  the centreline; a panorama is bought only if it is newer than --min-date
+  and sits >= 2.5 m sideways from every stored frame within 25 m along the
+  road (i.e. it is another drive: other lanes up close). Its frame is pooled
+  into the normal segment score. Job cap default 500; log <job>_second.jsonl.
 After a pass (new frames are unscored): take a backup, then
     ../.venv/bin/python ../ml/frame_quality.py write --commit --backup <dump>
     HF_HUB_OFFLINE=1 ../.venv/bin/python scripts/rescore_dino.py
@@ -42,6 +50,7 @@ and only then --densify (it needs the segments' confidence) and --report.
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import subprocess
 import sys
 from collections import Counter
@@ -51,14 +60,19 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
+from app.services.map_matching import LineIndex  # noqa: E402
 from app.services.network_collector import (  # noqa: E402
     STOP_TROUBLE,
+    OtherDriveRule,
     ResumeLog,
     RunResult,
     run_plan,
 )
 from app.services.network_sampling import (  # noqa: E402
+    group_by_cell,
+    lateral_candidates,
     load_sampling,
+    order_cells,
     plan_collection,
     take_budget,
 )
@@ -67,6 +81,7 @@ from app.services.network_sampling import (  # noqa: E402
 DEFAULT_BOUNDS = (47.35, 18.85, 47.62, 19.35)
 PASS1_JOB_CAP = 4000
 PASS2_JOB_CAP = 1000
+SECOND_DRIVE_JOB_CAP = 500
 DEFAULT_MAX_MB = 250
 IMAGE_KB_ESTIMATE = 45          # a 600×400 Street View JPEG
 
@@ -101,7 +116,6 @@ def report(db, bounds, resume: ResumeLog, images_dir: Path) -> None:
     """What this job added: images, megabytes, and the segments they are on."""
     from sqlalchemy import text
 
-    from app.services.map_matching import LineIndex
     from app.services.route_quality import SegmentRef
     from app.services.segment_read import fetch_segments_in_boxes
 
@@ -154,6 +168,13 @@ def main() -> None:
     ap.add_argument("--densify", action="store_true",
                     help="pass 2: dense spacing on this job's low-confidence segments")
     ap.add_argument("--report", action="store_true", help="summarise what this job added")
+    ap.add_argument("--second-drive", action="store_true",
+                    help="T-112: panoramas of another drive on two-way multi-lane roads")
+    ap.add_argument("--min-lanes", type=int, default=3, help="--second-drive: lanes in total")
+    ap.add_argument("--lateral", type=float, default=6.0,
+                    help="--second-drive: metres left/right of the centreline to ask")
+    ap.add_argument("--min-date", type=dt.date.fromisoformat, default=dt.date(2021, 1, 1),
+                    help="--second-drive: skip panoramas captured before this date")
     ap.add_argument("--job-cap", type=int, default=None,
                     help=f"max images THIS run (default {PASS1_JOB_CAP}; --densify {PASS2_JOB_CAP})")
     ap.add_argument("--max-mb", type=float, default=DEFAULT_MAX_MB,
@@ -178,7 +199,10 @@ def main() -> None:
     bounds = args.bbox
     sampling = load_sampling()
     job_name = args.job or default_job_name(bounds)
-    log_path = data_path("collect", f"{job_name}{'_dense' if args.densify else ''}.jsonl")
+    if args.densify and args.second_drive:
+        sys.exit("--densify and --second-drive are separate passes")
+    suffix = "_dense" if args.densify else ("_second" if args.second_drive else "")
+    log_path = data_path("collect", f"{job_name}{suffix}.jsonl")
     pass1_log = ResumeLog(data_path("collect", f"{job_name}.jsonl"))
     resume = ResumeLog(log_path)
     quota = default_quota()
@@ -197,7 +221,31 @@ def main() -> None:
             return
 
         store = DbFrameStore(db, images_dir)
-        if args.densify:
+        rule = None
+        if args.second_drive:
+            spacing = args.spacing or sampling.base_spacing_m
+            try:
+                ways = fetch_network(data_path("osm"), bounds, MAIN_ROAD_CLASSES,
+                                     allow_fetch=not args.offline)
+            except OverpassError as exc:
+                sys.exit(f"road network unavailable, nothing done: {exc}")
+            lines = merge_ways(ways)
+            # Rule over the frames that existed BEFORE this job (stable plan on resume).
+            own = set(resume.frame_ids)
+            rule = OtherDriveRule(LineIndex(lines.values()),
+                                  [f for f in store.frames if f.id not in own])
+            carried = rule.lines()
+            targets = [line for line_id, line in sorted(lines.items(), key=lambda kv: str(kv[0]))
+                       if line_id in carried and not line.oneway
+                       and (line.lanes or 0) >= args.min_lanes]
+            south, west, north, east = bounds
+            cands = [c for c in lateral_candidates(targets, spacing, args.lateral)
+                     if south <= c.lat <= north and west <= c.lon <= east]
+            groups = group_by_cell(cands)
+            plan = [(cell, groups[cell]) for cell in order_cells(groups)]
+            what = (f"second drive: {len(targets)} two-way roads with >= {args.min_lanes} lanes "
+                    f"and frames, asked {args.lateral:g} m left/right, newer than {args.min_date}")
+        elif args.densify:
             spacing = args.spacing or sampling.dense_spacing_m
             lines = low_confidence_lines(db, bounds, pass1_log.frame_ids, sampling)
             existing = store.frames
@@ -216,20 +264,24 @@ def main() -> None:
             existing = [f for f in store.frames if f.id not in own]
             what = f"pass 1: {len(ways)} ways → {len(lines)} roads"
 
-        plan = plan_collection(lines, existing, spacing, bounds=bounds)
+        if not args.second_drive:
+            plan = plan_collection(lines, existing, spacing, bounds=bounds)
         todo = [(cell, [c for c in members if c.key not in resume]) for cell, members in plan]
         todo = [(cell, members) for cell, members in todo if members]
         open_points = sum(len(m) for _c, m in todo)
         job_cap = args.job_cap if args.job_cap is not None else (
-            PASS2_JOB_CAP if args.densify else PASS1_JOB_CAP)
+            PASS2_JOB_CAP if args.densify
+            else SECOND_DRIVE_JOB_CAP if args.second_drive else PASS1_JOB_CAP)
         rate = rate_from_env()
 
         # --max-mb is a ceiling for the JOB: pass 2 counts what pass 1 stored.
         other_pass_bytes = pass1_log.bytes_saved if args.densify else 0
 
         print(f"job {job_name} — {what}; spacing {spacing:g} m")
+        km_factor = spacing / 2000 if args.second_drive else spacing / 1000  # R + L per point
         print(f"plan: {sum(len(m) for _c, m in plan)} points in {len(plan)} cells "
-              f"({sum(len(m) for _c, m in plan) * spacing / 1000:.0f} km of road without frames); "
+              f"({sum(len(m) for _c, m in plan) * km_factor:.0f} km of road"
+              f"{'' if args.second_drive else ' without frames'}); "
               f"already handled {len(resume.status)}, open {open_points}")
         print(f"{quota.summary()}; this run: at most {job_cap} images, "
               f"{args.max_mb:g} MB for the job "
@@ -267,11 +319,17 @@ def main() -> None:
             if args.board_ticket:
                 board_note(args.board_ticket, message)
 
+        second = dict(
+            # The ±lateral point asks for the panorama nearest to it; the
+            # other-drive rule (not the 5 m radius) decides what is new.
+            radius_m=args.lateral + 2.0, near_existing_m=1.0,
+            min_capture_date=args.min_date, accept=rule,
+        ) if args.second_drive else dict(radius_m=spacing / 2.0)
         result = run_plan(
             todo, client=client, store=store, lines=lines, resume=resume,
-            job=JobBudget(job_cap), radius_m=spacing / 2.0,
+            job=JobBudget(job_cap),
             max_bytes=max(0, int(args.max_mb * 1e6) - other_pass_bytes),
-            on_progress=progress,
+            on_progress=progress, **second,
         )
     finally:
         db.close()

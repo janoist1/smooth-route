@@ -692,6 +692,39 @@ road or model noise), not bad frames.
 **Decision.** No extra Codex audit step. Segment stability comes from the median over
 several frames and from more labels, not from more photo filtering.
 
+## Era 19 — Do vehicles in the frame bias the score? (T-113, 2026-12-02)
+
+**Question.** Owner: oncoming or leading traffic hides lanes; should such frames
+count less? `ml/occlusion.py` runs the local COCO detector (yolo12s, conf 0.35, car /
+motorcycle / bus / truck) over all 21,026 scored frames. It measures the share of the
+road region (lower half, 10–90 % width) covered by vehicle boxes.
+
+**First pass misled.** The most "occluded" frames were the **camera car's own roof
+or bonnet**: user photospheres and some new Google panoramas. A wide box touching
+the bottom edge across the centre is now counted separately (`own_car`).
+
+**Result.** Each frame's score was compared with the median of its neighbours: other
+usable frames within 40 m, camera within 45° mod 180. 17,403 frames had at least
+3 neighbours.
+
+| Traffic cover of the road region | Frames | Mean dev | Mean \|dev\| |
+|---|---|---|---|
+| 0 | 83.0 % | −0.009 | 0.151 |
+| (0, 0.10] | 9.8 % | −0.008 | 0.150 |
+| (0.10, 0.25] | 5.5 % | +0.008 | 0.145 |
+| (0.25, 0.50] | 1.6 % | −0.001 | 0.161 |
+| > 0.50 | 0.1 % | +0.071 | 0.114 |
+
+Own car in view (> 10 %): 1.4 % of frames, mean |dev| 0.133 against 0.151.
+
+The heavily covered frames are mostly parked cars in Budapest streets
+(contact sheet: `ml/cache/occlusion_sheet.jpg`).
+
+**Decision.** No occlusion filter and no down-weighting. Covered frames do not
+disagree with their neighbours more than clear ones, and they are rare. The segment
+median already absorbs them. The CSV (`ml/cache/occlusion.csv`) stays available as
+a feature if a later model wants it.
+
 ## Lessons
 
 1. **With little data the recipe matters, not model size** — the same backbone gave

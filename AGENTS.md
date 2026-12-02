@@ -20,7 +20,7 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | If you work on… | Open | Don't read |
 |---|---|---|
 | **RQI model / `ml/`** | [ml/README.md](ml/README.md), [docs/GLOSSARY.md](docs/GLOSSARY.md) | `frontend/**` |
-| **Road segments / route quality** | [docs/API_SURFACE.md](docs/API_SURFACE.md) (road-segment layer); config `backend/config/segment_aggregation.json` ([DEVELOPMENT.md](DEVELOPMENT.md#segment-aggregation-config)); ML recipe: [ml/README.md](ml/README.md#segment-evaluation) | `frontend/**` unless UI |
+| **Road segments / route quality** | [docs/API_SURFACE.md](docs/API_SURFACE.md) (road-segment layer); per-side (travel-direction) quality: [docs/ROAD_SIDES.md](docs/ROAD_SIDES.md); config `backend/config/segment_aggregation.json` ([DEVELOPMENT.md](DEVELOPMENT.md#segment-aggregation-config)); ML recipe: [ml/README.md](ml/README.md#segment-evaluation) | `frontend/**` unless UI |
 | **Collecting frames** (Street View quota, network collection, post-processing) | [DEVELOPMENT.md — Collecting Street View frames safely](DEVELOPMENT.md#collecting-street-view-frames-safely) | `ml/**` |
 | **Frontend UI** | [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md) | `ml/**` |
 | **Backend API / GraphQL** | [docs/API_SURFACE.md](docs/API_SURFACE.md); config, tables, deps: [DEVELOPMENT.md](DEVELOPMENT.md) | `ml/**`, `frontend/**` |
@@ -28,7 +28,7 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | **Releasing** (Neon publish + `master` deploy, rollback, smoke) | [docs/RELEASE.md](docs/RELEASE.md); `backend/scripts/publish.py`, `smoke_public_api.py`, `release_rehearsal.sh` | `ml/**`, `frontend/**` |
 | **Cloud workstation (AWS)** — remote agents/data box | [docs/CLOUD_WORKSTATION.md](docs/CLOUD_WORKSTATION.md); `scripts/cloud/` (plan by default, `APPLY=1` runs) | `ml/**`, `frontend/**` |
 | **Public API limits / security / cost abuse** | [docs/SECURITY.md](docs/SECURITY.md); code: `backend/app/graphql/limits.py` | `ml/**` |
-| **Imagery sources** (Street View vs Mapillary, licence, attribution) | [docs/IMAGERY_SOURCES.md](docs/IMAGERY_SOURCES.md); `backend/app/services/mapillary_client.py` | `frontend/**` |
+| **Imagery sources** (Google terms, Mapillary, Panoramax, KartaView coverage, own capture + community plan, official road-condition data; licence, attribution) | [docs/IMAGERY_SOURCES.md](docs/IMAGERY_SOURCES.md); own hardware outside the car: [docs/SURVEY_HARDWARE.md](docs/SURVEY_HARDWARE.md); phone sensor survey (tier 1, no images): [docs/PHONE_SURVEY.md](docs/PHONE_SURVEY.md); `backend/app/services/mapillary_client.py` | `frontend/**` |
 | **Labelling** (review page, quick-rate queue) | [docs/TrainingGuide.md](docs/TrainingGuide.md); queue API: [docs/API_SURFACE.md](docs/API_SURFACE.md#labelling-admin) | — |
 | **"Why is it like this?" / model history** | [docs/MODEL_EXPERIMENTS.md](docs/MODEL_EXPERIMENTS.md) | — |
 | **Unclear term** (QWK, MAE, spatial CV…) | [docs/GLOSSARY.md](docs/GLOSSARY.md) | — |

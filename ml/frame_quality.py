@@ -1154,7 +1154,7 @@ def cmd_candidates(args):
 # ---------------------------------------------------------------------------
 UPDATE_SQL = (
     "UPDATE street_view_images s "
-    "SET analysis_metadata = (COALESCE(s.analysis_metadata::jsonb, '{}'::jsonb) "
+    "SET analysis_metadata = (COALESCE(NULLIF(s.analysis_metadata::jsonb, 'null'::jsonb), '{}'::jsonb) "
     "|| jsonb_build_object('frame_quality', v.fq::jsonb))::json "
     "FROM (VALUES %s) v(id, fq) WHERE s.id = v.id")
 VERIFY_SQL = (

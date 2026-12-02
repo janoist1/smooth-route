@@ -8,6 +8,7 @@ import pytest
 from app.services import network_collector as nc
 from app.services.network_collector import ResumeLog, process_candidate, run_plan
 from app.services.network_sampling import (
+    lateral_candidates,
     SamplingConfig,
     cell_of,
     covered_offsets,
@@ -369,3 +370,76 @@ def test_real_client_stops_the_run_on_http_403(tmp_path):
     assert len(calls) == 2                                                 # 1 metadata + 1 image
     with pytest.raises(QuotaExceeded):
         client.quota.reserve(50)
+
+
+
+# --------------------------------------------------------------------------
+# Second-drive pass (T-112)
+# --------------------------------------------------------------------------
+
+def test_lateral_candidates_ask_both_sides_of_the_road():
+    cands = lateral_candidates([ROAD], 50, 6.0)
+    assert len(cands) == 2 * len(sample_line(ROAD, 50))
+    right, left = cands[0], cands[1]
+    assert (right.tag, left.tag) == ("R", "L")
+    centre = sample_line(ROAD, 50)[0]
+    # ROAD is drawn eastwards: right = south, left = north, 6 m each.
+    assert haversine_m((right.lat, right.lon), (centre.lat, centre.lon)) == pytest.approx(6, abs=0.05)
+    assert right.lat < centre.lat < left.lat
+    assert right.heading == left.heading == centre.heading
+    assert len({c.key for c in cands}) == len(cands)
+    assert right.key.endswith(":R") and centre.key.count(":") == 1      # old keys unchanged
+
+
+def test_old_panoramas_are_skipped_before_any_image(tmp_path):
+    google = FakeGoogle(tmp_path)                                     # dates are 2024-06
+    candidate = sample_line(ROAD, 50)[2]
+    status = process_candidate(
+        candidate, client=google, store=FakeStore(), index=LineIndex(LINES.values()),
+        lines=LINES, seen_panos=set(), job=None, radius_m=8,
+        min_capture_date=dt.date(2025, 1, 1))[0]
+    assert status == nc.OLD_PANO and google.image_calls == []
+    ok = process_candidate(
+        candidate, client=google, store=FakeStore(), index=LineIndex(LINES.values()),
+        lines=LINES, seen_panos=set(), job=None, radius_m=8,
+        min_capture_date=dt.date(2024, 1, 1))[0]
+    assert ok == "saved"
+
+
+def test_accept_hook_and_dedupe_radius_are_used(tmp_path):
+    google, candidate = FakeGoogle(tmp_path), sample_line(ROAD, 50)[2]
+    seen_matches = []
+
+    def reject(match):
+        seen_matches.append(match)
+        return nc.SAME_DRIVE
+    status = process_candidate(
+        candidate, client=google, store=FakeStore(), index=LineIndex(LINES.values()),
+        lines=LINES, seen_panos=set(), job=None, radius_m=8, accept=reject)[0]
+    assert status == nc.SAME_DRIVE and google.image_calls == []
+    assert seen_matches[0].line_id == ROAD.id
+
+    class Radius(FakeStore):
+        def near_existing(self, lat, lon, radius_m):
+            self.asked = radius_m
+            return False
+    store = Radius()
+    process_candidate(candidate, client=google, store=store, index=LineIndex(LINES.values()),
+                      lines=LINES, seen_panos=set(), job=None, radius_m=8, near_existing_m=1.0)
+    assert store.asked == 1.0
+
+
+def test_other_drive_rule_keeps_only_panoramas_off_the_stored_drive():
+    index = LineIndex(LINES.values())
+    # A stored drive 3 m north (= left, lateral -3) of the eastward ROAD.
+    stored = [SimpleNamespace(lat=at(x, 3)[0], lon=at(x, 3)[1], heading=90.0)
+              for x in (100, 150, 200)]
+    rule = nc.OtherDriveRule(index, stored)
+    assert rule.lines() == {ROAD.id}
+
+    def m(east, north):
+        return index.snap(at(east, north), 90)
+    assert rule(m(150, 4.5)) == nc.SAME_DRIVE         # 1.5 m from the stored band
+    assert rule(m(160, -3)) is None                   # 6 m away: another drive -> kept
+    assert rule(m(165, -2.5)) == nc.SAME_DRIVE        # that drive is now remembered
+    assert rule(m(600, 3)) is None                    # nothing stored within 25 m along

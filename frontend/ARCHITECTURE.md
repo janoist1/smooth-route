@@ -122,9 +122,17 @@ Anonymous phone visitors on slow links download only the map. Keep it that way:
   nav slot (`UserMenu`). Nothing else may import `@clerk/*`. Until the island knows
   the sign-in state, `useViewer().loading` is true; requests from a visitor with a
   Clerk session cookie wait (≤ 10 s) for the token.
-- **Vendors:** React, Leaflet and Apollo/GraphQL are separate long-cacheable chunks
+- **Vendors:** React, state/router, Leaflet and Apollo/GraphQL are separate long-cacheable chunks
   (`codeSplitting.groups` in `vite.config.ts`). Icons: named `lucide-react` imports
   are tree-shaken (only used icons ship).
+
+- **Phone survey:** `/survey` is a lazy owner-only page. `modules/survey` owns a
+  page-scoped Redux store (created once in that lazy chunk), keeping its reducer,
+  saga array, IndexedDB and sensor code entirely outside the initial map bundle.
+  `useSurvey` starts permission APIs synchronously in the button's click handler.
+  The recorder owns raw buffers and listeners; an eventChannel sends only small
+  live snapshots to Redux once per second. Unmount stops and saves the recorder.
+  The raw IndexedDB adapter commits chunks with their session checkpoints.
 
 Measured 2026-11-26 (map route, production build): 951 kB raw / 287 kB gzip in one
 file before → 780 kB / 245 kB after; Clerk (90 kB / 25 kB) and the admin pages

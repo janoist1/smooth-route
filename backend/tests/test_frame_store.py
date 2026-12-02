@@ -101,7 +101,11 @@ def test_save_writes_one_row_and_one_jpeg_and_remembers_the_frame(tmp_path):
     assert row.location.data == f"POINT({frame.lon} {frame.lat})"
     assert (row.heading, row.pitch, row.pano_id) == (90.0, -10.0, "new-pano")
     assert row.capture_date == dt.date(2024, 3, 1)
-    assert row.rqi_score is None and row.analysis_metadata is None      # pending analysis
+    assert row.rqi_score is None                                        # pending analysis
+    # SQL NULL (sqlalchemy null()), never a JSON null: the jsonb merges in
+    # frame_quality / rescore_dino would turn a JSON null into an array.
+    from sqlalchemy.sql.elements import Null
+    assert isinstance(row.analysis_metadata, Null)
     assert db.commits == 1 and db.rollbacks == 0
     # the new frame now counts for the duplicate checks of the same run
     assert store.has_pano("new-pano")
