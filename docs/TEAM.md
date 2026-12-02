@@ -61,6 +61,8 @@ evening; the live state is the ticket board (`python3 tools/board.py list`).
   `codex exec -s workspace-write`; Codex does not commit — the lead reads the diff, runs
   the gates and commits. Reviews: `codex exec review --base claude/analysis-layer`.
   Codex reads [AGENTS.md](../AGENTS.md) itself; the brief must still be complete.
+  Every brief says: **never launch a browser** (Chrome / headless / Playwright). In the sandbox
+  Chrome aborts and macOS pops a "quit unexpectedly" dialog on the owner's screen (2026-12-02).
 - When the model choice itself is the question, run a small comparison pilot first
   (the labelling pilot compared four labellers on two models).
 - **Bandwidth:** every image an agent views stays in its context and is re-uploaded
