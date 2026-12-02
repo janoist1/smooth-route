@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { RQI_MODEL_LEVELS, RQI_UNKNOWN, fromSeverity as sv, rqiLevel, rqiValue } from '../../ui'
+import { RQI_LEVELS, RQI_UNKNOWN, fromSeverity as sv, rqiLevel, rqiValue } from '../../ui'
 import type { RqiLevelKey } from '../../ui'
 import { rqiClassColor, summarizeRouteQuality, weightedMeanRqi } from './routeSummary'
 import type { RouteQuality } from './types'
@@ -37,19 +37,18 @@ describe('summarizeRouteQuality', () => {
     expect(s.coverage).toBeCloseTo(0.6)
     expect(s.hasData).toBe(true)
     expect(s.lowCoverage).toBe(false)
-    expect(s.classes.map(c => c.rqi)).toEqual([...RQI_MODEL_LEVELS])
-    expect(s.classes.map(c => c.rqi)).toEqual([1, 2, 3, 4].map(sv))
-    expect(s.classes.map(c => c.share)).toEqual([0.3, 0.15, 0.1, 0.05])
+    expect(s.classes.map(c => c.rqi)).toEqual(RQI_LEVELS.map(level => level.value))
+    expect(s.classes.map(c => c.share)).toEqual([0.3, 0.15, 0.1, 0.05, 0])
     expect(s.unknownShare).toBeCloseTo(0.4)
   })
 
   it('labels and colours each class from the shared RQI helpers', () => {
     const s = summarizeRouteQuality(quality())
-    expect(s.classes.map(c => c.label)).toEqual(['Kiváló', 'Jó', 'Közepes', 'Rossz'])
+    expect(s.classes.map(c => c.label)).toEqual(['Kiváló', 'Jó', 'Közepes', 'Rossz', 'Nagyon rossz'])
     expect(s.classes.map(c => c.color)).toEqual(
-      (['excellent', 'good', 'fair', 'poor'] as const).map(colorOf),
+      (['excellent', 'good', 'fair', 'poor', 'very_poor'] as const).map(colorOf),
     )
-    expect(new Set(s.classes.map(c => c.color)).size).toBe(4) // every class distinct
+    expect(new Set(s.classes.map(c => c.color)).size).toBe(RQI_LEVELS.length) // every class distinct
   })
 
   it('falls back to the length-weighted class mean when the API gives none', () => {
@@ -109,11 +108,11 @@ describe('summarizeRouteQuality', () => {
       quality({ totalLengthM: 0, coveredLengthM: 0, lengthByRqi: [] }),
     )
     expect(empty.hasData).toBe(false)
-    expect(empty.classes).toHaveLength(4)
+    expect(empty.classes).toHaveLength(5)
     expect(empty.classes.every(c => c.share === 0)).toBe(true)
 
     const short = summarizeRouteQuality(quality({ lengthByRqi: [6000] }))
-    expect(short.classes.map(c => c.lengthM)).toEqual([6000, 0, 0, 0])
+    expect(short.classes.map(c => c.lengthM)).toEqual([6000, 0, 0, 0, 0])
   })
 
   it('never reports more than the whole route as covered', () => {
@@ -153,4 +152,14 @@ it('ignores the backend mean class without measured coverage', () => {
   }))
   expect(summary.meanLabel).toBe(RQI_UNKNOWN.label_hu)
   expect(summary.meanColor).toBe(RQI_UNKNOWN.color)
+})
+
+
+it('includes the human-only level in coverage and the class bar', () => {
+  const lengths = RQI_LEVELS.map(level => level.key === 'very_poor' ? 1000 : 0)
+  const summary = summarizeRouteQuality(quality({ totalLengthM: 1000, coveredLengthM: 1000,
+    lengthByRqi: lengths, meanScore: rqiValue('very_poor'), meanRqi: rqiValue('very_poor') }))
+  expect(summary.coverage).toBe(1)
+  expect(summary.classes.find(level => level.key === 'very_poor')?.share).toBe(1)
+  expect(summary.meanLabel).toBe('Nagyon rossz')
 })

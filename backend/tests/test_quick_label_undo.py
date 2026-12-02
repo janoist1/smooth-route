@@ -33,6 +33,7 @@ def label_db(monkeypatch):
         def commit(self):
             pass
 
+    monkeypatch.setattr(store, "refresh_segments_for_labels", lambda db, names: None)
     monkeypatch.setattr(store, "_point_filename", lambda _db, _point_id: "frame.jpg")
     return Database()
 
@@ -99,3 +100,15 @@ def test_quick_label_undo_restores_previous_metadata_across_repeated_cycles(labe
         assert label_db.row.meta_data == {"agent": "review"}
         assert label_db.row.annotations == [{"kept": True}]
     assert not store.undo_quick_label(label_db, 1)
+
+
+def test_save_and_undo_refresh_before_committing(label_db, monkeypatch):
+    events = []
+    monkeypatch.setattr(store, "refresh_segments_for_labels", lambda db, names: events.append(
+        ("refresh", names, None if db.row is None else db.row.manual_rqi)))
+    monkeypatch.setattr(label_db, "commit", lambda: events.append(("commit",)))
+    store.save_quick_label(label_db, 1, SCALE.best)
+    assert events == [("refresh", ["frame.jpg"], float(SCALE.best)), ("commit",)]
+    events.clear()
+    assert store.undo_quick_label(label_db, 1)
+    assert events == [("refresh", ["frame.jpg"], None), ("commit",)]

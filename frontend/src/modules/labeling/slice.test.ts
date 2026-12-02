@@ -36,7 +36,7 @@ const page = (ids: number[], strategy: LabelQueuePage['strategy'] = 'MIXED'): La
 describe('segment sessions', () => {
   const enterSegment = (id = '57403752:2') => actions.enter.pending('entry', id)
   const segmentPage = (ids: number[], segmentId = '57403752:2'): LabelQueuePage => ({
-    ...page(ids), segmentId, segment: { id: segmentId, roadName: 'Károly körút', totalFrames: 24 },
+    ...page(ids), segmentId, segment: { id: segmentId, roadName: 'Károly körút', totalFrames: 24, sampledFrames: 4, spacingM: 50 },
   })
 
   it('replaces an existing queue, rejects late pages, and restores ordinary queue scope', () => {

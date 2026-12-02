@@ -79,6 +79,7 @@ def compute_route_stats(
     buffer_m: float = ROUTE_BUFFER_M,
     max_bearing_diff_deg: float = ROUTE_MAX_BEARING_DIFF_DEG,
     step_m: float = ROUTE_SAMPLE_STEP_M,
+    classes: Optional[Sequence[int]] = None,
 ) -> RouteStats:
     """Match ``path`` (``[(lat, lon), ...]``) to ``segments`` and add it up.
 
@@ -86,7 +87,7 @@ def compute_route_stats(
     matching does a known class and score count towards coverage; a nearby
     measured road must never lend its quality to the road actually driven.
     """
-    classes = scale.best_to_worst
+    classes = classes if classes is not None else scale.best_to_worst
     stats = RouteStats(length_by_rqi=[0.0] * len(classes))
     by_id = {s.id: s for s in segments}
     index = LineIndex(segments)

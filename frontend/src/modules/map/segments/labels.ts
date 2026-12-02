@@ -1,6 +1,6 @@
 // Hungarian wording + number formatting for the road-segment UI. Pure, so the
 // exact texts the owner sees are pinned by unit tests.
-import { RQI_MODEL_LEVELS, rqiScoreLabelHu } from '../../ui'
+import { RQI_LEVELS, rqiScoreLabelHu } from '../../ui'
 import { formatCaptureDate, isStaleCapture, parseCaptureDate } from '../captureDate'
 import type { RoadSegment } from './types'
 
@@ -10,8 +10,8 @@ import type { RoadSegment } from './types'
  */
 export const rqiLabelHu = (score?: number | null): string => rqiScoreLabelHu(score)
 
-/** Quality classes the model produces (Nagyon rossz never), best first. */
-export const RQI_CLASSES: readonly number[] = RQI_MODEL_LEVELS
+/** Canonical quality levels, including human-only labels, best first. */
+export const RQI_CLASSES: readonly number[] = RQI_LEVELS.map(level => level.value)
 
 const CONFIDENCE_HU: Record<string, string> = {
   high: 'magas',

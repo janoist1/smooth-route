@@ -129,6 +129,8 @@ type LabelQueueSegment {
   id: ID!
   roadName: String
   totalFrames: Int!
+  sampledFrames: Int!
+  spacingM: Float!
 }
 
 type LabelQueueStats {
@@ -276,7 +278,7 @@ type Query {
   job(id: String!): Job
   activeJob: Job
   nextTrainingPoint(currentId: Int!, mode: FilterMode! = ALL, model: String! = "yolo"): Int
-  labelQueue(strategy: LabelQueueStrategy! = MIXED, limit: Int! = 20, excludeIds: [Int!] = null, segmentId: ID = null): LabelQueueResult!
+  labelQueue(strategy: LabelQueueStrategy! = MIXED, limit: Int! = 20, excludeIds: [Int!] = null, segmentId: ID = null, dense: Boolean! = false): LabelQueueResult!
   labelExamples(perClass: Int! = 1): [LabelExample!]!
   pairQueue(limit: Int! = 10, excludeIds: [Int!] = null): PairQueueResult!
   routeAlternatives(origin: String!, destination: String!): RouteAlternatives!
@@ -321,6 +323,10 @@ type RoadSegment {
   confidence: Float!
   confidenceLevel: String!
   nImages: Int!
+  humanChecked: Boolean!
+  nHumanLabels: Int!
+  modelScore: Float @isAdmin
+  modelRqi: Int @isAdmin
   lengthM: Float!
   roadName: String
   highway: String

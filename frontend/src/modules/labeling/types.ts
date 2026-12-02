@@ -58,7 +58,7 @@ export interface LabelQueuePage {
   strategy: LabelStrategy
   items: QueueItem[]
   stats: QueueStats
-  segment?: { id: string; roadName?: string | null; totalFrames: number } | null
+  segment?: { id: string; roadName?: string | null; totalFrames: number; sampledFrames: number; spacingM: number } | null
   /** Request scope, attached by the saga to reject late responses. */
   segmentId?: string | null
 }

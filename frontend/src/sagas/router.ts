@@ -1,5 +1,5 @@
 import type { SagaIterator } from 'redux-saga'
-import { takeLatest, put, call, select } from 'redux-saga/effects'
+import { takeLatest, put, call, select, take } from 'redux-saga/effects'
 import { matchPath, type PathMatch } from 'react-router-dom'
 import { actions as trainingActions } from 'modules/training/slice'
 import * as trainingSelectors from 'modules/training/selectors'
@@ -13,6 +13,10 @@ import {
 import * as settingsActions from 'modules/settings/slice'
 import { actions as routingActions } from 'modules/routing'
 import { waitForAppStart } from 'modules/app'
+import { selectRoot as selectLabeling } from 'modules/labeling/selectors'
+import { writeDone, writeFailed } from 'modules/labeling/slice'
+import type { LabelingState } from 'modules/labeling/types'
+import type { RoadSegment } from 'modules/map/segments/types'
 import { PAGE_SIZE } from '../constants'
 import { ROUTES } from '../routes'
 import type { TrainingPoint } from 'modules/training/types'
@@ -53,6 +57,13 @@ function* handleTrainingDashboard(_match: PathMatch, searchParams: URLSearchPara
 }
 
 function* handleMapHome(_match: PathMatch, searchParams: URLSearchParams): SagaIterator {
+  // Quick labels are saved by a serial outbox even after navigation. Wait for
+  // the writes (and their server-side segment refresh) before reading the map.
+  let labeling: LabelingState = yield select(selectLabeling)
+  while (labeling.outbox.length > 0) {
+    yield take([writeDone.type, writeFailed.type])
+    labeling = yield select(selectLabeling)
+  }
   // SYNC MAP URL -> REDUX
   const lat = searchParams.get('lat')
   const lng = searchParams.get('lng')
@@ -92,6 +103,8 @@ function* handleMapHome(_match: PathMatch, searchParams: URLSearchParams): SagaI
   if (layers.grid) yield put(mapActions.fetchGrid({ bbox, zoom }))
   if (layers.segments) yield put(roadsActions.fetchSegments({ bbox, zoom }))
   if (layers.frames) yield put(mapActions.fetchPoints(bbox))
+  const selected: RoadSegment | null = yield select(roadsSelectors.selectSelectedSegment)
+  if (selected) yield put(roadsActions.fetchSegmentFrames(selected))
 
   // Restore a route analysis job still running on the backend (survives reload)
   yield put(mapActions.reconnectRouteJob())

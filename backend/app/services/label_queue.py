@@ -586,21 +586,35 @@ def consistency_stats(histories: Iterable[list], scale, reason: Optional[str] = 
 
 
 def build_segment_queue(frames: Sequence[Frame], labelled_ids: set[int], limit: int,
-                        cut_points: Sequence[float], exclude_ids: Iterable[int] = ()) -> QueueResult:
-    """Explicit segment review: keep adjacent frames and allow relabelling.
+                        cut_points: Sequence[float], exclude_ids: Iterable[int] = (),
+                        *, dense: bool = False,
+                        labelled_positions: Iterable[tuple[float, float]] = ()) -> QueueResult:
+    """Thin the map's usable frames in segment order, reserving labelled areas.
 
-    Membership and usability come from the map's segment-frame reader. Only
-    held ids are excluded; proximity and panorama thinning do not apply here.
+    ``frames`` must already be ordered along the segment. Held/skipped frames
+    also reserve their neighbourhood so refills do not serve their neighbours.
+    Dense mode retains every frame, including labels for blind rechecking.
     """
     excluded = set(exclude_ids)
+    selected = list(frames)
+    if not dense:
+        covered = PointIndex(DUP_RADIUS_M)
+        for lat, lon in labelled_positions:
+            covered.add(lat, lon)
+        for f in frames:
+            if f.id in labelled_ids or f.id in excluded:
+                covered.add(f.lat, f.lon)
+        selected = []
+        for f in frames:
+            if f.id in labelled_ids or covered.near(f.lat, f.lon, DUP_RADIUS_M):
+                continue
+            selected.append(f)
+            covered.add(f.lat, f.lon)
     items = [QueueItem(
         frame=f, reason="recheck_segment" if f.id in labelled_ids else "segment",
         area=area_of(f.lat, f.lon), uncertainty=uncertainty(f.score, f.p_bad, cut_points),
         cell_labels=0, boundary=boundary_label(boundary(f.score, f.p_bad, cut_points)),
-    ) for f in frames if f.id not in excluded]
-    items.sort(key=lambda it: (it.frame.id in labelled_ids,
-                               -(it.uncertainty if it.uncertainty is not None else -1),
-                               it.frame.id))
+    ) for f in selected if f.id not in excluded]
     return QueueResult(items=items[:max(0, min(int(limit), MAX_LIMIT))],
                        eligible=len(items),
                        scored=sum(it.frame.score is not None for it in items))

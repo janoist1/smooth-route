@@ -35,6 +35,10 @@ export const GET_ROAD_SEGMENTS = gql(`
       confidenceLevel
       confidenceReason
       nImages
+      humanChecked
+      nHumanLabels
+      modelScore
+      modelRqi
       lengthM
       roadName
       highway
@@ -71,6 +75,10 @@ export const GET_ROUTE_QUALITY = gql(`
         confidenceLevel
         confidenceReason
         nImages
+      humanChecked
+      nHumanLabels
+      modelScore
+      modelRqi
         lengthM
         roadName
         highway

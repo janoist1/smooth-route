@@ -130,3 +130,7 @@ def test_publish_keeps_bounded_unmeasured_rivals_for_public_route_quality(publis
     monkeypatch.setattr(publish, "Session", FakeSession)
     assert publish.read_segments(object()) == payload
     assert statements[0].whereclause is None  # null-score rivals must reach the public matcher
+
+
+def test_publish_includes_human_override_and_model_backup_columns(publish):
+    assert {"human_checked", "n_human_labels", "model_score", "model_rqi"} <= set(publish.SEGMENT_COLUMNS)

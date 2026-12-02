@@ -1,10 +1,12 @@
 """Read side: zoom rules, path validation/envelopes, route summary, frame ↔
 segment links and the GraphQL contract the frontend builds against (no DB)."""
 import datetime as dt
+from dataclasses import replace
 from types import SimpleNamespace
 
 import pytest
 
+from app.core.rqi_scale import SCALE
 from app.services.route_quality import ROUTE_BUFFER_M
 from app.services.segment_aggregation import config_from_dict
 from app.services.segment_read import (
@@ -224,6 +226,10 @@ def test_graphql_contract_matches_what_the_frontend_builds_against():
             "confidence: Float!",
             "confidenceLevel: String!",
             "nImages: Int!",
+            "humanChecked: Boolean!",
+            "nHumanLabels: Int!",
+            "modelScore: Float @isAdmin",
+            "modelRqi: Int @isAdmin",
             "lengthM: Float!",
             "roadName: String",
             "highway: String",
@@ -305,7 +311,7 @@ def test_resolvers_are_anonymous_and_map_records(monkeypatch, no_db):
     rq = result.data["routeQuality"]
     assert rq["totalLengthM"] == pytest.approx(150, abs=0.5)
     assert rq["coveredLengthM"] == pytest.approx(150, abs=6)
-    assert len(rq["lengthByRqi"]) == 4
+    assert len(rq["lengthByRqi"]) == len(SCALE.values)
     assert rq["coveredLengthM"] == round(sum(rq["lengthByRqi"]), 1)      # exact, by definition
     assert rq["coveredLengthM"] <= rq["totalLengthM"]
     assert rq["meanScore"] == 2.718
@@ -327,7 +333,7 @@ def test_route_quality_with_no_coverage_has_null_mean_score(monkeypatch, no_db):
     rq = result.data["routeQuality"]
     assert rq["totalLengthM"] == pytest.approx(300, abs=0.5)
     assert (rq["coveredLengthM"], rq["meanScore"], rq["worstSegments"]) == (0.0, None, [])
-    assert rq["lengthByRqi"] == [0.0, 0.0, 0.0, 0.0]
+    assert rq["lengthByRqi"] == [0.0] * len(SCALE.values)
 
 
 def test_route_quality_rejects_a_malformed_path():
@@ -643,3 +649,46 @@ def test_unmeasured_rivals_block_frame_matches_but_have_no_card_or_frames(monkey
     result = summarize_route([at(0, 10), at(200, 10)], records, CFG)
     assert result.covered_length_m == 0 and result.mean_score is None
     assert result.worst_segments == []
+
+
+def test_human_checked_single_frame_is_high_confidence_and_model_is_admin_only(monkeypatch, no_db):
+    from app.core.auth import Identity
+    from app.core.rqi_scale import SCALE
+    from app.graphql.schema import read_schema
+    from app.services import segment_read
+
+    cfg = segment_read.load_config()
+    row = SimpleNamespace(
+        id="100:0", geojson='{"coordinates": [[19.05, 47.5], [19.051, 47.5]]}',
+        rqi=SCALE.best, score=float(SCALE.best), p_bad=None, confidence=1.0,
+        n_images=1, length_m=150, road_name="Main", highway="primary",
+        capture_date_min=None, capture_date_max=None, updated_at=None,
+        mid_lat=47.5, mid_lng=19.05, mid_heading=90,
+        human_checked=True, n_human_labels=1, unlabelled_area=False,
+        model_score=float(SCALE.value_of("fair")), model_rqi=SCALE.value_of("fair"))
+    rec = segment_read._record(row, cfg)
+    assert rec.confidence_level == "high" and rec.confidence_reason is None
+    monkeypatch.setattr(segment_read, "fetch_segments_in_bbox", lambda *a: [rec])
+    query = "{ roadSegments(bbox: [19.04,47.49,19.06,47.51], zoom: 16) { " \
+            "humanChecked nHumanLabels confidenceLevel modelRqi modelScore pBad } }"
+    for identity in (None, Identity(user_id="owner", clerk_id="owner", email=None, role="admin")):
+        result = read_schema.execute_sync(query, context_value={"identity": identity})
+        assert not result.errors
+        assert result.data["roadSegments"][0] == {
+            "humanChecked": True, "nHumanLabels": 1, "confidenceLevel": "high",
+            "modelRqi": rec.model_rqi if identity else None,
+            "modelScore": rec.model_score if identity else None, "pBad": None}
+
+
+def test_route_keeps_coverage_of_human_levels_outside_model_range():
+    from app.core.rqi_scale import SCALE
+    from app.services.segment_aggregation import load_config
+
+    checked = replace(record("human:0", 0, 150, SCALE.worst, float(SCALE.worst)),
+                      human_checked=True, n_human_labels=1)
+    result = summarize_route([at(0, 0), at(150, 0)], [checked], load_config())
+    assert len(result.length_by_rqi) == len(SCALE.values)
+    assert result.covered_length_m > 140
+    assert result.length_by_rqi[SCALE.values.index(SCALE.worst)] == result.covered_length_m
+    assert result.mean_rqi == SCALE.worst
+    assert result.worst_segments == [checked]

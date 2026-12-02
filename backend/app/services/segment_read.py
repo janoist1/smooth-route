@@ -23,6 +23,7 @@ from typing import Optional, Sequence, cast
 
 from sqlalchemy import text
 
+from app.core.rqi_scale import SCALE
 from app.graphql.limits import InputLimitError, validate_path_edges
 from app.services.map_matching import (
     DEFAULT_MAX_BEARING_DIFF_DEG,
@@ -98,6 +99,10 @@ class SegmentRecord:
     mid: Optional[LatLon] = None
     mid_heading: Optional[float] = None
     maxspeed_kmh: Optional[int] = None  # OSM tag; None = class default (route_scoring)
+    human_checked: bool = False
+    n_human_labels: int = 0
+    model_score: Optional[float] = None
+    model_rqi: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -251,8 +256,8 @@ def _record(row, cfg: SegmentConfig) -> SegmentRecord:
         score=row.score,
         p_bad=row.p_bad,
         confidence=row.confidence,
-        confidence_level=confidence_level(row.confidence, row.n_images, cfg),
-        confidence_reason=confidence_reason(
+        confidence_level="high" if getattr(row, "human_checked", False) else confidence_level(row.confidence, row.n_images, cfg),
+        confidence_reason=None if getattr(row, "human_checked", False) else confidence_reason(
             row.confidence, row.n_images, row.score, row.capture_date_max, built_on, cfg,
             unlabelled_area=bool(getattr(row, "unlabelled_area", False)),
         ),
@@ -265,6 +270,10 @@ def _record(row, cfg: SegmentConfig) -> SegmentRecord:
         mid=mid,
         mid_heading=row.mid_heading,
         maxspeed_kmh=getattr(row, "maxspeed_kmh", None),
+        human_checked=bool(getattr(row, "human_checked", False)),
+        n_human_labels=getattr(row, "n_human_labels", 0),
+        model_score=getattr(row, "model_score", None),
+        model_rqi=getattr(row, "model_rqi", None),
     )
 
 
@@ -329,6 +338,7 @@ def match_frames_to_segment(
 # geometry, so they do not move with the zoom-dependent simplification.
 _COLUMNS = (
     "s.id, s.rqi, s.score, s.p_bad, s.confidence, s.unlabelled_area, s.n_images, s.length_m, "
+    "s.human_checked, s.n_human_labels, s.model_score, s.model_rqi, "
     "s.road_name, s.highway, s.maxspeed_kmh, s.capture_date_min, s.capture_date_max, s.updated_at, "
     "ST_Y(ST_LineInterpolatePoint(s.geom, 0.5)) AS mid_lat, "
     "ST_X(ST_LineInterpolatePoint(s.geom, 0.5)) AS mid_lng, "
@@ -443,7 +453,15 @@ def summarize_route(
                    speed_kmh=speed_kmh(r.maxspeed_kmh, r.highway))
         for r in records
     ]
-    stats: RouteStats = compute_route_stats(path, refs, cfg.scale)
+    # The canonical layer can now contain human levels outside model_levels.
+    # Keep custom/experimental scale configs working with their own classes.
+    classes = SCALE.values if cfg.scale.best_to_worst == SCALE.model_levels else cfg.scale.best_to_worst
+    stats: RouteStats = compute_route_stats(path, refs, cfg.scale, classes=classes)
+    mean_rqi = None if stats.mean_score is None else cfg.classify(stats.mean_score)
+    if stats.mean_score is not None and classes == SCALE.values:
+        nearest = SCALE.nearest(stats.mean_score)
+        if nearest not in SCALE.model_levels:
+            mean_rqi = nearest  # human-only levels have no model cut-point
     eligible = {r.id for r in records if r.confidence_level != LEVEL_LOW}
     by_id = {r.id: r for r in records}
     return RouteQualityResult(
@@ -451,7 +469,7 @@ def summarize_route(
         covered_length_m=stats.covered_length_m,
         length_by_rqi=stats.length_by_rqi,
         mean_score=stats.mean_score,
-        mean_rqi=None if stats.mean_score is None else cfg.classify(stats.mean_score),
+        mean_rqi=mean_rqi,
         impact_score=stats.impact_score,
         worst_segments=[by_id[cast(str, i)] for i in worst_segment_ids(stats, refs, cfg.scale, eligible)],
     )
@@ -508,8 +526,8 @@ def highways_for_frames(db, frames: Sequence) -> dict[int, Optional[str]]:
     return out
 
 
-def frame_ids_on_segment(db, segment_id: str) -> list[int]:
-    """Ids of the frames that belong to a segment, ordered along it. Only
+def frames_on_segment(db, segment_id: str) -> list:
+    """Usable scored frames belonging to a segment, ordered along it. Only
     frames the builder would use (scored, not marked unusable)."""
     from app.services.road_segments import load_frames
 
@@ -536,4 +554,11 @@ def frame_ids_on_segment(db, segment_id: str) -> list[int]:
         return []
     # …and every segment any of those frames could prefer instead.
     box = (row.west - 2 * pad, row.south - 2 * pad, row.east + 2 * pad, row.north + 2 * pad)
-    return match_frames_to_segment(segment_id, fetch_segments_in_boxes(db, [box], cfg), frames)
+    ids = match_frames_to_segment(segment_id, fetch_segments_in_boxes(db, [box], cfg), frames)
+    by_id = {f.id: f for f in frames}
+    return [by_id[fid] for fid in ids]
+
+
+def frame_ids_on_segment(db, segment_id: str) -> list[int]:
+    """The exact usable frame set shared by map inspection and labelling."""
+    return [f.id for f in frames_on_segment(db, segment_id)]

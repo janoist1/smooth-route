@@ -482,7 +482,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
       {segmentId && (
         <div style={{ padding: '4px 12px', fontSize: 14 }} aria-live="polite">
           {q.segment
-            ? `${q.segment.roadName?.trim() || 'Névtelen út'} · ${q.segment.totalFrames} kép`
+            ? `${q.segment.roadName?.trim() || 'Névtelen út'} · ${q.segment.sampledFrames} / ${q.segment.totalFrames} kép${q.segment.spacingM > 0 ? ` (${q.segment.spacingM} m-enként)` : ''}`
             : 'Útszakasz képeinek betöltése…'}
         </div>
       )}

@@ -44,6 +44,7 @@ from typing import Callable, Iterable, Mapping, Optional, Sequence, cast
 
 from sqlalchemy import text
 
+from app.core.rqi_scale import SCALE
 from app.services.map_matching import (
     DEFAULT_MAX_BEARING_DIFF_DEG,
     DEFAULT_MAX_DISTANCE_M,
@@ -92,7 +93,7 @@ REBUILD_LOCK_KEY = 7245002
 # Bump when the matching / stitching / cutting logic changes in a way that
 # alters the rows: stored rows built by an older engine then force a full
 # rebuild instead of being mixed with new ones by a bbox rebuild.
-ENGINE_VERSION = 5  # 5: bound unmeasured geometry to measured-piece neighbourhoods
+ENGINE_VERSION = 6  # 6: human labels override the model on their matched segment
 
 Bounds = tuple[float, float, float, float]  # (south, west, north, east)
 
@@ -108,6 +109,7 @@ class Frame:
     score: float
     p_bad: Optional[float] = None
     capture_date: Optional[dt.date] = None
+    manual_rqi: Optional[float] = None
 
 
 @dataclass
@@ -358,7 +360,7 @@ def build_rows(
         # Sorted by frame id so the aggregate does not depend on input order.
         for offset, frame in sorted(by_line[line_id], key=lambda item: item[1].id):
             buckets[piece_index_for_offset(offset, total, n_pieces)].append(
-                FrameObs(frame.score, frame.p_bad, frame.capture_date)
+                FrameObs(frame.score, frame.p_bad, frame.capture_date, frame.manual_rqi)
             )
 
         for i in range(n_pieces):
@@ -371,7 +373,7 @@ def build_rows(
                 stats.unmeasured_omitted += 1
                 continue
             confidence, capped = agg.confidence, False
-            if label_index is not None and agg.n_images:
+            if label_index is not None and agg.n_images and not agg.human_checked:
                 mid_lat = sum(c[0] for c in coords) / len(coords)
                 mid_lon = sum(c[1] for c in coords) / len(coords)
                 confidence, capped = apply_unlabelled_area(
@@ -389,6 +391,10 @@ def build_rows(
                 "highway": line.highway,
                 "maxspeed_kmh": getattr(line, "maxspeed", None),
                 "n_images": agg.n_images,
+                "human_checked": agg.human_checked,
+                "n_human_labels": agg.n_human_labels,
+                "model_score": agg.model_score,
+                "model_rqi": agg.model_rqi,
                 "score": agg.score,
                 "rqi": agg.rqi,
                 "p_bad": agg.p_bad,
@@ -399,7 +405,7 @@ def build_rows(
             })
             if agg.rqi is None:
                 continue
-            level = confidence_level(confidence, agg.n_images, cfg)
+            level = "high" if agg.human_checked else confidence_level(confidence, agg.n_images, cfg)
             rqi = agg.rqi
             class_counts[rqi] += 1
             class_km[rqi] += piece_len / 1000.0
@@ -409,7 +415,8 @@ def build_rows(
     measured = [r for r in rows if r["n_images"] > 0]
     stats.pieces = len(rows)
     stats.segments = len(measured)
-    stats.classes = cfg.scale.ascending
+    stats.classes = (tuple(sorted(SCALE.values)) if cfg.scale.best_to_worst == SCALE.model_levels
+                     else cfg.scale.ascending)
     stats.km = sum(r["length_m"] for r in measured) / 1000.0
     stats.median_length_m = _median([r["length_m"] for r in measured])
     stats.median_images = _median([r["n_images"] for r in measured])
@@ -482,22 +489,23 @@ def load_frames(db, cfg: SegmentConfig, bounds: Optional[Bounds] = None) -> Fram
     many were skipped as unscored / marked unusable. Only the metadata keys we
     need are pulled out of the (large) analysis_metadata JSON, server-side.
     """
-    where = ["latitude IS NOT NULL", "longitude IS NOT NULL"]
+    where = ["svi.latitude IS NOT NULL", "svi.longitude IS NOT NULL"]
     params: dict = {}
     if bounds is not None:
-        where.append("latitude BETWEEN :south AND :north")
-        where.append("longitude BETWEEN :west AND :east")
+        where.append("svi.latitude BETWEEN :south AND :north")
+        where.append("svi.longitude BETWEEN :west AND :east")
         params.update(south=bounds[0], west=bounds[1], north=bounds[2], east=bounds[3])
     rows = db.execute(
         text(
             f"""
-            SELECT id, latitude, longitude, heading, dino_rqi_score, capture_date,
-                   analysis_metadata->>'dino_score' AS dino_score,
-                   analysis_metadata->>'dino_p_bad' AS dino_p_bad,
-                   analysis_metadata->'frame_quality'->>'usable' AS usable
-            FROM street_view_images
+            SELECT svi.id, svi.latitude, svi.longitude, svi.heading, svi.dino_rqi_score, svi.capture_date,
+                   svi.analysis_metadata->>'dino_score' AS dino_score,
+                   svi.analysis_metadata->>'dino_p_bad' AS dino_p_bad,
+                   svi.analysis_metadata->'frame_quality'->>'usable' AS usable, td.manual_rqi
+            FROM street_view_images svi
+            LEFT JOIN training_data td ON td.image_filename = regexp_replace(svi.image_url, '^.*/', '')
             WHERE {" AND ".join(where)}
-            ORDER BY id
+            ORDER BY svi.id
             """
         ),
         params,
@@ -526,7 +534,7 @@ def frames_from_rows(rows: Iterable, cfg: SegmentConfig) -> FrameLoad:
         load.frames.append(Frame(
             id=r.id, lat=r.latitude, lon=r.longitude, heading=r.heading,
             score=score, p_bad=frame_p_bad(r.dino_rqi_score, meta, cfg.scale),
-            capture_date=r.capture_date,
+            capture_date=r.capture_date, manual_rqi=getattr(r, "manual_rqi", None),
         ))
     return load
 
@@ -587,11 +595,12 @@ _INSERT = text(
     INSERT INTO road_segments
         (id, osm_way_id, piece_index, geom, length_m, road_name, highway, maxspeed_kmh,
          n_images, score, rqi, p_bad, confidence, unlabelled_area,
+         human_checked, n_human_labels, model_score, model_rqi,
          capture_date_min, capture_date_max, updated_at)
     VALUES
         (:id, :osm_way_id, :piece_index, ST_GeomFromText(:wkt, 4326), :length_m,
          :road_name, :highway, :maxspeed_kmh, :n_images, :score, :rqi, :p_bad, :confidence,
-         :unlabelled_area, :capture_date_min, :capture_date_max, now())
+         :unlabelled_area, :human_checked, :n_human_labels, :model_score, :model_rqi, :capture_date_min, :capture_date_max, now())
     """
 )
 
@@ -705,6 +714,9 @@ def rebuild_segments(
             )
     # Neighbourhood membership depends on measured pieces outside the write
     # area too. Load their frames so partial and full builds make the same cut.
+    if not dry_run:
+        # Read labels while holding the same lock as label-save refreshes.
+        db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": REBUILD_LOCK_KEY})
     load = load_frames(db, cfg)
     frames = load.frames
 
@@ -732,6 +744,71 @@ def rebuild_segments(
         stats.written = True
     stats.seconds = time.monotonic() - started
     return stats
+
+
+def refresh_segments_for_labels(db, image_filenames: Sequence[str]) -> list[str]:
+    """Re-aggregate only segments owning these frames, inside the label transaction.
+
+    Reuse the read-side's exact usable frame set and rival-road matching. No
+    OSM fetch, geometry rebuild or commit; undo/removal restores the model when
+    the last label disappears. Best effort, like the job hooks: it runs in a
+    SAVEPOINT, and a failure is logged and never costs the owner's label (the
+    next segment rebuild repairs the segment).
+    """
+    try:
+        with db.begin_nested():
+            return _refresh_segments_for_labels(db, image_filenames)
+    except Exception:
+        logger.exception("segment refresh after a label change failed: %s", list(image_filenames))
+        return []
+
+
+def _refresh_segments_for_labels(db, image_filenames: Sequence[str]) -> list[str]:
+    from app.services.segment_read import frames_on_segment, segment_id_for_point
+
+    db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": REBUILD_LOCK_KEY})
+    db.flush()  # text queries must see pending ORM label saves/deletions
+    points = db.execute(text(
+        "SELECT latitude, longitude, heading FROM street_view_images "
+        "WHERE regexp_replace(image_url, '^.*/', '') = ANY(:names) "
+        "AND latitude IS NOT NULL AND longitude IS NOT NULL"
+    ), {"names": list(image_filenames)}).fetchall()
+    ids = {sid for lat, lon, heading in points
+           if (sid := segment_id_for_point(db, lat, lon, heading)) is not None}
+    if not ids:
+        return []
+    cfg = load_config()
+    label_index = LabelIndex(load_labelled_points(db), cfg.unlabelled_area.radius_km)
+    for sid in sorted(ids):
+        frames = frames_on_segment(db, sid)
+        agg = aggregate_frames([
+            FrameObs(f.score, f.p_bad, f.capture_date, f.manual_rqi) for f in frames
+        ], cfg)
+        confidence, capped = agg.confidence, False
+        if not agg.human_checked:
+            mid = db.execute(text(
+                "SELECT avg(ST_Y(p.geom)), avg(ST_X(p.geom)) "
+                "FROM road_segments s CROSS JOIN LATERAL ST_DumpPoints(s.geom) p WHERE s.id = :id"
+            ), {"id": sid}).one()
+            confidence, capped = apply_unlabelled_area(
+                confidence, label_index.any_within(*mid), cfg)
+        db.execute(text("""
+            UPDATE road_segments
+            SET n_images = :n_images, score = :score, rqi = :rqi, p_bad = :p_bad,
+                confidence = :confidence, unlabelled_area = :unlabelled_area,
+                human_checked = :human_checked, n_human_labels = :n_human_labels,
+                model_score = :model_score, model_rqi = :model_rqi,
+                capture_date_min = :capture_date_min, capture_date_max = :capture_date_max,
+                updated_at = now()
+            WHERE id = :id
+        """), {
+            "id": sid, "n_images": agg.n_images, "score": agg.score, "rqi": agg.rqi,
+            "p_bad": agg.p_bad, "confidence": confidence, "unlabelled_area": capped,
+            "human_checked": agg.human_checked, "n_human_labels": agg.n_human_labels,
+            "model_score": agg.model_score, "model_rqi": agg.model_rqi,
+            "capture_date_min": agg.capture_date_min, "capture_date_max": agg.capture_date_max,
+        })
+    return sorted(ids)
 
 
 def _refresh(

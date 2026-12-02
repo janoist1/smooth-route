@@ -10,7 +10,7 @@ import type { RouteQuality } from './types'
 export const LOW_COVERAGE_RATIO = 0.3
 
 export interface RouteClassShare {
-  /** Quality class (a canonical model level). */
+  /** Quality class (a canonical level). */
   rqi: number
   /** Level key ('excellent' …), stable whatever the numbering direction. */
   key: RqiLevelKey
@@ -30,7 +30,7 @@ export interface RouteSummary {
   hasData: boolean
   /** True when some, but under LOW_COVERAGE_RATIO, of the route is measured. */
   lowCoverage: boolean
-  /** One entry per model level, best first (zero-length classes included). */
+  /** One entry per canonical level, best first (zero-length classes included). */
   classes: RouteClassShare[]
   /** Share of the route without data (0–1) — the grey end of the bar. */
   unknownShare: number
@@ -58,7 +58,7 @@ const nonNegative = (value: unknown): number =>
 
 /**
  * Length-weighted mean class from the per-class metres (index i ↔ the i-th
- * model level, best first, as the API sends lengthByRqi); null when all are 0.
+ * canonical level, best first, as the API sends lengthByRqi); null when all are 0.
  */
 export const weightedMeanRqi = (lengthByRqi: number[]): number | null => {
   let length = 0

@@ -118,6 +118,10 @@ class RoadSegment(Base):
     rqi: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)  # canonical RQI level (shared/rqi_scale.json)
     p_bad: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.0, server_default="0")
+    human_checked: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
+    n_human_labels: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    model_score: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    model_rqi: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
     # True when the unlabelled-area rule capped `confidence` (no human label
     # within segment_aggregation.json unlabelled_area.radius_km).
     unlabelled_area: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())

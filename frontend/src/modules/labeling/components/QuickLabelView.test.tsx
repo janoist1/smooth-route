@@ -24,7 +24,7 @@ vi.mock('../../graphql', () => ({
       labelQueue: {
         strategy: options.variables?.strategy ?? 'MIXED',
         segment: options.variables?.segmentId ? {
-          id: options.variables.segmentId, roadName: 'Károly körút', totalFrames: 24,
+          id: options.variables.segmentId, roadName: 'Károly körút', totalFrames: 24, sampledFrames: 4, spacingM: 50,
         } : null,
         items: (options.variables?.strategy === 'WEAK_SPOTS' && !options.variables.segmentId ? [17, 18, 19] : [7, 8])
           .filter(id => !options.variables?.excludeIds?.includes(id)).map(id => ({
@@ -75,7 +75,7 @@ describe('QuickLabelView', () => {
       expect(queried).toContainEqual(expect.objectContaining({
         variables: { strategy: 'WEAK_SPOTS', limit: 20, excludeIds: [], segmentId: '57403752:2' },
       }))
-      expect(screen.getByText('Károly körút · 24 kép')).toBeInTheDocument()
+      expect(screen.getByText('Károly körút · 4 / 24 kép (50 m-enként)')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Páros' })).not.toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Gyenge pontok' })).not.toBeInTheDocument()
       expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()

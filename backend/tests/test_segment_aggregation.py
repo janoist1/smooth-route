@@ -554,3 +554,52 @@ def test_unmeasured_neighbourhood_defaults_to_twice_route_matching_radius():
 def test_unmeasured_neighbourhood_must_be_finite_and_cover_route_disambiguation(radius):
     with pytest.raises(ValueError, match="unmeasured_neighbourhood_m"):
         make_config(unmeasured_neighbourhood_m=radius)
+
+
+@pytest.mark.parametrize("canonical", [False, True])
+def test_human_mean_overrides_model_and_can_use_every_scale_level(monkeypatch, canonical):
+    from app.core.rqi_scale import SCALE
+    from app.services import segment_aggregation as aggregation
+
+    scale = SCALE if canonical else SCALE.mirrored()
+    monkeypatch.setattr(aggregation, "SCALE", scale)
+    cfg = aggregation.load_config()
+    model = float(scale.value_of("fair"))
+    obs = [FrameObs(model, 0.9, dt.date(2010, 1, 1), float(scale.best)),
+           FrameObs(model, 0.9, None, float(scale.value_of("good"))),
+           FrameObs(model, 0.9)]
+    expected_model = aggregate_frames([FrameObs(f.score, f.p_bad, f.capture_date) for f in obs], cfg)
+    result = aggregate_frames(obs, cfg)
+    assert result.n_images == 3 and result.n_human_labels == 2
+    assert result.human_checked
+    assert result.score == (scale.best + scale.value_of("good")) / 2
+    assert result.rqi == scale.nearest(result.score)
+    assert result.model_score == expected_model.score
+    assert result.model_rqi == expected_model.rqi
+    assert result.p_bad is None and result.confidence == 1.0
+    # A single label remains high-confidence and can express the level the
+    # model cannot predict. Removing it restores the original model aggregate.
+    checked = aggregate_frames([FrameObs(model, 0.9, manual_rqi=float(scale.worst))], cfg)
+    assert checked.rqi == scale.worst and checked.confidence == 1.0
+    restored = aggregate_frames([FrameObs(model, 0.9)], cfg)
+    assert not restored.human_checked and restored.n_human_labels == 0
+    assert restored.rqi == cfg.classify(model) and restored.p_bad == 0.9
+
+
+def test_human_labels_yield_to_much_newer_imagery():
+    from app.core.rqi_scale import SCALE
+    from app.services import segment_aggregation as aggregation
+
+    cfg = aggregation.load_config()
+    model = float(SCALE.value_of("fair"))
+    label = float(SCALE.best)
+    old = dt.date(2021, 6, 1)
+    lag = dt.timedelta(days=aggregation.HUMAN_LABEL_MAX_LAG_DAYS)
+    # A re-capture within the allowed lag keeps the human verdict.
+    near = aggregate_frames([FrameObs(model, 0.9, old, label), FrameObs(model, 0.9, old + lag)], cfg)
+    assert near.human_checked and near.rqi == SCALE.best
+    # Newer imagery beyond it: the road may have changed, so the model decides.
+    far = aggregate_frames([FrameObs(model, 0.9, old, label),
+                            FrameObs(model, 0.9, old + lag + dt.timedelta(days=1))], cfg)
+    assert not far.human_checked and far.n_human_labels == 0
+    assert far.rqi == cfg.classify(model) and far.p_bad == 0.9
