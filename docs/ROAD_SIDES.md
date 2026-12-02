@@ -61,5 +61,5 @@ backup in `data/backups/`. Nothing of T-111 is merged.
 | Ticket | What | Cost |
 |---|---|---|
 | **T-112** | **More views on two-way roads with ≥ 3 lanes**, pooled into the normal score. Free metadata 6 m left and right of the centreline often returns a second pano from another drive: 10 of 25 probed segments. Those views show the far lanes closer. The collector's near-existing dedupe must allow it, and very old panos must be filtered out | ~450 Street View images for ~315 segments |
-| **T-113** | **Occlusion flag:** a vehicle covering much of the lower road area. Down-weight or skip the frame (frame-quality flag) | model work, no downloads |
+| **T-113** | **Occlusion check, done 2026-12-02: no filter needed.** Vehicles cover > 25 % of the road region in only 1.7 % of frames, and those frames agree with their neighbours as well as clear ones do ([MODEL_EXPERIMENTS.md, Era 19](MODEL_EXPERIMENTS.md)) | no downloads |
 | T-111 / T-114 | Per-side scores + two offset lines on the map | parked until a direction-aware source exists |
