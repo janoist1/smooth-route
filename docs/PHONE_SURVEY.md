@@ -52,9 +52,93 @@ Go native only if the PWA gives clearly under ~50 Hz, or volunteers need the scr
 - `rotationRate` α/β/γ;
 - the reported `interval`.
 
-**Size:** about 60 Hz × 7 floats ≈ 1.7 kB/s raw, i.e. ~6 MB per hour, much less
-compressed. The session is stored on the phone (IndexedDB) and uploaded after the
-drive. The upload resumes after a break.
+**Size:** about 60 Hz × 7 floats ≈ 1.7 kB/s as binary numbers, i.e. ~6 MB per hour;
+JSON is larger and gzip reduces it considerably. The pilot stores sessions on the
+phone (IndexedDB) and exports files after the drive. Upload and resumable upload
+are future work; the recorder makes no upload requests.
+
+## Session file format
+
+The owner-only `/survey` page runs in Safari on the iPhone over **HTTPS** (a plain
+HTTP LAN address is not a secure context). Sign in as the owner, fix the phone in
+its mount, leave Safari in the foreground with the screen on, consent to local
+recording, and tap the start button. Accept motion and location permissions. GPS
+uses high accuracy and retains at most one fix per second; motion retains every
+native event without resampling or gravity removal. There is no camera access.
+Wake Lock is requested during that tap and again when the page becomes visible;
+unsupported or rejected Wake Lock produces a reminder to keep the screen on.
+
+Each export is one JSON object (UTF-8), optionally gzip-compressed with the browser's
+`CompressionStream`. Filenames are `simaut-survey-<start>.json[.gz]`, with ISO start
+time punctuation made filesystem-safe. Version 1 has this shape:
+
+```json
+{
+  "format": "simaut-phone-survey",
+  "version": 1,
+  "header": {
+    "id": "uuid",
+    "startTime": "2026-12-02T09:00:00.000Z",
+    "startEpochMs": 1796202000000,
+    "userAgent": "browser user agent",
+    "platform": { "platform": "iPhone", "language": "hu-HU", "maxTouchPoints": 5 },
+    "screenOrientation": { "type": "portrait-primary", "angle": 0 },
+    "measuredRateHz": 60,
+    "appVersion": "0.0.0",
+    "mount": "windscreen, portrait",
+    "vehicle": "optional owner description",
+    "status": "completed",
+    "durationMs": 1000
+  },
+  "gps": {
+    "columns": ["t_ms", "latitude", "longitude", "accuracy_m", "speed_m_s", "course_deg", "altitude_m"],
+    "rows": [[100, 47.5, 19.05, 8, 10, 90, 110]]
+  },
+  "motion": {
+    "columns": ["t_ms", "accel_gravity_x_m_s2", "accel_gravity_y_m_s2", "accel_gravity_z_m_s2", "rotation_alpha_deg_s", "rotation_beta_deg_s", "rotation_gamma_deg_s", "interval_ms"],
+    "rows": [[100, 0.1, 0.2, 9.81, 0, 0, 0, 16.67]]
+  },
+  "events": [{ "t": 1000, "type": "stop" }]
+}
+```
+
+`t_ms` and event `t` are milliseconds since session start. Motion uses the event's
+monotonic timestamp (legacy epoch timestamps are normalized); GPS uses the fix's
+epoch timestamp relative to `startEpochMs`. Lifecycle events use `performance.now()`.
+Decimals are retained to microsecond precision for motion timestamps. Missing or
+non-finite optional sensor values are `null`; zero speed/course/acceleration remain
+zero. The measured header rate is `(sample count - 1) / (last - first timestamp)`
+in seconds, including gaps. The live rate uses only the last five seconds. The
+browser does not expose a reliable device model: the unmodified user agent and
+platform hints are recorded instead. Unsupported orientation fields are `null`.
+`appVersion` defaults to the package version; a build can supply `VITE_APP_VERSION`.
+Mount and vehicle are optional free text. `status` is `completed` or `interrupted`;
+`durationMs` is the final duration or the last durable checkpoint after a reload.
+
+Events are append-only. A `gap` has `t`, `reason` (`hidden`, `gps-error`, or
+`storage-error`) and, for GPS errors, the browser's numeric `code`. A `resume` has
+`t` and reason `visible` or `gps-fix`; `stop` marks the recorder's explicit end.
+Repeated GPS errors each count as a gap. A crash may leave an open gap or no stop
+event. Background gaps cannot guarantee that the browser delivered either boundary.
+Distance in the live display is a rough sum of great-circle GPS distances, reset
+across gaps; it includes GPS drift and does not filter the exported raw fixes.
+
+The recorder commits chunks and session checkpoints atomically about every two
+seconds, and flushes on stop/visibility loss. Only the current chunk and a five
+second timestamp window stay in recording memory; a stalled store stops recording
+at a bounded buffer limit. Reload recovery marks unfinished sessions `interrupted`;
+previously committed chunks remain exportable, with up to the last write window
+potentially lost. The session list shows the approximate uncompressed chunk size.
+The browser can evict local data, and clearing site data deletes trips, so export
+important trips. Export assembles a trip in memory. Preparation and sharing are
+separate taps to retain iOS user activation; file sharing is offered when
+`navigator.canShare({files})` permits it, with a download link always available.
+Deletion requires confirmation and removes the session and all its chunks.
+
+This owner pilot exports the **complete raw trace**. Start/end privacy trimming,
+server processing, retention and aggregated publishing below are requirements for
+the future volunteer/upload flow, not features of this local recorder. The page
+explicitly discloses the complete trace before consent and export.
 
 ## Processing (server or offline, not on the phone)
 
