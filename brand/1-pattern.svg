@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="128" viewBox="0 0 192 128" role="img" aria-labelledby="title desc">
+  <title id="title">Simaút — Országút pattern</title>
+  <desc id="desc">Seamless repeat tile; original decorative interpretation, not a road signal.</desc>
+  <rect width="192" height="128" fill="#14633d"/>
+  <path d="M0 0H192M0 64H192M0 128H192" stroke="#fcfbf2" stroke-opacity=".22" stroke-width="2"/>
+  <path d="M16 0V12M48 0V6M80 0V6M112 0V12M144 0V6M176 0V6M16 64V76M48 64V70M80 64V70M112 64V76M144 64V70M176 64V70" stroke="#fcfbf2" stroke-width="2"/>
+  <path d="M16 34V50M16 43L24 36M16 43L24 50M32 50V38H40V50M40 38H48V50" fill="none" stroke="#fcfbf2" stroke-width="2.5"/>
+  <path d="M112 88V108M102 98H122" stroke="#fcfbf2" stroke-width="3"/>
+  <rect x="64" y="91" width="20" height="14" rx="3" fill="#266da6"/>
+  <rect x="140" y="91" width="36" height="14" rx="3" fill="#fcfbf2" fill-opacity=".18"/>
+</svg>

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Simaút — Kátyú és kockakő</title>
+  <desc id="desc">Budapest setts and two original surface profiles, rough above smooth. Original brand symbol.</desc>
+  <rect width="64" height="64" rx="14" fill="#6e503d"/>
+  <path d="M12 24H20V18H28V28H36V22H52" fill="none" stroke="#e2bfa5" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M12 44H52" stroke="#faf3e6" stroke-width="8"/>
+</svg>

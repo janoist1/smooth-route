@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Simaút — Aszfalt és festék</title>
+  <desc id="desc">Patched asphalt, bold white paint and a small yellow repair seam. Original brand symbol.</desc>
+  <path d="M8 0H50L64 12V52L52 64H6L0 56V10Z" fill="#202322"/>
+  <path d="M16 12H48V20H24V28H16Z M40 36H48V52H16V44H40Z" fill="#faf9f0"/>
+  <path d="M16 28H48V36H16Z" fill="#f2ca30"/>
+</svg>

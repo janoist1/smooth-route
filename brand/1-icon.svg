@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title desc">
+  <title id="title">Simaút — Országút</title>
+  <desc id="desc">National-road wayfinding, opened into an independent identity. Original brand symbol.</desc>
+  <rect width="64" height="64" rx="10" fill="#14633d"/>
+  <path d="M16 24H24V40Q24 44 28 44H36Q40 44 40 40V24H48V40Q48 52 36 52H28Q16 52 16 40Z M35 10H47L35 20H23Z" fill="#fcfbf2"/>
+</svg>

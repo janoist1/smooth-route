@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="160" height="128" viewBox="0 0 160 128" role="img" aria-labelledby="title desc">
+  <title id="title">Simaút — Kátyú és kockakő pattern</title>
+  <desc id="desc">Seamless repeat tile; original decorative interpretation, not a road signal.</desc>
+  <rect width="160" height="128" fill="#cfc3b0"/>
+  <defs><pattern id="setts" width="160" height="128" patternUnits="userSpaceOnUse">
+    <path d="M4 4L73 3L77 27L6 29Z" fill="#6e6459"/>
+    <path d="M83 3L155 5L154 28L83 27Z" fill="#8d8171"/>
+    <path d="M-36 35L33 35L37 60L-34 61Z M124 35L193 35L197 60L126 61Z" fill="#978b7a"/>
+    <path d="M43 35L116 34L116 60L45 59Z" fill="#554f48"/>
+    <path d="M5 67L77 68L75 91L3 93Z" fill="#877965"/>
+    <path d="M84 68L154 66L156 92L83 91Z" fill="#b76a43"/>
+    <path d="M-35 99L35 99L36 123L-34 124Z M125 99L195 99L196 123L126 124Z" fill="#6e6459"/>
+    <path d="M45 100L116 98L115 123L43 124Z" fill="#978b7a"/>
+  </pattern></defs>
+  <rect width="160" height="128" fill="url(#setts)"/>
+</svg>
