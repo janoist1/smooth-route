@@ -75,6 +75,16 @@ spare-phone idea and an SJ4000 running our own software.
   - Still capture on command is not listed. Only preview frames are, which would need more reversing.
 - **Even without custom firmware the stock Air can be controlled over its Wi-Fi.** The proprietary SJCAM Zone protocol (TCP 6666) is reverse-engineered: a Python client can take photos, start and stop recording, and list or download files. A native phone app (not a web page) could use it.
 - **Bluetooth:** the research mentions only Wi-Fi.
+- **How to buy the right unit** (from the research article):
+  - SJCAM moved from Novatek to Allwinner in 2019, on models named **"Air"**.
+  - The researched board's firmware file is `ZC_X3_ST7789VIPS_GC4653_4G_WIFIXR819_…img`: ST7789V IPS display, GC4653 sensor, XR819 Wi-Fi, Allwinner V3 SoC (under the battery).
+  - In China, ask for **全志V3方案** (Allwinner V3). Avoid **联咏** (Novatek).
+  - The author bought **two**: one to flash, one as a spare, because a bad image can brick a unit.
+  - SJCAM China support (live chat, 8:00–17:00 Beijing time) sent him the official **recovery firmware**; get it before flashing.
+- **Where (owner in Shenzhen, 2026-12-02):**
+  - Huaqiangbei (华强北) electronics markets, Futian.
+  - Taobao/Tmall or JD SJCAM stores, about **¥235–269** (~12–14k Ft).
+  - The SJCAM office (Bantian, Longgang) is not a shop.
 - **Suggested path:**
   1. Buy one SJ4000 Air and confirm the chipset.
   2. Test image quality at speed, with video and photo modes on stock firmware.
