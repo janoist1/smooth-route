@@ -1,139 +1,106 @@
 {
-  "name": "Simaút",
-  "version": 1,
-  "color_space": "sRGB",
-  "primary": {
-    "mint": {
-      "hex": "#67E8BE",
-      "role": "Identity marks and primary actions on dark surfaces"
-    },
-    "forest": {
-      "hex": "#12624D",
-      "role": "Identity marks and primary actions on light surfaces"
-    }
-  },
-  "secondary": {
-    "lilac": {
-      "hex": "#BDB1F6",
-      "role": "Small editorial accents on dark surfaces; never a quality score"
-    },
-    "iris": {
-      "hex": "#6553A4",
-      "role": "Small editorial accents on light surfaces; never a quality score"
-    }
-  },
-  "neutral": {
-    "night": {
-      "hex": "#101C1E",
-      "role": "Dark map surround"
-    },
-    "slate": {
-      "hex": "#1D3032",
-      "role": "Dark icon tile and elevated surface"
-    },
-    "ink": {
-      "hex": "#142A29",
-      "role": "Light-theme text; text on mint"
-    },
-    "chalk": {
-      "hex": "#EBF4EF",
-      "role": "Dark-theme primary text"
-    },
-    "mist": {
-      "hex": "#A7B8B4",
-      "role": "Dark-theme secondary text"
-    },
-    "paper": {
-      "hex": "#F6F4ED",
-      "role": "Light canvas"
-    },
-    "sage": {
-      "hex": "#E4EDE5",
-      "role": "Light icon tile and inset surface"
-    },
-    "stone": {
-      "hex": "#506763",
-      "role": "Light-theme secondary text"
-    },
-    "dark_border": {
-      "hex": "#31484A",
-      "role": "Decorative separators on dark surfaces"
-    },
-    "light_border": {
-      "hex": "#D6DED6",
-      "role": "Decorative separators on light surfaces"
-    }
-  },
-  "rqi_reference": {
-    "source": "../shared/rqi_scale.json",
-    "source_version": 1,
-    "usage": "Reference snapshot only. Runtime quality colours must come from the canonical shared scale and its helpers. Never use brand mint or violet to encode RQI.",
-    "levels": [
-      {
-        "value": 5,
-        "key": "excellent",
-        "label_hu": "Kiváló",
-        "label_en": "Excellent",
-        "color": "#1f5fa8"
+  "schema_version": 3,
+  "ticket": "T-122",
+  "date": "2026-12-02",
+  "status": "Design proposals; no runtime scale change",
+  "scale_source": "../shared/rqi_scale.json",
+  "map_order": "Best to worst, matching canonical level keys",
+  "palette_check": "check_palettes.py: normal >= 20, full-severity Machado deutan/protan >= 12; all pairs, CIELAB dE76, D65, display-gamut clipping",
+  "map_casing": "#302e2a",
+  "directions": [
+    {
+      "id": "1",
+      "name": "Országút",
+      "idea": "National-road wayfinding, opened into an independent identity.",
+      "colors": {
+        "primary": "#14633d",
+        "secondary": "#266da6",
+        "canvas": "#f2f1e7",
+        "surface": "#e1e5d6",
+        "ink": "#172c22",
+        "muted": "#58675b",
+        "dark": "#172c22",
+        "inverse": "#fcfbf2",
+        "border": "#c6cfc0",
+        "accent": "#266da6"
       },
-      {
-        "value": 4,
-        "key": "good",
-        "label_hu": "Jó",
-        "label_en": "Good",
-        "color": "#3d9ad6"
+      "typography": {
+        "display": "Archivo",
+        "display_weight": 650,
+        "display_width": 85,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
       },
-      {
-        "value": 3,
-        "key": "fair",
-        "label_hu": "Közepes",
-        "label_en": "Fair",
-        "color": "#e0a400"
+      "map_levels": {
+        "excellent": "#0f6b5c",
+        "good": "#2fae8f",
+        "fair": "#e0a400",
+        "poor": "#e8632b",
+        "very_poor": "#b3172c"
       },
-      {
-        "value": 2,
-        "key": "poor",
-        "label_hu": "Rossz",
-        "label_en": "Poor",
-        "color": "#e8632b"
+      "map_unknown": "#848882"
+    },
+    {
+      "id": "2",
+      "name": "Aszfalt és festék",
+      "idea": "Patched asphalt, bold white paint and a small yellow repair seam.",
+      "colors": {
+        "primary": "#242726",
+        "secondary": "#f2ca30",
+        "canvas": "#f4f3ec",
+        "surface": "#e0e0d7",
+        "ink": "#202322",
+        "muted": "#62665e",
+        "dark": "#202322",
+        "inverse": "#faf9f0",
+        "border": "#c3c6ba",
+        "accent": "#f2ca30"
       },
-      {
-        "value": 1,
-        "key": "very_poor",
-        "label_hu": "Nagyon rossz",
-        "label_en": "Very poor",
-        "color": "#b3172c"
-      }
-    ],
-    "unknown": {
-      "label_hu": "Nincs adat",
-      "label_en": "Unknown",
-      "color": "#888"
+      "typography": {
+        "display": "Inter",
+        "display_weight": 850,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
+      },
+      "map_levels": {
+        "excellent": "#12675e",
+        "good": "#3cab91",
+        "fair": "#dfac16",
+        "poor": "#df672b",
+        "very_poor": "#ac1836"
+      },
+      "map_unknown": "#848882"
+    },
+    {
+      "id": "3",
+      "name": "Kátyú és kockakő",
+      "idea": "Budapest setts and two original surface profiles, rough above smooth.",
+      "colors": {
+        "primary": "#6e503d",
+        "secondary": "#b76a43",
+        "canvas": "#f3eee4",
+        "surface": "#e5dccd",
+        "ink": "#302e2a",
+        "muted": "#726453",
+        "dark": "#302e2a",
+        "inverse": "#faf3e6",
+        "border": "#cfc3b0",
+        "accent": "#e2bfa5"
+      },
+      "typography": {
+        "display": "Instrument Serif",
+        "display_weight": 400,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
+      },
+      "map_levels": {
+        "excellent": "#155e60",
+        "good": "#3fa68c",
+        "fair": "#dca51d",
+        "poor": "#e26a36",
+        "very_poor": "#a71932"
+      },
+      "map_unknown": "#848882"
     }
-  },
-  "typography": {
-    "display": {
-      "family": "Manrope",
-      "weights": [
-        600,
-        700
-      ],
-      "license": "SIL Open Font License 1.1",
-      "subset": "latin-ext",
-      "role": "Headlines and short display copy"
-    },
-    "text": {
-      "family": "Source Sans 3",
-      "weights": [
-        400,
-        600
-      ],
-      "license": "SIL Open Font License 1.1",
-      "subset": "latin-ext",
-      "role": "Body copy, navigation, map labels and controls"
-    },
-    "language_sample": "Árvíztűrő tükörfúrógép — Simaút",
-    "preview_fallback": "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
-    "logo": "Original hand-drawn geometric SVG paths; independent of the font families above"
-  }
+  ]
 }

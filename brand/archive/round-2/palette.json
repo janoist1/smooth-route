@@ -1,0 +1,139 @@
+{
+  "name": "Simaút",
+  "version": 1,
+  "color_space": "sRGB",
+  "primary": {
+    "mint": {
+      "hex": "#67E8BE",
+      "role": "Identity marks and primary actions on dark surfaces"
+    },
+    "forest": {
+      "hex": "#12624D",
+      "role": "Identity marks and primary actions on light surfaces"
+    }
+  },
+  "secondary": {
+    "lilac": {
+      "hex": "#BDB1F6",
+      "role": "Small editorial accents on dark surfaces; never a quality score"
+    },
+    "iris": {
+      "hex": "#6553A4",
+      "role": "Small editorial accents on light surfaces; never a quality score"
+    }
+  },
+  "neutral": {
+    "night": {
+      "hex": "#101C1E",
+      "role": "Dark map surround"
+    },
+    "slate": {
+      "hex": "#1D3032",
+      "role": "Dark icon tile and elevated surface"
+    },
+    "ink": {
+      "hex": "#142A29",
+      "role": "Light-theme text; text on mint"
+    },
+    "chalk": {
+      "hex": "#EBF4EF",
+      "role": "Dark-theme primary text"
+    },
+    "mist": {
+      "hex": "#A7B8B4",
+      "role": "Dark-theme secondary text"
+    },
+    "paper": {
+      "hex": "#F6F4ED",
+      "role": "Light canvas"
+    },
+    "sage": {
+      "hex": "#E4EDE5",
+      "role": "Light icon tile and inset surface"
+    },
+    "stone": {
+      "hex": "#506763",
+      "role": "Light-theme secondary text"
+    },
+    "dark_border": {
+      "hex": "#31484A",
+      "role": "Decorative separators on dark surfaces"
+    },
+    "light_border": {
+      "hex": "#D6DED6",
+      "role": "Decorative separators on light surfaces"
+    }
+  },
+  "rqi_reference": {
+    "source": "../shared/rqi_scale.json",
+    "source_version": 1,
+    "usage": "Reference snapshot only. Runtime quality colours must come from the canonical shared scale and its helpers. Never use brand mint or violet to encode RQI.",
+    "levels": [
+      {
+        "value": 5,
+        "key": "excellent",
+        "label_hu": "Kiváló",
+        "label_en": "Excellent",
+        "color": "#1f5fa8"
+      },
+      {
+        "value": 4,
+        "key": "good",
+        "label_hu": "Jó",
+        "label_en": "Good",
+        "color": "#3d9ad6"
+      },
+      {
+        "value": 3,
+        "key": "fair",
+        "label_hu": "Közepes",
+        "label_en": "Fair",
+        "color": "#e0a400"
+      },
+      {
+        "value": 2,
+        "key": "poor",
+        "label_hu": "Rossz",
+        "label_en": "Poor",
+        "color": "#e8632b"
+      },
+      {
+        "value": 1,
+        "key": "very_poor",
+        "label_hu": "Nagyon rossz",
+        "label_en": "Very poor",
+        "color": "#b3172c"
+      }
+    ],
+    "unknown": {
+      "label_hu": "Nincs adat",
+      "label_en": "Unknown",
+      "color": "#888"
+    }
+  },
+  "typography": {
+    "display": {
+      "family": "Manrope",
+      "weights": [
+        600,
+        700
+      ],
+      "license": "SIL Open Font License 1.1",
+      "subset": "latin-ext",
+      "role": "Headlines and short display copy"
+    },
+    "text": {
+      "family": "Source Sans 3",
+      "weights": [
+        400,
+        600
+      ],
+      "license": "SIL Open Font License 1.1",
+      "subset": "latin-ext",
+      "role": "Body copy, navigation, map labels and controls"
+    },
+    "language_sample": "Árvíztűrő tükörfúrógép — Simaút",
+    "preview_fallback": "system-ui, -apple-system, BlinkMacSystemFont, Segoe UI, sans-serif",
+    "logo": "Original hand-drawn geometric SVG paths; independent of the font families above"
+  }
+}
