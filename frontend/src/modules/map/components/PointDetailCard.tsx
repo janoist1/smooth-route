@@ -23,18 +23,9 @@ const PointDetailCard: React.FC<PointDetailCardProps> = ({ detail, loading, onCl
   // Loading State
   if (loading) {
     return (
-      <div className="glass-panel" style={{ 
-          position: 'absolute',
-          bottom: '180px',
-          left: '30px',
-          padding: '20px', 
-          minWidth: '300px',
-          background: 'var(--bg-panel)',
-          backdropFilter: 'blur(12px)',
-          borderRadius: '16px',
-          border: 'var(--glass-border)',
-          zIndex: 1000
-      }}>
+      // Same slot as the segment card (right on desktop, bottom sheet on a
+      // phone): the old bottom-left spot covered the legend and the planner.
+      <div className="road-card road-card--point" style={{ padding: '20px' }}>
         <p>Loading details...</p>
       </div>
     )
@@ -50,23 +41,8 @@ const PointDetailCard: React.FC<PointDetailCardProps> = ({ detail, loading, onCl
 
   return (
     <div
-      className="glass-panel"
-      style={{
-        position: 'absolute',
-        bottom: '180px', // Moved up to avoid overlap
-        left: '30px',
-        width: '300px',
-        padding: '0',
-        overflow: 'hidden',
-        zIndex: 1000,
-        background: 'var(--bg-panel)',
-        backdropFilter: 'blur(12px)',
-        borderRadius: '16px',
-        border: 'var(--glass-border)',
-        boxShadow: 'var(--glass-shadow)',
-        color: 'var(--text-main)',
-        animation: 'slideUp 0.3s ease-out',
-      }}>
+      className="road-card road-card--point"
+      style={{ padding: '0', animation: 'slideUp 0.3s ease-out' }}>
       <div style={{ position: 'relative', height: '200px', background: '#000' }}>
         {imgUrl ? (
           <img

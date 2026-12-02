@@ -4,6 +4,12 @@
 
 /* ---------- Segment detail card ---------- */
 
+/* A frame's own card (admins only) takes the same slot; the segment card
+   steps aside until it is closed, so the two never overlap. */
+.road-card--behind {
+  display: none;
+}
+
 .road-card {
   position: absolute;
   top: 84px; /* below the floating nav pills */
@@ -396,12 +402,6 @@
     max-height: 58vh;
     max-height: 58dvh;
     z-index: 1100; /* above the legend and the bottom-right controls */
-  }
-
-  /* While a frame's own card is open the sheet steps aside (it comes back
-     when that card is closed). */
-  .road-card--behind {
-    display: none;
   }
 
   .route-planner {
