@@ -26,9 +26,10 @@ import {
 import type { LabelExample, LabelingState, LabelQueuePage, OutboxWrite, PairItem } from './types'
 
 const LABEL_QUEUE = gql(`
-  query LabelQueue($strategy: LabelQueueStrategy!, $limit: Int!, $excludeIds: [Int!]) {
-    labelQueue(strategy: $strategy, limit: $limit, excludeIds: $excludeIds) {
+  query LabelQueue($strategy: LabelQueueStrategy!, $limit: Int!, $excludeIds: [Int!], $segmentId: ID) {
+    labelQueue(strategy: $strategy, limit: $limit, excludeIds: $excludeIds, segmentId: $segmentId) {
       strategy
+      segment { id roadName totalFrames }
       items {
         id
         imageUrl
@@ -149,7 +150,7 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 
 function* enterWorker() {
   const state: LabelingState = yield select(selectRoot)
-  if (state.strategy === 'WEAK_SPOTS') yield call(saveWeakSpotsHintSeen)
+  if (!state.segmentId && state.strategy === 'WEAK_SPOTS') yield call(saveWeakSpotsHintSeen)
   if (state.examples.length === 0) yield put(fetchExamples())
   if (state.queue.length === 0 && !state.loading) yield put(fetchQueue())
   if (state.mode === 'pair' && state.pairs.length === 0 && !state.pairsLoading) yield put(fetchPairs())
@@ -186,11 +187,14 @@ function* fetchQueueWorker() {
     variables: {
       strategy: state.strategy,
       limit: QUEUE_BATCH,
-      excludeIds: excludeIds(state.queue, state.history, state.skipped),
+      excludeIds: state.segmentId
+        ? [...state.queue.map(it => it.id), ...state.segmentSeen]
+        : excludeIds(state.queue, state.history, state.skipped),
+      ...(state.segmentId ? { segmentId: state.segmentId } : {}),
     },
     fetchPolicy: 'network-only',
   })
-  return data.labelQueue as LabelQueuePage
+  return { ...data.labelQueue, segmentId: state.segmentId } as LabelQueuePage
 }
 
 function* fetchExamplesWorker() {
@@ -207,7 +211,8 @@ function* sendWrite(write: OutboxWrite): SagaIterator<void> {
           input: {
             pointId: write.id,
             rqi: write.rqi,
-            strategy: write.strategy.toLowerCase(),
+            strategy: write.reason === 'segment' || write.reason === 'recheck_segment'
+              ? 'segment' : write.strategy.toLowerCase(),
             reason: write.reason,
             revealedModel: write.revealed,
             elapsedMs: write.elapsedMs == null ? null : Math.round(write.elapsedMs),

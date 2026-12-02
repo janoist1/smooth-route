@@ -1,4 +1,6 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
+import { useViewer } from '../../auth'
 import { RQI_LEVELS, getRQIColor } from '../../ui'
 import { STALE_AFTER_YEARS } from '../captureDate'
 import type { RoadSegment } from '../segments/types'
@@ -33,9 +35,10 @@ const CONFIDENCE_STEPS: Record<string, number> = { low: 1, medium: 2, high: 3 }
 
 /**
  * Detail card of one road segment. Pure presentation (everything comes from
- * the segment), no auth: it is the same for anonymous / read-only visitors.
+ * the segment), with an owner-only shortcut into segment labelling.
  */
 const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose, behind }) => {
+  const { isAdmin, loading } = useViewer()
   const color = getRQIColor(segment.rqi)
   const title = segmentTitle(segment)
   const roadType = highwayLabelHu(segment.highway)
@@ -135,6 +138,12 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
             </div>
           )}
         </div>
+
+        {isAdmin && !loading && (
+          <Link className="road-link" to={`/training/quick?segment=${encodeURIComponent(segment.id)}`}>
+            Képek címkézése
+          </Link>
+        )}
 
         {midpoint && (
           <a

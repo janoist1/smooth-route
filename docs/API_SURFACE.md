@@ -420,6 +420,20 @@ Resolvers in `app/graphql/label_queue.py`, selection logic in
 `app/services/label_queue.py` (`tests/test_label_queue.py`). The quick-rate
 screen is `/training/quick`; the model guess is hidden until a frame is rated.
 
+`labelQueue(strategy: LabelQueueStrategy = MIXED, limit: Int = 20,
+excludeIds: [Int!], segmentId: ID)` optionally targets one map segment.
+With `segmentId`, it uses `segment_read.frame_ids_on_segment` (and its shared
+`match_frames_to_segment` rule), serving only that segment's scored, usable
+frames with images on disk. Unlabelled frames come first, then already-labelled
+frames for blind relabelling; each group is ordered by descending model
+uncertainty, with frame id breaking ties. Only exact `excludeIds` are removed:
+nearby labels, adjacent frames and repeat panoramas do not thin this explicit
+review queue. This scope overrides `strategy`; without it all strategies below
+are unchanged. Missing/unmeasured segments yield an empty queue, never a fallback.
+The result's nullable `segment { id roadName totalFrames }` supplies the header;
+`totalFrames` counts all available segment frames before `excludeIds` and `limit`.
+This remains admin-only and absent from the public read schema.
+
 | `labelQueue` strategy | Serves |
 |---|---|
 | `MIXED` (default) | `UNCERTAIN` and `DIVERSE` interleaved |
@@ -437,7 +451,7 @@ contribute new labels) and
 `rechecked / recheckSame / recheckWithinOne` (the owner's self-consistency on
 the random re-check sample).
 
-- Unlabelled strategies serve frames with an image on disk and no
+- Without `segmentId`, unlabelled strategies serve frames with an image on disk and no
   `manual_rqi`, excluding frames marked `frame_quality.usable = false`;
   frames < 50 m from a labelled frame and repeat panoramas are
   excluded, and no two served frames are < 50 m apart (incl. `excludeIds`).

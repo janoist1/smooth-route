@@ -58,6 +58,9 @@ export interface LabelQueuePage {
   strategy: LabelStrategy
   items: QueueItem[]
   stats: QueueStats
+  segment?: { id: string; roadName?: string | null; totalFrames: number } | null
+  /** Request scope, attached by the saga to reject late responses. */
+  segmentId?: string | null
 }
 
 /** Rubric thumbnail: a clear, already-labelled exemplar of one RQI class. */
@@ -105,6 +108,10 @@ export interface LastResult {
 }
 
 export interface LabelingState {
+  segmentId: string | null
+  segment: LabelQueuePage['segment']
+  /** All visited frames in this segment session, beyond the bounded undo history. */
+  segmentSeen: number[]
   strategy: LabelStrategy
   /** queue[0] is the frame on screen. */
   queue: QueueItem[]
