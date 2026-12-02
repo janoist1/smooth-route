@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+<title id="title">Simaút — Acute route, icon, for light backgrounds</title>
+<rect width="64" height="64" rx="16" fill="#E4EDE5"/>
+<path d="M16 27H27V39C27 44 28 46 32 46S37 44 37 39V27H48V39C48 51 42 57 32 57S16 51 16 39Z" fill="#12624D"/>
+<path d="M33 19C37 13 42 11 48 11" fill="none" stroke="#6553A4" stroke-width="9" stroke-linecap="round"/>
+</svg>
