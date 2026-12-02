@@ -30,7 +30,6 @@ only sets the label. Keep titles short and notes to one line.
 from __future__ import annotations
 
 import argparse
-import base64
 import fcntl
 import shutil
 import html
@@ -41,6 +40,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 COLUMNS = [
     ("todo", "To do"),
@@ -373,13 +373,11 @@ ATTACH_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"
 
 
 def attachment_uri(tid: str, name: str) -> str:
-    """The stored image as a data: URI, so the rendered page is one file."""
-    path = DIR / "attachments" / tid / name
-    try:
-        mime = ATTACH_TYPES.get(path.suffix.lower(), "application/octet-stream")
-        return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
-    except OSError:
+    """Relative link to the stored image (board/attachments/<id>/<name>), next to
+    index.html: a click opens the real file. (data: URIs were blocked as links.)"""
+    if not (DIR / "attachments" / tid / name).exists():
         return ""
+    return f"attachments/{quote(tid)}/{quote(name)}"
 
 
 def cover_uri(tid: str, name: str) -> str:
@@ -391,7 +389,7 @@ def cover_uri(tid: str, name: str) -> str:
         subprocess.run(["sips", "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "70",
                         str(folder / name), "--out", str(thumb)], capture_output=True, check=False)
     if thumb.exists():
-        return "data:image/jpeg;base64," + base64.b64encode(thumb.read_bytes()).decode("ascii")
+        return attachment_uri(tid, thumb.name)
     return attachment_uri(tid, name)
 
 
