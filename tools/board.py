@@ -9,7 +9,8 @@ Usage (from any worktree):
     python3 tools/board.py list [--status doing]
     python3 tools/board.py add "Title" [--status todo] [--who backend] [--branch b] [--note "…"]
     python3 tools/board.py move T-7 doing|review|owner|done|todo [--note "…"]
-    python3 tools/board.py note T-7 "short progress note"
+    python3 tools/board.py note T-7 "short progress note"      # kept in the card's notes log
+    python3 tools/board.py set T-7 --info "key facts for the owner"  # the card's Key info box
     python3 tools/board.py decide T-7 "what we chose and why, in plain words"
     python3 tools/board.py set T-7 --who qa --branch claude/x --title "…" \
         --goal "why" --context "background" --ac "criterion 1; criterion 2"
@@ -155,8 +156,8 @@ def render(data) -> None:
             items = items[:40]
         cols.append(f'<section class="col {key}"><h2>{en}<em>{len(items)}</em></h2>'
                     f'<div class="list" data-col="{key}">' + "".join(card(t) for t in items) + "</div></section>")
-    keep = ("id", "title", "status", "who", "branch", "note", "goal", "context", "ac", "decisions",
-            "workers", "ask", "history", "created", "updated")
+    keep = ("id", "title", "status", "who", "branch", "note", "notes", "info", "goal", "context", "ac",
+            "decisions", "workers", "ask", "history", "created", "updated")
     payload = json.dumps({t["id"]: {k: t.get(k) for k in keep} for t in data["tickets"]},
                          ensure_ascii=False).replace("</", "<\\/")
     # Trello-like: the page never scrolls; columns scroll sideways on narrow
@@ -214,7 +215,9 @@ th,td{{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white
     var t=T[id]; if(!t) return; openId=id;
     title.innerHTML=esc(t.id+" · "+t.title)+"<small>"+esc([t.status,t.who,t.branch].filter(Boolean).join(" · "))+" · updated "+esc(t.updated)+"</small>";
     var h="";
-    if(t.note) h+=sec("Note","<p>"+esc(t.note)+"</p>");
+    if(t.info) h+=sec("Key info","<p>"+esc(t.info).replace(/\\n/g,"<br>")+"</p>");
+    var ns=(t.notes&&t.notes.length)?t.notes.slice().reverse():(t.note?[["",t.note]]:[]);
+    h+=sec("Notes",list(ns,function(x){{return "<li>"+esc(x[1])+(x[0]?" <small>("+esc(x[0])+")</small>":"")+"</li>"}}));
     if(t.ask){{
       var a=t.ask, o=(a.options||[]).map(function(x,i){{return '<div class="opt'+(i+1===a.recommended?' rec':'')+'"><b>'+esc(x.label)+(i+1===a.recommended?' (recommended)':'')+'</b><span>'+esc(x.description||"")+'</span></div>'}}).join("");
       h+=sec("Decision needed","<p>"+esc(a.question)+"</p>"+o+(a.why?"<p><i>"+esc(a.why)+"</i></p>":""));
@@ -332,6 +335,14 @@ def claude_usage(transcript: str, since: str | None = None, until: str | None = 
     return tot
 
 
+def add_note(t: dict, text: str) -> None:
+    """Append to the card's notes log; ``note`` stays the latest one (card preview)."""
+    if t.get("note") and not t.get("notes"):
+        t["notes"] = [[t.get("updated") or now(), t["note"]]]   # pre-log cards keep their last note
+    t.setdefault("notes", []).append([now(), text])
+    t["note"] = text
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -339,12 +350,14 @@ def main() -> None:
     a.add_argument("--who"); a.add_argument("--branch"); a.add_argument("--note")
     for x in (a,):
         x.add_argument("--goal"); x.add_argument("--context"); x.add_argument("--ac", help="acceptance criteria, ';'-separated")
+        x.add_argument("--info", help="key facts the owner needs on the card (newlines kept)")
     m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("status", choices=KEYS); m.add_argument("--note")
     n = sub.add_parser("note"); n.add_argument("id"); n.add_argument("text")
     dc = sub.add_parser("decide", help="record a decision (plain language: what + why)")
     dc.add_argument("id"); dc.add_argument("text")
     s = sub.add_parser("set"); s.add_argument("id"); s.add_argument("--who"); s.add_argument("--branch"); s.add_argument("--title")
     s.add_argument("--goal"); s.add_argument("--context"); s.add_argument("--ac", help="acceptance criteria, ';'-separated")
+    s.add_argument("--info", help="key facts the owner needs on the card (replaces the previous info; newlines kept)")
     w = sub.add_parser("work", help="record who worked on a ticket (model, effort, tokens)")
     w.add_argument("id"); w.add_argument("--who", required=True); w.add_argument("--model"); w.add_argument("--effort")
     w.add_argument("--note")
@@ -381,7 +394,8 @@ def main() -> None:
             t = {"id": f'T-{data["next_id"]}', "title": args.title, "status": args.status, "who": args.who,
                  "branch": args.branch, "note": args.note, "goal": args.goal, "context": args.context,
                  "ac": split_ac(args.ac), "created": now(), "updated": now(),
-                 "history": [[now(), args.status]]}
+                 "history": [[now(), args.status]], "info": args.info,
+                 "notes": [[now(), args.note]] if args.note else []}
             data["next_id"] += 1
             data["tickets"].append(t)
             print(t["id"])
@@ -391,9 +405,9 @@ def main() -> None:
             t["status"] = args.status
             t.setdefault("history", []).append([now(), args.status])
             if args.note:
-                t["note"] = args.note
+                add_note(t, args.note)
         elif args.cmd == "note":
-            t["note"] = args.text
+            add_note(t, args.text)
         elif args.cmd == "work":
             tok = {"uncached": args.uncached, "cached": args.cached, "write": args.write,
                    "output": args.output, "total_only": args.total}
@@ -418,7 +432,7 @@ def main() -> None:
         elif args.cmd == "decide":
             t.setdefault("decisions", []).append([now(), args.text])
         elif args.cmd == "set":
-            for k in ("who", "branch", "title", "goal", "context"):
+            for k in ("who", "branch", "title", "goal", "context", "info"):
                 if getattr(args, k):
                     t[k] = getattr(args, k)
             if args.ac:
