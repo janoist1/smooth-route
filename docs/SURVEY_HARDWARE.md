@@ -27,6 +27,28 @@ Not legal advice.*
 The concepts below are the research behind this. The dual-view box and the laser
 profiler stay as later options.
 
+### Tier-2 camera: an off-the-shelf action camera, not a DIY ESP32 (T-118)
+
+*Checked 2026-12-02 in the owner's Chrome. Prices are from arukereso.hu, lowest offer
+that day.* What matters is an **official control protocol** the phone can use, more
+than the image quality.
+
+| Camera | Price | Control from the phone | Position / time in the files | Verdict |
+|---|---|---|---|---|
+| **DJI Osmo Action 4** (5 Pro, 6, Osmo 360 also work) | from **74,990 Ft** (Action 4 Standard Combo); 5 Pro from 124,990 Ft; 6 from 152,990 Ft | **Official DJI R SDK protocol over BLE.** DJI's own open-source demo ([dji-sdk/Osmo-GPS-Controller-Demo](https://github.com/dji-sdk/Osmo-GPS-Controller-Demo)) connects, starts/stops recording, switches mode, reads status and **pushes GPS at up to 10 Hz into the camera**. Community TypeScript library [node-osmo](https://github.com/datagutt/node-osmo) (MIT, Action 3/4/5, Pocket 3) adds settings and Wi-Fi setup | the GPS the phone pushes ends up in the recording | **first choice**: cheap, Chinese, waterproof without a housing, magnetic quick-release, and the phone becomes its GPS remote, exactly "phone = brain" |
+| **GoPro HERO13 / HERO11 Mini / LIT HERO** | HERO13 from 142,999 Ft; HERO11 Mini from 68,575 Ft; LIT HERO from 67,950 Ft | **Open GoPro** ([docs](https://gopro.github.io/OpenGoPro/)): official, MIT. BLE for control; Wi-Fi/USB HTTP for media download; USB power runs it indefinitely. Supported: HERO9–13, HERO11 Mini, LIT HERO, MAX 2 | the camera writes its own GPS + IMU (GPMF metadata) on models with GPS; **HERO12 has no GPS** | best-documented fallback; American brand, dearer |
+| Insta360 (Ace Pro, X series) | — | official SDK only after a business application + NDA; the public iOS SDK covers the 360 models (X3–X5), **not the Ace Pro** | — | not for us now |
+| Cheap no-name (SJCAM, Akaso …) | ~20–40k Ft | **no official API**, only reverse-engineered Wi-Fi HTTP (Novatek `cmd=…`, Ambarella JSON on TCP 7878); model-dependent and fragile | — | avoid |
+
+**Consequence for the app.** **iPhone Safari has no Web Bluetooth**, so a web page
+(the tier-1 PWA) cannot talk to the camera. Tier 2 needs one of two things:
+- a small **native iOS app** (Core Bluetooth). It can reuse the protocol logic of the DJI demo or of Open GoPro;
+- **or no link at all for the first test:** the camera records video on its own, the phone records the tier-1 trace, and we match them by time afterwards. Clocks are synced once with a visible cue.
+
+**Open points (unverified).** Two DJI questions are still open:
+- **Media download:** can the DJI protocol download media over Wi-Fi, or is it the SD card or USB after the drive?
+- **Photo interval:** does it offer a photo interval or timelapse, or should frames be extracted from video by distance? For video, lock a fast shutter (Pro mode) against motion blur.
+
 ## Short answer
 
 - **First own device: a dual-view camera box (~€800).** It has one forward camera
