@@ -15,23 +15,29 @@ front camera to the same phone ([SURVEY_HARDWARE.md](SURVEY_HARDWARE.md)).*
   data ([IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#official-road-condition-data-magyar-közút)).
 - **Coverage where Street View is old or missing.**
 
-## Platform: PWA first, native only if the pilot demands it
+## Platform: a native phone app (owner, 2026-12-02); the PWA is the first test bed
 
-The first recorder is a page in our existing frontend (`/survey`): no app store,
-running on the owner's phone today. The phone sits in a **fixed mount** with the
-screen on (Screen Wake Lock).
+**The product is a native phone app** for both tiers. The owner said "a phone app,
+that's basic". A native app records with the screen off, reads the sensors at
+higher rates, and is the only way to talk to a tier-2 camera, because iPhone
+Safari has no Web Bluetooth and an HTTPS page cannot reach a camera's plain-HTTP
+Wi-Fi API.
 
-| | PWA (pilot) | Native app (later, if needed) |
+The owner-only web page `/survey` (T-116, merged 2026-12-02) is the **test bed**.
+It gives real data and the session file format before the app exists. The
+processing pipeline will read the same file from both.
+
+| | `/survey` web page (test bed) | Native app (product) |
 |---|---|---|
-| Build | days, reuses the frontend | weeks, app stores or sideloading |
+| Build | done | weeks; TestFlight / sideloading first |
 | Sensors | `DeviceMotionEvent` + Geolocation `watchPosition` | CoreMotion / SensorManager, higher rates |
-| Screen off / background | **stops recording** | can continue |
-| iOS | motion needs a permission tap | normal permissions |
+| Screen off / background | **stops recording** | continues |
+| Tier-2 camera | not possible | BLE / Wi-Fi control |
 
-Browser sampling rates vary by device. **Measure the real rate on the pilot
-phones.** The literature uses 50–100 Hz for potholes and about 100 Hz for
-roughness ([IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#own-capture--community-the-target-t-110)).
-Go native only if the PWA gives clearly under ~50 Hz, or volunteers need the screen off.
+Browser sampling rates vary by device, so **measure the real rate on the
+owner's iPhone with `/survey`.** The literature uses 50–100 Hz for potholes and
+about 100 Hz for roughness
+([IMAGERY_SOURCES.md](IMAGERY_SOURCES.md#own-capture--community-the-target-t-110)).
 
 ## What the phone records
 
