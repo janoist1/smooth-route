@@ -92,3 +92,12 @@ def test_degenerate_lines_are_ignored():
     index = LineIndex([FakeLine(1, [at(0, 0)]), FakeLine(2, [])])
     assert len(index) == 0
     assert index.snap(at(0, 0), heading=0) is None
+
+
+@pytest.mark.parametrize("north, expected", [(4, -4.0), (-4, 4.0), (0, 0.0)])
+def test_lateral_offset_is_positive_right_of_the_drawing_direction(north, expected):
+    east_road = FakeLine(1, [at(0, 0), at(200, 0)])          # drawn eastwards
+    match = LineIndex([east_road]).snap(at(100, north), 90)
+    assert match.lateral_m == pytest.approx(expected, abs=0.05)   # right of east = south
+    west_road = FakeLine(2, [at(200, 0), at(0, 0)])          # same road, drawn westwards
+    assert LineIndex([west_road]).snap(at(100, north), 270).lateral_m == pytest.approx(-expected, abs=0.05)

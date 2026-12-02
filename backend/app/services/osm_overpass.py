@@ -33,7 +33,7 @@ import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Optional
+from typing import Callable, Iterable, Mapping, Optional
 
 from app.services.route_scoring import parse_maxspeed
 
@@ -73,6 +73,10 @@ class Way:
     highway: str
     # OSM maxspeed in km/h when tagged and parseable (route_scoring.parse_maxspeed).
     maxspeed: Optional[int] = None
+    # Total lanes (OSM ``lanes``, first number) and one-way flag (``oneway``,
+    # roundabouts and motorways); used to pick multi-lane two-way roads.
+    lanes: Optional[int] = None
+    oneway: bool = False
 
 
 # --------------------------------------------------------------------------
@@ -149,6 +153,19 @@ def cache_path(cache_dir: Path | str, tile: Tile, size: float = TILE_DEG) -> Pat
 # Response parsing (pure)
 # --------------------------------------------------------------------------
 
+def parse_lanes(value) -> Optional[int]:
+    """OSM ``lanes`` ("4", "2;3", " 3 ") → its first whole number, else None."""
+    match = re.match(r"\s*(\d+)", str(value or ""))
+    return int(match.group(1)) if match else None
+
+
+def is_oneway(tags: Mapping, highway: str) -> bool:
+    """Explicit oneway, roundabouts, and motorways (one-way by OSM convention)."""
+    return (str(tags.get("oneway", "")).strip().lower() in {"yes", "1", "true", "-1"}
+            or tags.get("junction") in {"roundabout", "circular"}
+            or highway in {"motorway", "motorway_link"})
+
+
 def parse_ways(payload: dict, highway_classes: tuple[str, ...] = HIGHWAY_CLASSES) -> list[Way]:
     """Turn a raw Overpass JSON response into ``Way`` objects.
 
@@ -176,7 +193,9 @@ def parse_ways(payload: dict, highway_classes: tuple[str, ...] = HIGHWAY_CLASSES
             continue
         name = tags.get("name") or tags.get("ref") or None
         ways.append(Way(id=int(el["id"]), coords=tuple(coords), name=name, highway=highway,
-                        maxspeed=parse_maxspeed(tags.get("maxspeed"))))
+                        maxspeed=parse_maxspeed(tags.get("maxspeed")),
+                        lanes=parse_lanes(tags.get("lanes")),
+                        oneway=is_oneway(tags, highway)))
     return ways
 
 

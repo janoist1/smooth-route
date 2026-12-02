@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import Callable, Hashable, Mapping, Optional, Protocol, Sequence
 
 from app.services.capture_date import parse_capture_date
-from app.services.map_matching import DEFAULT_MAX_DISTANCE_M, Line, LineIndex
+from app.services.map_matching import DEFAULT_MAX_DISTANCE_M, Line, LineIndex, Match
 from app.services.network_sampling import Candidate, Cell, bearing_at_offset
 from app.services.segment_geometry import cumulative_lengths
 from app.services.mapillary_client import imagery_metadata
@@ -57,6 +57,10 @@ BAD_IMAGE = "bad_image"
 # A user-contributed photosphere, not Google car imagery: skipped for good
 # (free metadata call only; recorded so a resume does not retry it).
 USER_PANO = "user_pano"
+# Second-drive pass (T-112): a panorama older than the run's minimum capture
+# date, or one the run's accept rule calls part of an already-stored drive.
+OLD_PANO = "old_pano"
+SAME_DRIVE = "same_drive"
 
 # A real 600×400 road photo is tens of kilobytes; anything tiny is an error
 # placeholder, not a frame.
@@ -138,6 +142,41 @@ class RunResult:
     cells_done: int = 0
 
 
+class OtherDriveRule:
+    """``accept`` hook for the second-drive pass (T-112): keep a panorama only
+    if no stored or already accepted frame of the SAME road within
+    ``window_m`` along it sits within ``min_gap_m`` sideways.
+
+    Google drives a road several times (each direction, other lanes, other
+    years). Panoramas of one drive follow one lateral band, so a panorama
+    ``min_gap_m`` or more to the side of every nearby frame comes from
+    another drive and shows other lanes up close. Which direction that drive
+    went is unknown (docs/ROAD_SIDES.md), so its frames are pooled like any
+    other. Accepted panoramas are remembered, so the R and L lookups of one
+    point do not both buy a view of the same drive."""
+
+    def __init__(self, index: LineIndex, frames, *, window_m: float = 25.0, min_gap_m: float = 2.5):
+        self.window_m, self.min_gap_m = window_m, min_gap_m
+        self._by_line: dict[Hashable, list[tuple[float, float]]] = {}
+        for f in frames:
+            m = index.snap((f.lat, f.lon), f.heading)
+            if m is not None:
+                self._by_line.setdefault(m.line_id, []).append((m.offset_m, m.lateral_m))
+
+    def lines(self) -> set:
+        """Road ids that already carry at least one frame."""
+        return set(self._by_line)
+
+    def __call__(self, match: Match) -> Optional[str]:
+        rows = self._by_line.setdefault(match.line_id, [])
+        for offset, lateral in rows:
+            if (abs(offset - match.offset_m) <= self.window_m
+                    and abs(lateral - match.lateral_m) < self.min_gap_m):
+                return SAME_DRIVE
+        rows.append((match.offset_m, match.lateral_m))
+        return None
+
+
 def is_jpeg(data: bytes) -> bool:
     return len(data) >= MIN_IMAGE_BYTES and data[:2] == b"\xff\xd8"
 
@@ -152,9 +191,16 @@ def process_candidate(
     seen_panos: set,
     job: Optional[JobBudget],
     radius_m: float,
+    near_existing_m: float = NEAR_EXISTING_M,
+    min_capture_date: Optional[dt.date] = None,
+    accept: Optional[Callable[[Match], Optional[str]]] = None,
 ) -> tuple[str, Optional[int], int]:
     """Handle one planned point. Returns (status, frame id, bytes saved).
-    ``QuotaExceeded`` / ``StreetViewFatal`` propagate: they end the run."""
+    ``QuotaExceeded`` / ``StreetViewFatal`` propagate: they end the run.
+
+    Optional, all decided on the free metadata before any image is booked:
+    ``min_capture_date`` skips older panoramas (``OLD_PANO``); ``accept`` gets
+    the panorama's match on the road and returns a skip status or None."""
     try:
         # Mapillary picks the image by camera direction, so it gets the bearing.
         extra: dict = {"heading": candidate.heading} if getattr(client, "wants_heading", False) else {}
@@ -170,6 +216,9 @@ def process_candidate(
         return USER_PANO, None, 0
     if pano_id in seen_panos or store.has_pano(pano_id):
         return DUP_PANO, None, 0
+    capture_date = parse_capture_date(meta.get("date"))
+    if min_capture_date is not None and (capture_date is None or capture_date < min_capture_date):
+        return OLD_PANO, None, 0
 
     # The panorama must sit on the road we planned for — Google may answer
     # with one on a side street or the opposite carriageway. (Not marked as
@@ -178,7 +227,11 @@ def process_candidate(
     match = index.snap(position, candidate.heading, max_distance_m=DEFAULT_MAX_DISTANCE_M)
     if match is None or match.line_id != candidate.line_id:
         return OFF_ROAD, None, 0
-    if store.near_existing(position[0], position[1], NEAR_EXISTING_M):
+    if accept is not None:
+        verdict = accept(match)
+        if verdict is not None:
+            return verdict, None, 0
+    if store.near_existing(position[0], position[1], near_existing_m):
         return NEAR_EXISTING, None, 0
     seen_panos.add(pano_id)
 
@@ -193,7 +246,7 @@ def process_candidate(
 
     frame_id = store.save(
         NewFrame(position[0], position[1], round(heading, 2), DEFAULT_PITCH, pano_id,
-                 parse_capture_date(meta.get("date")), imagery=imagery),
+                 capture_date, imagery=imagery),
         jpeg,
     )
     return SAVED, frame_id, len(jpeg)
@@ -211,6 +264,9 @@ def run_plan(
     max_bytes: Optional[int] = None,
     on_progress: Optional[Callable[[RunResult, ResumeLog], None]] = None,
     progress_every: int = 1000,
+    near_existing_m: float = NEAR_EXISTING_M,
+    min_capture_date: Optional[dt.date] = None,
+    accept: Optional[Callable[[Match], Optional[str]]] = None,
 ) -> RunResult:
     """Work through the plan cell by cell until it is done or something says
     stop. Candidates already in the resume log are skipped silently."""
@@ -229,6 +285,8 @@ def run_plan(
                 status, frame_id, size = process_candidate(
                     candidate, client=client, store=store, index=index, lines=lines,
                     seen_panos=seen_panos, job=job, radius_m=radius_m,
+                    near_existing_m=near_existing_m, min_capture_date=min_capture_date,
+                    accept=accept,
                 )
                 resume.add(candidate.key, status, frame_id, size)
                 result.counts[status] += 1

@@ -30,6 +30,7 @@ from app.services.segment_geometry import (
     cumulative_lengths,
     end_overshoot_m,
     project_on_edge,
+    to_local_xy,
 )
 
 DEFAULT_MAX_DISTANCE_M = 20.0
@@ -59,6 +60,9 @@ class Match:
     offset_m: float       # linear reference: metres from the line's first vertex
     distance_m: float     # point → line
     bearing_diff: float   # 0–90°, heading vs. the matched edge
+    # Signed perpendicular distance to the matched edge: > 0 = right of the
+    # line's drawing direction. Default keeps hand-built Matches valid.
+    lateral_m: float = 0.0
 
 
 class LineIndex:
@@ -156,9 +160,14 @@ class LineIndex:
             return None
         dist, _, n, e, t, diff = best
         cum = self._cum[n]
+        ax, ay = to_local_xy(p, self._coords[n][e])
+        bx, by = to_local_xy(p, self._coords[n][e + 1])
+        dx, dy = bx - ax, by - ay
+        edge_length = math.hypot(dx, dy)
         return Match(
             line_id=self._ids[n],
             offset_m=cum[e] + t * (cum[e + 1] - cum[e]),
             distance_m=dist,
             bearing_diff=diff,
+            lateral_m=(dx * ay - dy * ax) / edge_length if edge_length else 0.0,
         )

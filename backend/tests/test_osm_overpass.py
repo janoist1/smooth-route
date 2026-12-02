@@ -229,3 +229,18 @@ def test_ways_spanning_tiles_are_deduplicated(tmp_path):
     assert sorted(ways) == [1, 2, 6]
     assert len(http.calls) == 2
     assert sleeps == [2.0]                  # one request at a time, with a pause
+
+
+@pytest.mark.parametrize("tags, highway, lanes, oneway", [
+    ({"lanes": "4"}, "primary", 4, False),
+    ({"lanes": "2;3", "oneway": "yes"}, "primary", 2, True),
+    ({"lanes": " 3 ", "oneway": "-1"}, "secondary", 3, True),
+    ({"oneway": "no", "lanes": "many"}, "secondary", None, False),
+    ({"junction": "roundabout"}, "tertiary", None, True),
+    ({}, "motorway", None, True),
+])
+def test_parse_ways_reads_lanes_and_oneway(tags, highway, lanes, oneway):
+    payload = {"elements": [{"type": "way", "id": 7, "tags": {"highway": highway, **tags},
+                             "geometry": [{"lat": 47.5, "lon": 19.0}, {"lat": 47.501, "lon": 19.0}]}]}
+    (way,) = parse_ways(payload, highway_classes=(highway,))
+    assert (way.lanes, way.oneway) == (lanes, oneway)

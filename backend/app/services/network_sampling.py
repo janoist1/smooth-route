@@ -90,11 +90,13 @@ class Candidate:
     lat: float
     lon: float
     heading: float       # road bearing at that point
+    tag: str = ""        # tells apart candidates at the same offset ("R"/"L")
 
     @property
     def key(self) -> str:
-        """Stable id for resume files: line + offset in decimetres."""
-        return f"{self.line_id}:{round(self.offset_m * 10)}"
+        """Stable id for resume files: line + offset in decimetres (+ tag)."""
+        base = f"{self.line_id}:{round(self.offset_m * 10)}"
+        return f"{base}:{self.tag}" if self.tag else base
 
 
 # --------------------------------------------------------------------------
@@ -128,6 +130,22 @@ def sample_line(line: Line, spacing_m: float) -> list[Candidate]:
         offset = (k + 0.5) * step
         lat, lon = point_at_offset(coords, cum, offset)
         out.append(Candidate(line.id, offset, lat, lon, bearing_at_offset(coords, cum, offset)))
+    return out
+
+
+def lateral_candidates(lines: Iterable[Line], spacing_m: float, lateral_m: float) -> list[Candidate]:
+    """``sample_line`` points moved ``lateral_m`` to each side of the road:
+    tag "R" = right of the drawing direction, "L" = left. Heading stays the
+    road bearing. Used to find a panorama from ANOTHER drive on wide roads
+    (the metadata lookup returns the panorama nearest to the asked point)."""
+    out: list[Candidate] = []
+    for line in lines:
+        for c in sample_line(line, spacing_m):
+            right = math.radians(c.heading + 90.0)
+            for tag, d in (("R", lateral_m), ("L", -lateral_m)):
+                lat = c.lat + d * math.cos(right) / _M_PER_DEG_LAT
+                lon = c.lon + d * math.sin(right) / (_M_PER_DEG_LAT * math.cos(math.radians(c.lat)))
+                out.append(Candidate(c.line_id, c.offset_m, lat, lon, c.heading, tag))
     return out
 
 
