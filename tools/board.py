@@ -163,8 +163,11 @@ def render(data) -> None:
         waiting = bool(t.get("waiting") or t.get("ask")) and t["status"] != "done"
         pill = (f'<span class="pill">{"decision needed" if t.get("ask") else "needs you"}</span>'
                 if waiting else "")
+        atts = t.get("attachments") or []
+        cover_src = cover_uri(t["id"], atts[0][1]) if atts else ""
+        cover = f'<img class="cover" src="{cover_src}" alt="">' if cover_src else ""
         return (f'<article class="card{" waiting" if waiting else ""}" data-id="{t["id"]}" '
-                f'tabindex="0" role="button">'
+                f'tabindex="0" role="button">{cover}'
                 f'<header><b>{t["id"]}</b><time>{t["updated"]}</time></header>'
                 f'<h3>{html.escape(t["title"])}</h3>{pill}{note}'
                 f'{f"<footer>{meta}</footer>" if meta else ""}</article>')
@@ -205,7 +208,7 @@ main{{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(240
 .col h2 span{{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}}.col h2 em{{margin-left:auto;font-style:normal;color:var(--muted)}}
 .todo{{border-color:var(--todo)}}.doing{{border-color:var(--doing)}}.review{{border-color:var(--review)}}.owner{{border-color:var(--owner)}}.done{{border-color:var(--done)}}
 .card{{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:pointer}}
-.card:hover,.card:focus-visible{{border-color:var(--accent);outline:none}}
+.card:hover,.card:focus-visible{{border-color:var(--accent);outline:none}}.card .cover{{display:block;width:calc(100% + 20px);max-height:150px;object-fit:cover;margin:-8px -10px 8px;border-radius:7px 7px 0 0}}
 .card header{{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}}
 .card h3{{font-size:14px;margin:4px 0}}.note{{margin:4px 0;color:var(--muted);font-size:13px}}
 .card footer{{font-size:12px;color:var(--muted);word-break:break-word}}.card.waiting{{border-color:var(--owner);border-left:4px solid var(--owner)}}body.only-waiting .card:not(.waiting){{display:none}}#needs{{margin-left:8px;font:inherit;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--owner);background:transparent;color:var(--fg);cursor:pointer}}body.only-waiting #needs{{background:var(--owner);color:#1d1400}}
@@ -377,6 +380,19 @@ def attachment_uri(tid: str, name: str) -> str:
         return f"data:{mime};base64," + base64.b64encode(path.read_bytes()).decode("ascii")
     except OSError:
         return ""
+
+
+def cover_uri(tid: str, name: str) -> str:
+    """Small JPEG of an attachment for the card cover (like Trello). Made once
+    with macOS `sips` next to the original; falls back to the original."""
+    folder = DIR / "attachments" / tid
+    thumb = folder / f"cover-{Path(name).stem}.jpg"
+    if not thumb.exists() and shutil.which("sips"):
+        subprocess.run(["sips", "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "70",
+                        str(folder / name), "--out", str(thumb)], capture_output=True, check=False)
+    if thumb.exists():
+        return "data:image/jpeg;base64," + base64.b64encode(thumb.read_bytes()).decode("ascii")
+    return attachment_uri(tid, name)
 
 
 def add_note(t: dict, text: str) -> None:
