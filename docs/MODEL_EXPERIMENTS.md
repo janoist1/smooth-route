@@ -38,6 +38,9 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
   2498 labels, passes the paired gate more clearly than before (ΔQWK +0.016
   [+0.004, +0.029], ΔMAE −0.026, CI > 0 on 5/6 shifted grids). **Promoted
   2026-12-04**; all frames rescored on the Mac (~72 min in 15-min chunks).
+- **Defect polygons (YOLO, Era 22/24):** production checkpoint kept. Retraining on
+  our 298 frames ties it; pretraining on RDD2022 (36k public road-damage frames)
+  makes it worse (damage F1 0.49 vs 0.56). The limit is our own labelled frames.
 
 | Component | Status | Role |
 |---|---|---|
@@ -954,6 +957,91 @@ The pooled re-tune [1.605, 2.574, 2.997] would move whole-map Közepes from
 77 to 61 km (dry run, not applied). Rollback: restore `ml/cache/rqi_model.20261204-0025.bak.joblib`
 and the DB dump `data/backups/smooth_route_20261204-0025_pre_era23_promote.dump`
 (or rescore with the old artifact), then rebuild the segments.
+
+## Era 24 — defect model pretrained on public road-damage data (RDD2022) (2026-12-04)
+
+**Question.** Era 22 says the YOLO defect model is limited by data (298 training
+frames). Does pretraining on a large public road-damage set, then fine-tuning on
+our polygons, beat the production checkpoint?
+
+**Data.** RDD2022 (CRDDC'2022, Arya et al. 2024, *Geoscience Data Journal*;
+figshare `10.6084/m9.figshare.21431547`). The licence on figshare is
+**CC BY 4.0**, so use is allowed with attribution, and we do not redistribute
+the data. Only the 12.4 GB figshare zip still downloads; the per-country S3
+links in the GitHub README return 403. It was downloaded inside Colab. We used
+the ground-level countries: Czech, Norway, Japan, India, US and China
+MotorBike. China Drone is aerial, so it was dropped. That gives 35,984 frames
+(4 % held out for val) and 51,938 boxes. D00 → long_crack, D10 → trans_crack,
+D20 → alligator_crack, D40 → pothole; every other RDD label is dropped. 14,136
+frames keep no box and serve as background. Norway frames (3650×2044) were
+resized to ≤ 1024 px.
+
+**Recipe (a), not (b).** RDD has boxes only. Recipe (a): pretrain a 9-class
+yolov8m **detector** on RDD (from COCO yolov8m), build a 9-class yolov8m-seg,
+load the COCO seg weights (mask prototypes and coefficient branch), then
+overwrite every tensor the detector shares with it (backbone, neck, box and
+class branches; 397 tensors), and fine-tune on our **raw** polygons with the
+Era 22 recipe (80 epochs, patience 20, 640, batch 16, images copied, not
+symlinked). Recipe (b), SAM pseudo-masks from RDD boxes, was not run:
+SAM masks of thin cracks inside a box are unreliable, it costs an extra GPU
+pass over 36k frames, and the mask head learns from our polygons either way.
+The variant **"backbone only"** transfers just layers 0–9 (195 tensors) and
+keeps the COCO neck and head. Scripts: `ml/colab/yolo_rdd_pretrain.py` and
+`ml/colab/run_rdd.sh`, a nohup driver whose stages resume after a disconnect.
+
+**Run.** Colab Pro gave a T4; the L4 was not available. RDD pretrain: 3.5 h
+time box = 10 epochs, RDD val box mAP50 0.31 → 0.54. Fine-tunes: RDD init
+with seeds 42 and 1, a COCO-init control with seed 1 (same session, same
+GPU), and backbone-only with seeds 42 and 1. About 5.6 h of T4 at
+2.17 units/h ≈ **12 compute units** (balance 585.6). Runtime deleted.
+
+**Results, held-out 50 frames.** Official numbers come from
+`ml/yolo_flat_retrain.py eval/evalpx --extra … --tag _era24` on the Mac.
+Damage pixels are scored against the flat GT, as in Era 22.
+
+| model | mask mAP50 (GT raw) | damage px P / R / F1, conf 0.3 | same, conf 0.5 |
+|---|---|---|---|
+| production (2026-01-05) | 0.262 | **0.76** / 0.44 / **0.56** | **0.78** / 0.39 / **0.52** |
+| raw-retrained (Era 22, COCO init, seed 42) | **0.300** | 0.57 / **0.52** / 0.54 | 0.59 / **0.45** / 0.51 |
+| RDD-pretrained, seed 1 (best RDD run) | 0.207 | 0.55 / 0.43 / 0.49 | 0.63 / 0.31 / 0.41 |
+
+All five Colab fine-tunes, scored the same way on Colab (GT rasterised from the
+package's flat labels; rdd seed 1 matches its Mac numbers within 0.01–0.02):
+
+| Colab run | mask mAP50 | P / R / F1 @0.3 | P / R / F1 @0.5 | pothole IoU @0.3 |
+|---|---|---|---|---|
+| COCO init, seed 1 (control) | 0.219 | 0.64 / 0.47 / **0.54** | 0.62 / 0.41 / **0.50** | **0.32** |
+| RDD init, seed 42 | 0.224 | 0.60 / 0.35 / 0.44 | 0.64 / 0.25 / 0.35 | 0.07 |
+| RDD init, seed 1 | 0.218 | 0.53 / 0.43 / 0.48 | 0.62 / 0.31 / 0.41 | 0.03 |
+| RDD backbone only, seed 42 | 0.202 | 0.46 / 0.49 / 0.47 | 0.51 / 0.37 / 0.43 | 0.08 |
+| RDD backbone only, seed 1 | 0.200 | 0.59 / 0.39 / 0.47 | 0.68 / 0.30 / 0.41 | 0.07 |
+
+Per-class pixel IoU at conf 0.3, production → RDD seed 1 (Mac): pothole
+0.10 → 0.04, alligator 0.24 → 0.09, trans 0.34 → 0.26, degradation 0.30 → 0.25,
+patch 0.10 → 0.05, manhole 0.57 → 0.55; only the distractors gain (shadow
+0.12 → 0.32, marking 0.04 → 0.19).
+
+- **RDD pretraining hurts.** All four RDD-initialised runs score below the
+  COCO-init control from the same session. Damage F1 drops by 0.06–0.10 at
+  conf 0.3 and 0.07–0.15 at conf 0.5. None comes near the bar (production F1
+  0.56 + 0.03, precision ≥ 0.65).
+- **Potholes collapse** (IoU 0.32 → 0.03–0.08), and alligator cracks suffer
+  too. RDD's photos are taken close up from the bumper or a dashcam, with a
+  different idea of a "pothole" box. The features it learns do not carry over
+  to Street View frames shot from car-roof height.
+- **The backbone alone hurts as much as the full transfer**, so the problem is
+  the RDD features, not the class head's semantics.
+- **Seed noise is large for instance mAP** on 50 frames: COCO init gives 0.300
+  with seed 42 (Era 22, L4) and 0.219 with seed 1 (T4). Damage F1 is
+  steadier (0.54 for both). Read the F1 gap, not mAP.
+
+**Decision.** Keep the production checkpoint (not swapped). Do not repeat RDD
+pretraining. Better defect polygons need our own frames (the Era 14 plan:
+~1.2–1.5k polygon-labelled frames, fewer classes); a public set would have to
+match the Street View viewpoint and have pixel masks. Artifacts (gitignored):
+`data/yolo_flat/era24/rdd_det_best.pt` (RDD detector),
+`data/yolo_flat/era24/rdd_s1_best.pt` (best RDD fine-tune); metrics
+`data/yolo_flat/eval_era24.json`, `eval_pixels_conf{0.3,0.5}_era24.json`.
 
 ## Lessons
 

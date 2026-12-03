@@ -172,11 +172,16 @@ def train(out, model, epochs):
             project=os.path.join(out, "runs"), name=kind, exist_ok=True, verbose=False)
 
 
-def evaluate(out):
+def _extra(extra):
+    """--extra "name=path,name2=path2": more checkpoints to score (Era 24)."""
+    return dict(kv.split("=", 1) for kv in extra.split(",")) if extra else {}
+
+
+def evaluate(out, extra=None, tag=""):
     from ultralytics import YOLO
     models = {"production (Colab 2026-01-05)": WEIGHTS,
               "retrained on raw labels": os.path.join(out, "runs/raw/weights/best.pt"),
-              "retrained on flat labels": os.path.join(out, "runs/flat/weights/best.pt")}
+              "retrained on flat labels": os.path.join(out, "runs/flat/weights/best.pt"), **_extra(extra)}
     res = {}
     for gt in ("flat", "raw"):
         for name, w in models.items():
@@ -188,7 +193,7 @@ def evaluate(out):
             res[f"{name} | GT {gt}"] = dict(mask_map50=round(float(r.seg.map50), 3), mask_p=round(float(r.seg.mp), 3),
                                             mask_r=round(float(r.seg.mr), 3), box_map50=round(float(r.box.map50), 3))
             print(f"{name:32s} GT {gt:4s} mask mAP50 {r.seg.map50:.3f}  P {r.seg.mp:.2f}  R {r.seg.mr:.2f}  box mAP50 {r.box.map50:.3f}")
-    json.dump(res, open(os.path.join(out, "eval.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(out, f"eval{tag}.json"), "w"), indent=1)
 
 
 def raster(polys):
@@ -213,7 +218,7 @@ def predict_raster(model, path, conf):
     return raster(polys)
 
 
-def evaluate_pixels(out, conf=0.3):
+def evaluate_pixels(out, conf=0.3, extra=None, tag=""):
     """Pixel-level agreement with the flat GT on the held-out frames: what the
     overlay and damage % actually use. Instance mAP penalises the split rings."""
     from ultralytics import YOLO
@@ -222,7 +227,7 @@ def evaluate_pixels(out, conf=0.3):
     test = sorted(os.listdir(os.path.join(out, "flat/images/test")))
     gts = {f: raster(flatten(rows[f])) for f in test}
     models = {"production": WEIGHTS, "raw-retrained": os.path.join(out, "runs/raw/weights/best.pt"),
-              "flat-retrained": os.path.join(out, "runs/flat/weights/best.pt")}
+              "flat-retrained": os.path.join(out, "runs/flat/weights/best.pt"), **_extra(extra)}
     res = {}
     for name, w in models.items():
         if not os.path.exists(w):
@@ -245,7 +250,7 @@ def evaluate_pixels(out, conf=0.3):
         res[name] = dict(damage_precision=round(float(prec), 3), damage_recall=round(float(rec), 3),
                          damage_f1=round(float(2 * prec * rec / max(prec + rec, 1e-9)), 3), class_iou=ious)
         print(f"{name:16s} damage pixels: precision {prec:.2f} recall {rec:.2f} F1 {res[name]['damage_f1']:.2f} | IoU {ious}")
-    json.dump(res, open(os.path.join(out, f"eval_pixels_conf{conf}.json"), "w"), indent=1)
+    json.dump(res, open(os.path.join(out, f"eval_pixels_conf{conf}{tag}.json"), "w"), indent=1)
 
 
 if __name__ == "__main__":
@@ -254,6 +259,10 @@ if __name__ == "__main__":
     ap.add_argument("--out", required=True)
     ap.add_argument("--model", default="yolov8s-seg.pt")
     ap.add_argument("--epochs", type=int, default=80)
+    ap.add_argument("--conf", type=float, default=0.3, help="evalpx confidence threshold")
+    ap.add_argument("--extra", default="", help='more checkpoints: "name=path,name2=path2"')
+    ap.add_argument("--tag", default="", help="suffix for the output json (keeps earlier results)")
     a = ap.parse_args()
     {"prepare": lambda: prepare(a.out), "train": lambda: train(a.out, a.model, a.epochs),
-     "eval": lambda: evaluate(a.out), "evalpx": lambda: evaluate_pixels(a.out)}[a.step]()
+     "eval": lambda: evaluate(a.out, a.extra, a.tag),
+     "evalpx": lambda: evaluate_pixels(a.out, a.conf, a.extra, a.tag)}[a.step]()
