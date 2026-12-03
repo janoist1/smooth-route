@@ -747,6 +747,39 @@ This matches Codex in Era 15 (Budapest QWK 0.26).
 training. On the Károly körút frames the AI said 4.0 on average, agreeing with
 the owner's impression. With this compression, though, that is no evidence.
 
+## Era 21 — AI labellers with anchored references (T-131, 2026-12-03)
+
+**Question.** Owner: can Claude/Codex label if they get helpers? Era 15 and 20
+failed on absolute grades (Budapest: Codex 0.26, Claude −0.08). New helpers:
+the camera-lane crop only, four owner-graded reference frames per target (one per
+level, nearest scenes in DINO space, > 300 m away), and the owner's rules (rate
+the camera's lane; markings, sealed cracks and neat patches are not damage).
+97 owner-labelled Budapest frames (22 Rossz, 36 Közepes, 36 Jó, 3 Kiváló), blind.
+Model = champion recipe, nested spatial-CV out-of-fold. Code: `ml/ai_label_pilot/`.
+
+| Labeller | QWK vs owner | exact | MAE | bias | ΔQWK vs model (95 % CI) |
+|---|---|---|---|---|---|
+| model (OOF) | 0.606 | 61 % | 0.40 | −0.03 | – |
+| Codex gpt-6.2-sol | 0.625 | 58 % | 0.44 | +0.24 | +0.018 [−0.10, +0.14] |
+| Codex gpt-6.2-astra | 0.596 | 56 % | 0.46 | +0.24 | −0.013 [−0.14, +0.11] |
+| Claude (Opus 5.5) | 0.542 | 57 % | 0.45 | +0.12 | −0.067 [−0.20, +0.07] |
+
+Half steps rounded down (toward worse); rounding up is clearly worse (Sol 0.587,
+Claude 0.430). The rule was chosen after seeing both, so treat the numbers as
+slightly optimistic.
+
+- **Anchors work:** in Budapest the AI moved from chance to the model's level.
+- **Too lenient by one step:** Sol called 17 of 36 owner-Közepes frames Jó and 11 of
+  22 Rossz Közepes. The prompt's "patches are not damage" probably over-corrected
+  Era 15's harshness.
+- **Agreement is not a safe filter:** when Sol and the model agree (57 %), the
+  shared grade matches the owner 69 % of the time.
+- AI mean (3 labellers) 0.584, AI + model average 0.534: no gain from averaging.
+
+**Decision.** Not labels yet. Next: calibrate the AI's offset on a second
+owner-labelled set and test on a third; use the AI as a second opinion that puts
+model–AI disagreements first in the owner's queue.
+
 ## Lessons
 
 1. **With little data the recipe matters, not model size** — the same backbone gave
