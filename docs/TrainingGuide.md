@@ -17,20 +17,17 @@ set the value.
 road class. The same image must always get the same label (speed limits belong
 in route scoring, not in the label). Each level has a driver's test:
 
+Owner's definitions (2026-12-03); the app shows the same text from
+`shared/rqi_scale.json`.
+
 | RQI | UI label | rubric | driver's test |
 |---|---|---|---|
-| 5 | **Kiváló** | New or recently resurfaced, uniform, no visible defects. | – |
-| 4 | **Jó** | Minor wear, a few small cracks or good patches. | the ride is unaffected |
-| 3 | **Közepes** | Clearly worn: crack networks, many patches, ravelling, small potholes. | noticeable, but you drive normally |
-| 2 | **Rossz** | Significant damage: frequent potholes, crumbling or broken surface, rough patchwork. | you slow down or steer around defects |
-| 1 | **Nagyon rossz** | Damage dominates the surface, or it isn't properly paved: deep potholes you can't avoid, large areas of missing asphalt, gravel/dirt road. | walking pace, or risk to the car |
+| 5 | **Kiváló** | Completely smooth, no cracks, road markings in good condition. | – |
+| 4 | **Jó** | Smooth, but with cracks, wear and early rutting. | the wheels do not jolt; no need to steer around anything |
+| 3 | **Közepes** | Broken-up, patched surface. | smaller and bigger jolts in the car; worth steering around |
+| 2 | **Rossz** | Many patches, patches on patches, potholes, a surface falling apart. | you steer around and slow down |
+| 1 | **Nagyon rossz** | Practically nothing but defects, fallen apart, or a dirt/gravel road. | it shakes the car; only very slow driving |
 
-- **Which lane:** rate the lane the camera stands in, i.e. the surface at the
-  bottom of the frame, nearest to the camera. Street View cars drive both ways
-  but frames are requested along one road direction, so many frames look
-  backwards and that lane is then on the left. Leave out opposite lanes, tram
-  tracks, parking lanes and pavements: the other direction is rated on its own
-  frames, and the segment averages both (owner decision 2026-12-03).
 - **Bad road** = Közepes or worse (≤ 3); the map's "Rossz út valószínűsége" is
   the model's probability of that.
 - **Use 1 (Nagyon rossz) whenever the rubric fits** — including unpaved
