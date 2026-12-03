@@ -371,7 +371,7 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
         )
       })}
       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
-        {RQI_RUBRIC_NOTE_HU} A kép alsó részét nézd. Nem út, takarja egy autó, vagy nem eldönthető?
+        {RQI_RUBRIC_NOTE_HU} Nem út, takarja egy autó, vagy nem eldönthető?
         → Kihagyás. Billentyűk: a gomb sarkában lévő szám ({RATING_KEY_RANGE}) értékel, → kihagy, ←
         visszavon, M modell, szóköz nagyít.
       </div>

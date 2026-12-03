@@ -25,6 +25,12 @@ in route scoring, not in the label). Each level has a driver's test:
 | 2 | **Rossz** | Significant damage: frequent potholes, crumbling or broken surface, rough patchwork. | you slow down or steer around defects |
 | 1 | **Nagyon rossz** | Damage dominates the surface, or it isn't properly paved: deep potholes you can't avoid, large areas of missing asphalt, gravel/dirt road. | walking pace, or risk to the car |
 
+- **Which lane:** rate the lane the camera stands in, i.e. the surface at the
+  bottom of the frame, nearest to the camera. Street View cars drive both ways
+  but frames are requested along one road direction, so many frames look
+  backwards and that lane is then on the left. Leave out opposite lanes, tram
+  tracks, parking lanes and pavements: the other direction is rated on its own
+  frames, and the segment averages both (owner decision 2026-12-03).
 - **Bad road** = Közepes or worse (≤ 3); the map's "Rossz út valószínűsége" is
   the model's probability of that.
 - **Use 1 (Nagyon rossz) whenever the rubric fits** — including unpaved

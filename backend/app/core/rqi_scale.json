@@ -12,8 +12,8 @@
     4,
     5
   ],
-  "rubric_note_hu": "Csak a képen látható útfelületet értékeld, ne a sebességkorlátot vagy az út kategóriáját: ugyanaz a kép mindig ugyanazt a jegyet kapja.",
-  "rubric_note_en": "Rate only the road surface visible in the frame, not the speed limit or the road class: the same image always gets the same label.",
+  "rubric_note_hu": "Csak a képen látható útfelületet értékeld, ne a sebességkorlátot vagy az út kategóriáját: ugyanaz a kép mindig ugyanazt a jegyet kapja. Azt a sávot pontozd, amelyikben a kamera áll (a kép alján, legközelebb), akkor is, ha a kép hátrafelé néz és ez a sáv a kép bal oldalán van. Ne számítsd bele a szemközti sávokat, a villamospályát, a parkolósávot és a járdát.",
+  "rubric_note_en": "Rate only the road surface visible in the frame, not the speed limit or the road class: the same image always gets the same label. Rate the lane the camera stands in (the bottom of the frame, nearest), even when the frame looks backwards and that lane is on the left. Leave out the opposite lanes, tram tracks, parking lane and pavement.",
   "levels": [
     {
       "value": 5,
