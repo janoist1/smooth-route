@@ -122,8 +122,16 @@ describe('QuickLabelView', () => {
       expect(screen.getByText('Ezen az útszakaszon most nincs több címkézhető kép.')).toBeInTheDocument()
       expect(store.getState().labeling.stats?.totalLabelled).toBe(11)
       expect(store.getState().labeling.stats?.sprintLabelled).toBe(199)
-      fireEvent.click(await screen.findByRole('button', { name: 'Következő szakasz →' }))
+      const rateRow = ['Nagyon rossz', 'Rossz', 'Közepes', 'Jó', 'Kiváló']
+        .map(name => screen.getByRole('button', { name }))
+      // Ascending number order, left to right (1 … 5).
+      rateRow.slice(1).forEach((btn, i) =>
+        expect(rateRow[i].compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy())
+      await screen.findByRole('button', { name: /Következő szakasz →/ })
+      fireEvent.keyDown(window, { key: 'Enter' })
       expect(onNextSegment).toHaveBeenCalledWith('next-budapest')
+      fireEvent.click(screen.getByRole('button', { name: /Következő szakasz →/ }))
+      expect(onNextSegment).toHaveBeenCalledTimes(2)
       fireEvent.click(screen.getByRole('button', { name: 'Vissza a listához' }))
       expect(onSegmentList).toHaveBeenCalledOnce()
       fireEvent.click(screen.getByRole('button', { name: 'Vissza a térképre' }))
@@ -145,7 +153,7 @@ describe('QuickLabelView', () => {
       await screen.findByRole('img', { name: 'Street View kép #7' })
       act(() => { store.dispatch(actions.skip({ id: 7 })); store.dispatch(actions.skip({ id: 8 })) })
       expect(await screen.findByText('Nincs több gyanús szakasz.')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Következő szakasz →' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Következő szakasz →/ })).not.toBeInTheDocument()
     } finally { task.cancel() }
   })
 
@@ -163,14 +171,14 @@ describe('QuickLabelView', () => {
         store.dispatch(actions.rate({ id: 7, rqi: rqiValue('good') }))
         store.dispatch(actions.rate({ id: 8, rqi: rqiValue('good') }))
       })
-      expect(screen.queryByRole('button', { name: 'Következő szakasz →' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: /Következő szakasz →/ })).not.toBeInTheDocument()
       expect(queried.some(q => (q as { query: string }).query.includes('suspectSegments'))).toBe(false)
       expect(await screen.findByText('Szakaszlista nem elérhető')).toBeInTheDocument()
       expect(store.getState().labeling.outbox).toEqual([])
       expect(screen.queryByText('Nincs több gyanús szakasz.')).not.toBeInTheDocument()
       failSuspects = false
       fireEvent.click(screen.getByRole('button', { name: 'Újrapróbálás' }))
-      await waitFor(() => expect(screen.getByRole('button', { name: 'Következő szakasz →' })).toBeInTheDocument())
+      await waitFor(() => expect(screen.getByRole('button', { name: /Következő szakasz →/ })).toBeInTheDocument())
     } finally { task.cancel() }
   })
   it('switches Gyenge pontok to the right queue, shows the hint once, and shares sprint/skip/undo', async () => {

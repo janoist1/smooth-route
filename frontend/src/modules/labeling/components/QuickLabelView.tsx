@@ -39,6 +39,10 @@ interface QuickLabelViewProps {
   onSegmentList?: () => void
 }
 
+// Rating buttons left to right in ascending number order (1 … 5), so the row
+// reads like the number keys; RATING_LEVELS itself stays best-first.
+const BUTTON_LEVELS = [...RATING_LEVELS].sort((a, b) => a.value - b.value)
+
 const css = `
 .ql-root { height: 100dvh; display: flex; flex-direction: column; background: #0b0d12; color: #e5e7eb;
   user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -388,10 +392,20 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
 
   // Desktop keyboard shortcuts.
   const { rate, skip, undo, toggleReveal, canUndo, mode, judge, undoPair } = q
+  // Enter on the "segment done" screen = the "Következő szakasz" button.
+  const nextSegmentId =
+    segmentId && q.exhausted && q.pendingWrites === 0 && !q.error && q.nextSegment
+      ? q.nextSegment.id
+      : null
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A held key must not rate a run of frames, and nothing is rated behind the rubric.
       if (e.repeat || rubricOpen) return
+      if (e.key === 'Enter' && nextSegmentId && onNextSegment) {
+        e.preventDefault()
+        onNextSegment(nextSegmentId)
+        return
+      }
       const el = e.target as HTMLElement | null
       if (
         el &&
@@ -433,7 +447,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [rate, skip, undo, toggleReveal, canUndo, current, mode, judge, undoPair, rubricOpen])
+  }, [rate, skip, undo, toggleReveal, canUndo, current, mode, judge, undoPair, rubricOpen, nextSegmentId, onNextSegment])
 
   const stats = q.stats
   return (
@@ -659,7 +673,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
                         : q.suspectsLoading || !q.suspectsLoaded ? <span role="status">Következő szakasz keresése…</span>
                         : q.nextSegment ? <button className="ql-btn"
                           onClick={() => onNextSegment?.(q.nextSegment!.id)} style={pill(true)}>
-                          Következő szakasz →
+                          Következő szakasz → <kbd style={{ opacity: 0.7, fontSize: 12 }}>Enter</kbd>
                         </button>
                         : <span>Nincs több gyanús szakasz.</span>}
                       <button className="ql-btn" onClick={onSegmentList} style={pill(false)}>Vissza a listához</button>
@@ -694,7 +708,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
               padding: '6px 10px',
               ...rowWidth,
             }}>
-            {RATING_LEVELS.map(level => (
+            {BUTTON_LEVELS.map(level => (
               <RateButton
                 key={level.value}
                 level={level}
