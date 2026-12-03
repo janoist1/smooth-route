@@ -1,8 +1,9 @@
 # `ml/` — the RQI model pipeline
 
 Trains, gates and ships the RQI model (`ml/cache/rqi_model.joblib`) that the backend's
-`dino_service.py` loads. Recipe: frozen DINOv2-small (CLS + mean patch token) →
-StandardScaler → SVR-RBF → tuned ordinal cut-points + isotonic P(bad) calibrator, on
+`dino_service.py` loads. Recipe (since 2026-12-04, Era 23): frozen DINOv2-base, CLS + mean patch token at
+224 plus block-8 token mean/std over the road half of the whole frame at 588×392
+(`cls+patch+full_mid`, ~0.19 s/frame on MPS) → StandardScaler → SVR-RBF → tuned ordinal cut-points + isotonic P(bad) calibrator, on
 the **raw** frame. Why this recipe and every experiment behind it:
 [docs/MODEL_EXPERIMENTS.md](../docs/MODEL_EXPERIMENTS.md). Everything runs on the
 Mac (MPS) with `.venv/bin/python` (in a worktree: the main checkout's interpreter).
@@ -25,7 +26,8 @@ training. Details: [shared/README.md](../shared/README.md).
 | Export labels (Docker DB) | `bash ml/export_labels.sh` | `ml/labels.csv` (+ `svi_id`, lat/lon, `source` = quick/review) |
 | Label audit | `ml/audit_labels.py` | distribution, images on disk |
 | Recover missing images | `ml/recover_missing_images.py` | Street View re-download with capture-date guard (quota-safe client) |
-| Features | `ml/extract_features_v2.py [--backbone small]` | `ml/cache/feats_v2_*.npz`, `clip_v2.npz`, `dataset_v2.csv` |
+| Features | `ml/extract_features_v2.py [--backbone small]` | `ml/cache/feats_v2_*.npz`, `clip_v2.npz`, `dataset_v2.csv` (manifest, CLIP road prob) |
+| Champion features | `ml/extract_candidate_base2view.py --out-dir DIR` | `feats_v2_base.npz` + `feats_hires_base_full.npz` (with `files`) |
 | Coordinates | `ml/build_coords.py` | `ml/image_coords.csv` (committed; needed by the spatial CV) |
 | Train the artifact | `ml/save_model_v2.py` | `ml/cache/rqi_model.joblib` (`--out` for a side candidate) |
 | **Gate** | `ml/evaluate_artifact.py [artifact] [--reference-labels csv]` | PASS / FAIL (below) |
@@ -50,8 +52,9 @@ via the label queue's segment snap; rollout cost). `ml/legacy/` is v1, reference
 
 `make retrain` (= `ml/retrain.py`) once enough new labels exist. It exports labels
 (aborts if they anti-correlate with the cache, i.e. a scale mix-up), reuses cached
-features (DINOv2 + CLIP only for new frames), rebuilds coordinates, fits the champion
-recipe as `ml/cache/rqi_model_candidate.joblib`, runs the gate plus three reports
+features (DINOv2-small + CLIP, and the champion recipe's own backbone features —
+`feats_v2_base.npz` / `feats_hires_base_full.npz` — only new frames are extracted),
+rebuilds coordinates, fits the champion's recipe (read from the live artifact) as `ml/cache/rqi_model_candidate.joblib`, runs the gate plus three reports
 (old vs all labels on the same folds; champion vs candidate on the new labels only —
 a true holdout; Budapest) into `ml/cache/retrain/<run>/summary.md`. **PROMOTABLE** =
 gate PASS, ≥ 50 new labels (`--min-new`), paired ΔQWK ≥ 0 with CI above −0.02.

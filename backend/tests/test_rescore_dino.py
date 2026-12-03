@@ -124,3 +124,11 @@ def test_save_features_round_trip_merge_and_artifact_change(tmp_path):
     with np.load(path) as data:
         assert data["ids"].tolist() == [9] and str(data["artifact"]) == "art2"
     assert not list(path.parent.glob("*.tmp*"))                      # atomic write
+
+
+def test_id_out_of_range_pins_a_chunked_run():
+    assert rescore.id_out_of_range(5) is None                       # no bounds
+    assert rescore.id_out_of_range(5, min_id=6) == "below --min-id"
+    assert rescore.id_out_of_range(21552, max_id=21551) == "above --max-id"
+    assert rescore.id_out_of_range(21551, min_id=1, max_id=21551) is None
+    assert rescore.id_out_of_range(10**9, max_id=0) is None         # 0 = unbounded

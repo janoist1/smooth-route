@@ -70,6 +70,22 @@ ARTIFACT = os.path.join(CACHE, "rqi_model.joblib")   # read-only, optional
 # the live champion (ml/README.md): DINOv2-small CLS+patch-mean + SVR-RBF
 CHAMPION = {"recipe": "cls+patch", "backbone": "small", "head": "svr-rbf"}
 
+
+def _live_recipe():
+    """Since Era 23 the champion is dinov2-base cls+patch+full_mid: take the
+    recipe and backbone from the live artifact when it is there (the head stays
+    the tuned SVR); fall back to the dinov2-small defaults above."""
+    if os.path.exists(ARTIFACT):
+        import joblib
+        from evaluate_artifact import _backbone_key
+        art = joblib.load(ARTIFACT)
+        name = (art.get("feature_recipe") or {}).get("name")
+        if name:
+            CHAMPION.update(recipe=name, backbone=_backbone_key(art.get("backbone", "")))
+
+
+_live_recipe()
+
 GAP_M = 40.0          # chain breaks at a larger gap between consecutive frames
 TURN_DEG = 45.0       # ... and at a sharper turn between consecutive steps
 NOMINAL_STEP_M = 10.0  # footprint of a frame that has no neighbour

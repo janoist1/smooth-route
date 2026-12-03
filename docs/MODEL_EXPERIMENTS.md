@@ -12,13 +12,18 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
 
 ## TL;DR — where we are
 
-- **Live model:** frozen DINOv2-small (CLS + mean patch token) → SVR-RBF → tuned
-  cut-points + isotonic P(bad) calibrator (`ml/cache/rqi_model.joblib`).
-- **Honest quality** (spatial CV, streets never seen in training): **QWK 0.774,
-  MAE 0.405, exact 61%, ±1 98.5%, bad-road AUC 0.934.** In a new region: QWK 0.66 /
-  AUC 0.87. Budapest is the weak spot (AUC 0.78 within the city).
-- **On the map** the unit is a ~200 m road segment (median frame score): QWK 0.84,
-  MAE 0.29, bad-road AUC 0.97, with a calibrated three-level confidence (Era 7).
+- **Live model (since 2026-12-04, Era 23):** frozen DINOv2-base, two views (CLS +
+  mean patch token at 224, plus block-8 token mean/std over the road half of the whole
+  frame at 588×392) → SVR-RBF → tuned cut-points + isotonic P(bad) calibrator
+  (`ml/cache/rqi_model.joblib`, ~0.19 s/frame on the Mac). Before: DINOv2-small CLS +
+  patch.
+- **Honest quality** (spatial CV, streets never seen in training; 2498 labels,
+  `ml/model_card.json`): **QWK 0.785, MAE 0.372, exact 64%, ±1 99.2%, bad-road AUC
+  0.916.** In a new region: QWK 0.69 / AUC 0.81. Budapest is the weak spot (QWK 0.48,
+  AUC 0.79 within the city). (The 2026-11-18 numbers, QWK 0.774 / AUC 0.934, were on
+  1903 easier labels.)
+- **On the map** the unit is a ~200 m road segment (median frame score): QWK 0.82,
+  MAE 0.32, bad-road AUC 0.94, with a calibrated three-level confidence (Era 7).
 - **Challengers:** many variants land within noise of the champion. Two pass the gate
   as "measurably better" but are **not promoted**: a dinov2-base two-view model
   (+0.021 QWK, 11× inference cost, Era 8) and champion + VLM attributes (+0.031 QWK,
@@ -31,8 +36,8 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
   scene.
 - **Era 23 (2026-12-04):** the Era 8 dinov2-base two-view candidate, re-measured on
   2498 labels, passes the paired gate more clearly than before (ΔQWK +0.016
-  [+0.004, +0.029], ΔMAE −0.026, CI > 0 on 5/6 shifted grids). Promotion is the
-  owner's call; the cost is ~1 h of Mac time to rescore all frames.
+  [+0.004, +0.029], ΔMAE −0.026, CI > 0 on 5/6 shifted grids). **Promoted
+  2026-12-04**; all frames rescored on the Mac (~72 min in 15-min chunks).
 
 | Component | Status | Role |
 |---|---|---|
@@ -925,6 +930,23 @@ shifted grid.
 rescore of the DB frames, and the shared caches refreshed to the base
 features. Otherwise the next `make retrain` gate compares against the small
 recipe.
+
+**Promoted 2026-12-04** (owner: "Igen, élesítsd"). The artifact (sha 2f66464bd866)
+is live in both checkouts' `ml/cache/rqi_model.joblib`. Parity is exact through
+the live service. The shared caches gained `feats_v2_base.npz` /
+`feats_hires_base_full.npz` (with `files`). `ml/retrain.py` now fits the live
+champion's own recipe, and `segment_eval.py` / `build_model_card.py` read it as
+well. The model card was rebuilt. 20 853 usable frames (id ≤ 21551) were
+rescored in six chunks (~72 min MPS); 82.3 % kept their class. The map was
+rebuilt with `build_segments.py --cached-only`: 296 of 2407 measured segments
+changed level (141 up, 155 down, 46.6 km). On Budapest main roads (motorway,
+trunk, primary, secondary; 260 km measured), Közepes or worse went from
+37.8 → 44.1 km (14.5 → 16.9 %), and Rossz or worse from 1.9 → 1.4 km. Across
+all segments: Kiváló 54 → 65 km, Jó 296 → 275 km, Közepes 65 → 77 km. The
+segment cut-points (`segment_aggregation.json`) are still the ones tuned on
+the small model. Rollback: restore `ml/cache/rqi_model.20261204-0025.bak.joblib`
+and the DB dump `data/backups/smooth_route_20261204-0025_pre_era23_promote.dump`
+(or rescore with the old artifact), then rebuild the segments.
 
 ## Lessons
 

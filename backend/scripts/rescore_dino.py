@@ -2,7 +2,7 @@
 
 Usage (from backend/):
     HF_HUB_OFFLINE=1 ../.venv/bin/python scripts/rescore_dino.py
-        [--dry-run] [--limit N] [--min-id ID] [--chunk 200] [--include-unusable] [--force]
+        [--dry-run] [--limit N] [--min-id ID] [--max-id ID] [--chunk 200] [--include-unusable] [--force]
         [--save-features PATH] [--features-only]
 
 Why: frames analysed before the v2 artifact only carry the ordinal class
@@ -99,6 +99,17 @@ def artifact_id(path: Path | str) -> str:
 def is_done(dino_score: Any, dino_artifact: Any, current_artifact: str) -> bool:
     """Already re-scored with THIS artifact? (the resume marker)"""
     return dino_score is not None and dino_artifact == current_artifact
+
+
+def id_out_of_range(frame_id: int, min_id: int = 0, max_id: int = 0) -> Optional[str]:
+    """Skip reason for a frame outside [min_id, max_id] (max_id 0 = no upper
+    bound), else None. --max-id pins a chunked run to the frames that existed
+    when it started, while a collector keeps inserting new rows."""
+    if frame_id < min_id:
+        return "below --min-id"
+    if max_id and frame_id > max_id:
+        return "above --max-id"
+    return None
 
 
 def metadata_patch(
@@ -207,6 +218,8 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true", help="score and report, write nothing")
     ap.add_argument("--limit", type=int, default=0, help="max frames this run (0 = all)")
     ap.add_argument("--min-id", type=int, default=0, help="only frames with id >= this")
+    ap.add_argument("--max-id", type=int, default=0,
+                    help="only frames with id <= this (0 = no limit)")
     ap.add_argument("--chunk", type=int, default=200, help="frames per commit")
     ap.add_argument("--include-unusable", action="store_true",
                     help="also re-score frames marked frame_quality.usable = false")
@@ -257,8 +270,9 @@ def main() -> None:
         todo = []
         for r in rows:
             usable = frame_usable({"frame_quality": {"usable": r.usable}})
-            if r.id < args.min_id:
-                skipped["below --min-id"] += 1
+            out_of_range = id_out_of_range(r.id, args.min_id, args.max_id)
+            if out_of_range:
+                skipped[out_of_range] += 1
             elif args.features_only:
                 todo.append(r)                 # every frame, whatever its state
             elif not args.include_unusable and not usable:
