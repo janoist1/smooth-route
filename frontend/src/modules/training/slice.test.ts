@@ -166,7 +166,9 @@ describe('training slice — saving', () => {
     expect(s.saving).toBe(true)
     expect(s.lastSavedSettings).toEqual({ rqi: 3, tags: ['wet'], comment: 'c' })
 
-    s = reducer(s, { type: actions.saveAnnotations.fulfilled.type, payload: { rqi: 2, tags: ['dry'], comment: 'd' } })
+    s = reducer(s, actions.saveAnnotations.fulfilled(
+      { rqi: 2, tags: ['dry'], comment: 'd', imageId: null, annotationIds: [] }, 'save-1', undefined,
+    ))
     expect(s.saving).toBe(false)
     expect(s.lastSavedSettings).toEqual({ rqi: 2, tags: ['dry'], comment: 'd' })
   })
@@ -253,13 +255,56 @@ describe('training slice — review actions and jobs', () => {
     expect(s.loadingAction).toBe('unknown')
   })
 
-  it('appends detections and shows the processed preview', () => {
+  const autoDetect = (annotations: Annotation[]) => actions.performReviewAction.fulfilled(
+    { annotations }, 'detect', { actionType: 'auto_detect', params: {} },
+  )
+
+  it('replaces unsaved AI suggestions on each auto-detect run, including an empty result', () => {
+    const manual = poly('manual-1', 0)
+    const first = poly('ai-first', 50)
+    const second = poly('ai-second', 50)
+    let s = reducer({ ...initial, loadingAction: 'auto_detect', annotations: [manual] }, autoDetect([first]))
+    expect(s.loadingAction).toBeNull()
+    expect(s.annotations).toEqual([manual, first])
+
+    s = reducer(s, autoDetect([second]))
+    expect(s.annotations).toEqual([manual, second])
+
+    s = reducer(s, autoDetect([]))
+    expect(s.annotations).toEqual([manual])
+  })
+
+  it('keeps already saved AI polygons when replacing unsaved suggestions', () => {
+    const loaded = poly('ai-loaded', 0)
+    const saved = poly('ai-saved', 50)
+    const unsaved = poly('ai-unsaved', 100)
+    let s = reducer({ ...initial, imageId: '7' }, {
+      type: actions.fetchImage.fulfilled.type,
+      payload: { url: '/images/7.jpg', annotations: [loaded] },
+    })
+    s = reducer(s, autoDetect([saved]))
+    expect(s.annotations).toEqual([loaded, saved])
+
+    s = reducer(s, actions.addAnnotation(unsaved))
+    s = reducer(s, actions.saveAnnotations.fulfilled(
+      { rqi: null, tags: [], comment: '', imageId: '7', annotationIds: [loaded.id, saved.id] },
+      'save-7', undefined,
+    ))
+    s = reducer(s, autoDetect([]))
+    expect(s.annotations).toEqual([loaded, saved])
+  })
+
+  it('appends annotations and shows the processed preview for other review actions', () => {
     let s = reducer(
-      { ...initial, loadingAction: 'auto_detect', annotations: [poly('a', 0)] },
-      { type: actions.performReviewAction.fulfilled.type, payload: { annotations: [poly('b', 50)], processedImageUrl: '/previews/1.jpg' } },
+      { ...initial, loadingAction: 'preview_preprocessing', annotations: [poly('ai-a', 0)] },
+      actions.performReviewAction.fulfilled(
+        { annotations: [poly('b', 50)], processedImageUrl: '/previews/1.jpg' },
+        'preview',
+        { actionType: 'preview_preprocessing', params: {} },
+      ),
     )
     expect(s.loadingAction).toBeNull()
-    expect(s.annotations.map(a => a.id)).toEqual(['a', 'b'])
+    expect(s.annotations.map(a => a.id)).toEqual(['ai-a', 'b'])
     expect(s.previewUrl).toBe('/previews/1.jpg')
 
     s = reducer(s, actions.clearPreview())
