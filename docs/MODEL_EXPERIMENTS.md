@@ -29,6 +29,10 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
   never seen (+0.05 QWK), not on the official measure and not in Budapest; not
   promoted. Within one road type the model separates classes poorly: it leans on the
   scene.
+- **Era 23 (2026-12-04):** the Era 8 dinov2-base two-view candidate, re-measured on
+  2498 labels, passes the paired gate more clearly than before (ΔQWK +0.016
+  [+0.004, +0.029], ΔMAE −0.026, CI > 0 on 5/6 shifted grids). Promotion is the
+  owner's call; the cost is ~1 h of Mac time to rescore all frames.
 
 | Component | Status | Role |
 |---|---|---|
@@ -852,6 +856,75 @@ dropped for training. A raw retrain is worth it only with more data (Era 14
 plan) or at a higher conf for the card. Weights:
 `data/yolo_flat/runs/{raw,flat}/weights/best.pt`; metrics
 `data/yolo_flat/eval.json`, `eval_pixels_conf{0.3,0.5}.json`.
+
+## Era 23 — the Era 8 dinov2-base two-view candidate on today's labels (2026-12-04)
+
+**Question.** Era 8's only "measurably better" recipe (dinov2-base CLS + patch-mean
+at 224, plus block-8 token mean/std over the road half of the whole frame at
+588×392; SVR C=1) was not promoted: the margin was the smallest the rule
+allows, inference is ~11× slower, and Közepes recall dropped. Since then the
+label set grew 1917 → 2512 (2498 trainable, 667 in Budapest), and Colab Pro is
+available for heavy jobs. Does the candidate still win, and what would a
+switch cost?
+
+**Setup.** `ml/extract_candidate_base2view.py` computes both feature views
+in one dinov2-base pass per frame. Its output is bit-identical to the Era 8
+caches on overlapping frames, and the run took 7 min on the Mac for 2512
+frames. `ml/remeasure_base2view.py` does the paired comparison against the
+champion's recipe (dinov2-small cls+patch, the artifact's SVR) on the same
+folds. It covers the official grid, the same 6 shifted grids as Era 8, the
+areas, the frames labelled after Era 8 chose the recipe, and a 200 m
+segment check. The candidate artifact was built with
+`save_model_v2.py --recipe cls+patch+full_mid --backbone base` under a side
+name and gated with `evaluate_artifact.py --reference-labels` (the
+champion's training manifest). Everything ran in a private cache dir
+(`RQI_ML_CACHE`), so the shared caches were not touched.
+
+| (spatial CV, n = 2498, 128 cells) | champion | candidate | Δ (95% cell-bootstrap CI) |
+|---|---|---|---|
+| QWK | 0.769 | **0.785** | **+0.016 [+0.004, +0.029]** |
+| MAE | 0.399 | **0.372** | **−0.026 [−0.049, −0.005]** |
+| bad-road AUC | 0.910 | 0.916 | +0.006 [+0.000, +0.013] |
+| recall Kiváló / Jó / Közepes / Rossz | 0.92 / 0.44 / 0.63 / 0.59 | 0.92 / 0.50 / 0.60 / 0.66 | |
+| 6 shifted grids, ΔQWK | | | +0.009 … +0.033, mean **+0.019**, CI > 0 in **5/6** |
+| Budapest (n = 667) QWK / AUC | 0.459 / 0.771 | 0.483 / 0.789 | QWK +0.025 [−0.035, +0.085] |
+| labelled after Era 8 (n = 595, 438 Budapest) QWK | 0.413 | 0.445 | +0.032 [−0.030, +0.093] |
+| 200 m segments (median score, 3 cuts, length-weighted) QWK / MAE | 0.803 / 0.348 | 0.819 / 0.309 | QWK +0.016 [−0.004, +0.044], MAE −0.039 [−0.086, −0.001] |
+| Budapest segments QWK | 0.469 | 0.462 | flat |
+
+Per area, the candidate is better or tied in all four regions: Törökbálint
++0.036 [+0.009, +0.139], Tapolca +0.029, Budapest +0.025, and
+Székesfehérvár −0.008, which is noise. ΔMAE and ΔAUC are better on every
+shifted grid.
+
+- **Gate:** PASS, and "measurably better: YES" on the official grid. It
+  is also confirmed on shifted grids (5/6, the rule asks for ≥ 4).
+- **Stronger than in Era 8:** CI > 0 on 5/6 shifted grids (Era 8: 4/6),
+  and the CI on the official grid clears 0 by more (+0.004 vs +0.001).
+  The Közepes recall cost shrank from −0.11 to −0.03, while Jó (+0.06) and
+  Rossz (+0.07) recall improved. The frames labelled after Era 8 are fresh
+  data for the recipe choice, and they point the same way (+0.032, n.s.).
+- **Still not a Budapest fix:** +0.025 per frame (n.s.), flat at segment
+  level. The weak spot stays a data problem (Era 16).
+- **Backend:** parity is exact (`check_backend_parity.py`: max feature
+  diff 1.6e-7, score |Δ| 0.0000). The cost is 181 ms/frame on MPS at
+  batch 1, against 17 ms for the champion.
+- **Rescore cost (~20k frames).** On the Mac, ~60 min of MPS time
+  (176–181 ms/frame); it can run in four 15-minute chunks. On a Colab L4,
+  57 ms/frame (measured on 200 frames; JPEG decode and preprocessing are
+  CPU-bound) is ~20 min, under 1.5 compute units. The catch is uploading the
+  ~900 MB of frames (≈45 KB each), which is slow on the owner's link. So
+  the Mac is the cheaper place for a one-off rescore. New frames cost
+  ~0.18 s each in the backend. The artifact is 52 MB (champion 13 MB), and
+  the backbone download is ~350 MB (champion ~90 MB).
+
+**Decision.** Not promoted here. The owner decides. Candidate:
+`ml/cache/retrain/era23-base2view/rqi_model_candidate_base2view.joblib`
+(gitignored, with its feature caches and logs). Promoting it also needs:
+`cp` it to `ml/cache/rqi_model.joblib` (with a dated backup), a full
+rescore of the DB frames, and the shared caches refreshed to the base
+features. Otherwise the next `make retrain` gate compares against the small
+recipe.
 
 ## Lessons
 
