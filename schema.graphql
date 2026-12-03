@@ -283,6 +283,7 @@ type Query {
   pairQueue(limit: Int! = 10, excludeIds: [Int!] = null): PairQueueResult!
   routeAlternatives(origin: String!, destination: String!): RouteAlternatives!
   modelAdmin: ModelAdmin!
+  suspectSegments(area: SuspectArea = null, limit: Int! = 300): SuspectSegmentList!
 }
 
 input QuickLabelInput {
@@ -418,6 +419,34 @@ type Setting {
   example: String
   category: String
   explanation: String
+}
+
+enum SuspectArea {
+  BUDAPEST
+  OTHER
+}
+
+type SuspectAreaTotal {
+  area: SuspectArea!
+  count: Int!
+  estimatedFrames: Int!
+}
+
+type SuspectSegment {
+  id: ID!
+  roadName: String!
+  highway: String!
+  lengthM: Float!
+  nImages: Int!
+  rqi: Int!
+  score: Float
+  area: SuspectArea!
+  estimatedFrames: Int!
+}
+
+type SuspectSegmentList {
+  items: [SuspectSegment!]!
+  totals: [SuspectAreaTotal!]!
 }
 
 input TrainingDataInput {

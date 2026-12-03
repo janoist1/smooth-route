@@ -35,6 +35,8 @@ import type { LabelExample, QueueItem } from '../types'
 interface QuickLabelViewProps {
   onBack: () => void
   segmentId?: string | null
+  onNextSegment?: (id: string) => void
+  onSegmentList?: () => void
 }
 
 const css = `
@@ -371,7 +373,7 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
   </div>
 )
 
-export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId }) => {
+export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId, onNextSegment, onSegmentList }) => {
   const q = useQuickLabel()
   const { enter } = q
   // Mounted only after RequireAdmin has resolved the viewer.
@@ -643,9 +645,26 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
                     <span>Képek keresése…</span>
                   </>
                 ) : q.exhausted ? (
-                  <span>{segmentId
-                    ? 'Ezen az útszakaszon most nincs több címkézhető kép.'
-                    : 'Ebben a módban most nincs több címkézetlen kép. Válts módot fent.'}</span>
+                  <>
+                    <span>{segmentId
+                      ? 'Ezen az útszakaszon most nincs több címkézhető kép.'
+                      : 'Ebben a módban most nincs több címkézetlen kép. Válts módot fent.'}</span>
+                    {segmentId && <>
+                      {q.pendingWrites > 0 ? <span role="status">Címkék mentése…</span>
+                        : q.error ? <span>A mentési hibát javítsd a folytatáshoz.</span>
+                        : q.suspectsError ? <>
+                          <span role="alert">{q.suspectsError}</span>
+                          <button className="ql-btn" onClick={() => q.retrySuspects()} style={pill(true)}>Újrapróbálás</button>
+                        </>
+                        : q.suspectsLoading || !q.suspectsLoaded ? <span role="status">Következő szakasz keresése…</span>
+                        : q.nextSegment ? <button className="ql-btn"
+                          onClick={() => onNextSegment?.(q.nextSegment!.id)} style={pill(true)}>
+                          Következő szakasz →
+                        </button>
+                        : <span>Nincs több gyanús szakasz.</span>}
+                      <button className="ql-btn" onClick={onSegmentList} style={pill(false)}>Vissza a listához</button>
+                    </>}
+                  </>
                 ) : (
                   <button className="ql-btn" onClick={q.retry} style={pill(true)}>
                     Újrapróbálás

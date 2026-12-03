@@ -15,12 +15,14 @@ from app.graphql.mutations import Mutation
 from app.graphql.route_alternatives import RouteAlternativesQuery
 from app.graphql.queries import Query
 from app.graphql.public_jobs import PublicJob, PublicJobQuery
+from app.graphql.suspect_segments import SuspectSegmentsQuery
 
 # Full schema for local dev / the always-on backend (reads + mutations).
 # Feature modules with their own resolver classes (label queue) are merged in
 # here instead of growing queries.py / mutations.py.
 FullQuery = merge_types(
-    "Query", (Query, LabelQueueQuery, PairQueueQuery, RouteAlternativesQuery, ModelAdminQuery))
+    "Query", (Query, LabelQueueQuery, PairQueueQuery, RouteAlternativesQuery, ModelAdminQuery,
+              SuspectSegmentsQuery))
 FullMutation = merge_types("Mutation", (Mutation, LabelQueueMutation, ModelAdminMutation))
 schema = strawberry.Schema(
     query=FullQuery, mutation=FullMutation, extensions=schema_extensions(public=False),

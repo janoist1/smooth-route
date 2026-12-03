@@ -12,9 +12,13 @@ import type {
   PairResult,
   QueueStats,
   RateArgs,
+  SuspectSegmentList,
 } from './types'
 
 export const initialState: LabelingState = {
+  suspects: null,
+  suspectsLoading: false,
+  suspectsError: null,
   segmentId: null,
   segment: null,
   segmentSeen: [],
@@ -57,6 +61,7 @@ export const enter = createSagaAction<void, string | void>('labeling/enter')
 export const fetchQueue = createSagaAction<LabelQueuePage>('labeling/fetchQueue')
 export const fetchExamples = createSagaAction<LabelExample[]>('labeling/fetchExamples')
 export const fetchPairs = createSagaAction<{ pairs: PairItem[]; judged: number }>('labeling/fetchPairs')
+export const fetchSuspects = createSagaAction<SuspectSegmentList>('labeling/fetchSuspects')
 
 const bumpStats = (state: LabelingState, delta: number, isSprint = false) => {
   if (!state.stats) return
@@ -229,11 +234,26 @@ const slice = createSlice({
     },
   },
   extraReducers: builder => {
+    builder.addCase(fetchSuspects.pending, state => {
+      state.suspects = null
+      state.suspectsLoading = true
+      state.suspectsError = null
+    })
+    builder.addCase(fetchSuspects.fulfilled, (state, action) => {
+      state.suspects = action.payload
+      state.suspectsLoading = false
+    })
+    builder.addCase(fetchSuspects.rejected, (state, action) => {
+      state.suspectsLoading = false
+      state.suspectsError = errorMessage(action, 'A szakaszok betöltése sikertelen')
+    })
     builder.addCase(enter.pending, (state, action) => {
       const segmentId = action.meta.arg || null
       // Reopening a segment from the map starts a fresh explicit review.
       if (state.segmentId === segmentId && !segmentId) return
       state.segmentId = segmentId
+      state.suspects = null
+      state.suspectsError = null
       state.segment = null
       state.segmentSeen = []
       state.queue = []
@@ -319,6 +339,7 @@ export const actions = {
   fetchQueue,
   fetchExamples,
   fetchPairs,
+  fetchSuspects,
 }
 
 export default slice.reducer

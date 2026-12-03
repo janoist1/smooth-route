@@ -1,6 +1,6 @@
 # API surface inventory
 
-*Updated 2026-11-27.* GraphQL (`/graphql`) is the product API; REST is only
+*Updated 2026-12-03.* GraphQL (`/graphql`) is the product API; REST is only
 the job stream. The tables below are checked against the schema objects by
 `backend/scripts/check_api_docs.py` (fields, access, read-only flag, and
 `schema.graphql` freshness) — change a resolver, then update its row.
@@ -67,6 +67,7 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `trainingStats` | admin | no | label counts and RQI distribution: manual labels first, then usable DINO; `isDino` only selects the pending analysis engine |
 | `nextTrainingPoint` | admin | no | id of the next frame in review order |
 | `labelQueue` | admin | no | next frames to label, by strategy ([labelling](#labelling-admin)) |
+| `suspectSegments` | admin | no | unchecked main-road segments worth labelling, Budapest first ([labelling](#labelling-admin)) |
 | `labelExamples` | admin | no | rubric thumbnails per scale level |
 | `pairQueue` | admin | no | frame pairs for pairwise judgment |
 | `modelAdmin` | admin | no | unseen labels, sprint progress, latest retrain report |
@@ -446,6 +447,24 @@ surface-only; speed only enters route comparison. `meanScore` is unchanged.
 Resolvers in `app/graphql/label_queue.py`, selection logic in
 `app/services/label_queue.py` (`tests/test_label_queue.py`). The quick-rate
 screen is `/training/quick`; the model guess is hidden until a frame is rated.
+
+`suspectSegments(area: SuspectArea, limit: Int = 300)` powers the admin list at
+`/training/segments`. It selects unchecked segments (`human_checked = false`)
+with at least 5 images, a canonical RQI at or worse than `SCALE.value_of("fair")`,
+and highway `motorway`, `trunk`, `primary`, `secondary` or `tertiary`.
+`SuspectArea` is `BUDAPEST` (PostGIS centroid inside inclusive lon 18.92–19.34,
+lat 47.35–47.62) or `OTHER`; omit it to return both. Ordering: Budapest first,
+then trunk / primary / secondary / tertiary / motorway, trimmed road name, id.
+`items` contains `id`, `roadName` (empty for unnamed roads), `highway`, `lengthM`,
+`nImages`, `rqi`, nullable `score`, `area`, `estimatedFrames`.
+`totals { area count estimatedFrames }` always describes both complete areas,
+before the area filter and item limit (clamped to 0–1000).
+Estimated frames = `max(1, round(length_m / label_queue.DUP_RADIUS_M) + 1)`;
+the UI estimates 7 seconds per frame. Selection uses one SQL read, with pure
+ordering/grouping in `app/services/suspect_segments.py`. Checked segments drop
+out on the next read after `refresh_segments_for_labels`; the list refetches
+on entry and segment completion waits for pending label saves before finding
+the next suspect segment.
 
 `labelQueue(strategy: LabelQueueStrategy = MIXED, limit: Int = 20,
 excludeIds: [Int!], segmentId: ID, dense: Boolean = false)` optionally targets

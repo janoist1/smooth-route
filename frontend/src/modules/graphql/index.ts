@@ -6,6 +6,7 @@ export { client } from './client'
 export { gqlQuery, gqlQueryResult, gqlMutate } from './saga'
 // Export generated types
 export * from './generated'
+export type { SuspectSegmentsQuery } from './generated/graphql'
 
 /**
  * `gql` keeps graphql-tag's runtime (parse + cache), but is typed with the

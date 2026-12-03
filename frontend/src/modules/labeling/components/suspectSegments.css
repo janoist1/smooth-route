@@ -1,0 +1,13 @@
+.suspects-page { min-height: 100dvh; background: #0b0d12; color: #e5e7eb; padding: 96px 16px 40px; box-sizing: border-box; }
+.suspects-content { max-width: 760px; margin: auto; line-height: 1.5; }
+.suspects-content h1 { font-size: 24px; }
+.suspects-content h2 { font-size: 20px; margin: 28px 0 4px; }
+.suspects-content p { color: #cbd5e1; }
+.suspects-road { background: #151a24; border: 1px solid #334155; border-radius: 12px; padding: 12px 16px; margin: 12px 0; }
+.suspects-road h3 { font-size: 16px; margin: 0 0 8px; overflow-wrap: anywhere; }
+.suspects-road small { color: #94a3b8; font-weight: normal; }
+.suspects-road ul { list-style: none; padding: 0; margin: 0; }
+.suspects-road li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 8px 0; border-top: 1px solid #334155; }
+.suspects-road li span { flex: 1 1 220px; }
+.suspects-road a, .suspects-content button { display: inline-block; padding: 10px 16px; border-radius: 8px; border: 1px solid #60a5fa; background: #1e40af; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.suspects-road a:focus-visible, .suspects-content button:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
