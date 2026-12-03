@@ -807,6 +807,52 @@ triage, putting model–AI disagreements first in the owner's queue (that is
 where half the model's errors are). No machine overlays in AI prompts until the
 defect model is retrained.
 
+## Era 22 — YOLO retrained on flattened (non-overlapping) labels (T-132, 2026-12-03)
+
+**Question.** The owner's polygons overlap on 42 % of frames (degradation drawn
+around potholes/patches). Does training on one-class-per-pixel labels give a
+better defect model? `ml/yolo_flat_retrain.py` flattens the labels (priority
+manhole > marking > shadow > pothole > alligator > trans > long > patch >
+degradation; rings split into hole-free pieces). Same split as Era 14:
+298 train / 52 val / 50 held-out test (edited after the production checkpoint,
+so no model saw them). Two yolov8m-seg runs with the same recipe (80 epochs,
+patience 20, imgsz 640, batch 16, seed 42): **raw** labels vs **flat** labels.
+Trained on Colab Pro (L4; no T4 was free), ~10 s/epoch; evaluated locally.
+
+| model | mask mAP50, GT raw | mask mAP50, GT flat | damage px P / R / F1 (conf 0.3) | same at conf 0.5 |
+|---|---|---|---|---|
+| production (2026-01-05) | 0.262 | 0.131 | **0.76** / 0.44 / **0.56** | **0.78** / 0.39 / **0.52** |
+| retrained, raw labels | **0.300** | **0.180** | 0.57 / **0.52** / 0.54 | 0.59 / **0.45** / 0.51 |
+| retrained, flat labels | 0.100 | 0.116 | 0.56 / 0.08 / 0.15 | 0.38 / 0.02 / 0.05 |
+
+Pixel metrics are against the flat GT (what the overlay and damage % use);
+"damage" = long/trans/alligator crack, pothole, patch, degradation.
+Per-class pixel IoU at conf 0.3, production → raw-retrained: pothole 0.10 → 0.26,
+shadow 0.12 → 0.40, marking 0.04 → 0.17, alligator 0.24 → 0.28, trans 0.34 →
+0.32, degradation 0.30 → 0.30, patch 0.10 → 0.08, long_crack 0 → 0.
+
+- **Flat labels hurt.** The flat run peaked at epoch 17 and early-stopped at 49;
+  its masks are weak and low-confidence (damage recall 0.08). Splitting
+  degradation rings into hole-free pieces makes many small, odd-shaped
+  instances that YOLO cannot learn from 298 frames. The overlap fix belongs in
+  the app's drawing step (T-132, 938bbd5), not in the training labels.
+- **Raw retrain ≈ production.** Better instance mAP (+0.04) and recall, much
+  better on potholes, shadows and markings, but more false damage pixels
+  (precision 0.57 vs 0.76); damage F1 is a tie. Not a clear upgrade for the
+  card, where false damage is the visible error.
+- Era 14 stands: the limit is data (298 frames, 3–37 held-out polygons per
+  damage class), not the label format or the checkpoint.
+- **Trap found:** the first Colab run symlinked `raw/images` → `flat/images`;
+  ultralytics `resolve()`s dataset paths, so the "raw" run silently read
+  `flat/labels` (identical losses per epoch). The notebook now copies the images.
+  Check that two "different" runs have different loss curves.
+
+**Decision.** Keep the production checkpoint (owner decides). Flat labels are
+dropped for training. A raw retrain is worth it only with more data (Era 14
+plan) or at a higher conf for the card. Weights:
+`data/yolo_flat/runs/{raw,flat}/weights/best.pt`; metrics
+`data/yolo_flat/eval.json`, `eval_pixels_conf{0.3,0.5}.json`.
+
 ## Lessons
 
 1. **With little data the recipe matters, not model size** — the same backbone gave
