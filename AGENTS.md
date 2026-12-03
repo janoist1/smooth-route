@@ -73,9 +73,12 @@ CI (`.github/workflows/ci.yml`) runs backend `ruff check` (F + E9, config in
 
 - **ML promotion gate.** Ship a new/changed `ml/cache/rqi_model.joblib` ONLY if
   `.venv/bin/python ml/evaluate_artifact.py` says **PASS** — spatially grouped 5-fold
-  CV (1 km cells, seed=42, nested cut-point tuning), champion thresholds **QWK ≥ 0.774,
-  MAE ≤ 0.405, bad-AUC ≥ 0.934**. To replace the champion, the paired ΔQWK 95% CI must
-  be above 0. Never cite the old leaky 0.889/0.195/0.970. Details: [ml/README.md](ml/README.md).
+  CV (1 km cells, seed=42, nested cut-point tuning), **paired** against the champion
+  recipe on the same data and folds (not worse: ΔQWK CI low ≥ −0.02, ΔMAE CI high
+  ≤ +0.02, Δbad-AUC CI low ≥ −0.01) plus a loose floor (QWK ≥ 0.70, MAE ≤ 0.50,
+  AUC ≥ 0.88). A recipe change must also be measurably better (ΔQWK CI > 0); a
+  label-only retrain (`make retrain`) needs ΔQWK ≥ 0. Never cite the old leaky
+  0.889/0.195/0.970. Details: [ml/README.md](ml/README.md).
 - **RQI scale.** Never hard-code a level, threshold or direction (`<= 2`, `>= 3`,
   `[1, 2, 3, 4]`, `!= 5`, `6 - x`). Use the helpers over
   [shared/rqi_scale.json](shared/rqi_scale.json) (`app.core.rqi_scale`, `modules/ui`

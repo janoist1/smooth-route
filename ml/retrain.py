@@ -130,23 +130,9 @@ def assemble_features(manifest, old, frame_feats=None, road_prob=None):
 
 
 def masked_nested_cv(X, y, yc, groups, make_model, train_mask):
-    """ml/spatial_cv.nested_spatial_cv, but only rows with train_mask are used
-    for fitting (outer and inner). Test folds stay the same for every mask, so
-    two masks give a paired comparison on identical test frames."""
+    """See ml/spatial_cv.masked_nested_cv (shared with the gate)."""
     import spatial_cv as S
-    oof = np.zeros(len(y))
-    pred = np.zeros(len(y), dtype=int)
-    fold = np.zeros(len(y), dtype=int)
-    for k, (tr, te) in enumerate(S.spatial_folds(yc, groups)):
-        tr = tr[train_mask[tr]]
-        oof[te] = S._fit_predict(make_model, X[tr], y[tr], X[te])
-        ioof = np.zeros(len(tr))
-        for itr, ite in S.spatial_folds(yc[tr], groups[tr], S.INNER_SPLITS):
-            ioof[ite] = S._fit_predict(make_model, X[tr][itr], y[tr][itr], X[tr][ite])
-        th = S.tune_thresholds(yc[tr], ioof)
-        pred[te] = np.digitize(oof[te], th) + 1
-        fold[te] = k
-    return {"oof": oof, "pred": pred, "fold": fold}
+    return S.masked_nested_cv(X, y, yc, groups, make_model, train_mask)
 
 
 def orientation_check(old, new, min_overlap=30, min_rho=0.5):
@@ -348,7 +334,12 @@ def main(argv=None):
     # 4. fit + 5. gate
     _, fit_out = run([PY, "ml/save_model_v2.py", "--out", "rqi_model_candidate.joblib"], env=env)
     cand = os.path.join(rd, "rqi_model_candidate.joblib")
-    code, gate_out = run([PY, "ml/evaluate_artifact.py", cand], env=env, check=False)
+    # The gate compares against the champion recipe trained on the champion's own
+    # labels (the shared cache manifest), on the same folds of today's data.
+    gate_cmd = [PY, "ml/evaluate_artifact.py", cand]
+    if old_df is not None:
+        gate_cmd += ["--reference-labels", os.path.join(CACHE, "dataset_v2.csv")]
+    code, gate_out = run(gate_cmd, env=env, check=False)
     if code == 2:
         print(gate_out)
         sys.exit("[retrain] gate errored")
@@ -437,8 +428,8 @@ def write_summary(rd, stamp, diff, counts, gate_out, gate_pass, rep, ok, why, n_
                   "cp ml/cache/rqi_model_candidate.joblib ml/cache/rqi_model.joblib",
                   "```", "",
                   "Then refresh the shared caches to the new training set "
-                  "(`ml/extract_features_v2.py`, `ml/build_coords.py`), and set `GATE` in "
-                  "`ml/evaluate_artifact.py` to the new champion's numbers above.", ""]
+                  "(`ml/extract_features_v2.py`, `ml/build_coords.py`): the next gate "
+                  "uses that manifest as the champion's training labels.", ""]
     lines += [f"Run dir: `{rel}`. Candidate: `ml/cache/rqi_model_candidate.joblib`.", ""]
     rep_json = {k: v for k, v in rep.items()}
     with open(os.path.join(rd, "summary.json"), "w") as f:
