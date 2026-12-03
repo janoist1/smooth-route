@@ -22,6 +22,7 @@ export const initialState: LabelingState = {
   segmentId: null,
   segment: null,
   segmentSeen: [],
+  segmentsVisited: [],
   strategy: 'MIXED',
   queue: [],
   history: [],
@@ -252,6 +253,7 @@ const slice = createSlice({
       // Reopening a segment from the map starts a fresh explicit review.
       if (state.segmentId === segmentId && !segmentId) return
       state.segmentId = segmentId
+      if (segmentId && !state.segmentsVisited.includes(segmentId)) state.segmentsVisited.push(segmentId)
       state.suspects = null
       state.suspectsError = null
       state.segment = null

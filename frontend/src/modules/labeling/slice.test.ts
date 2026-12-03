@@ -52,6 +52,14 @@ describe('segment sessions', () => {
     expect(s.queue).toEqual([])
   })
 
+  it('remembers every segment opened in the session, once', () => {
+    let s = reducer(withQueue([]), enterSegment())
+    s = reducer(s, actions.enter.pending('a', 'other:0'))
+    s = reducer(s, enterSegment())
+    s = reducer(s, actions.enter.pending('general', undefined))
+    expect(s.segmentsVisited).toEqual(['57403752:2', 'other:0'])
+  })
+
   it('ignores stored skips, retains them on undo, and resets visited frames on reopening', () => {
     let s = reducer(withQueue([], { skipped: [7] }), enterSegment())
     s = reducer(s, actions.fetchQueue.fulfilled(segmentPage([7, 8]), 'page', undefined))

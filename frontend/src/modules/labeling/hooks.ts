@@ -122,7 +122,11 @@ export const useQuickLabel = () => {
     weakSpotsHintSeen: state.weakSpotsHintSeen,
     dismissWeakSpotsHint: () => dispatch(actions.dismissWeakSpotsHint()),
     pendingWrites: state.outbox.length,
-    nextSegment: state.suspects?.items.find(s => s.id !== state.segmentId) ?? null,
+    // Skips every segment opened in this session (e.g. one whose frames are all
+    // covered by nearby labels, so it stays on the list but has nothing to rate).
+    nextSegment: state.suspects?.items.find(
+      s => s.id !== state.segmentId && !state.segmentsVisited.includes(s.id)) ?? null,
+    segmentEmpty: state.segment?.sampledFrames === 0,
     suspectsLoaded: state.suspects !== null,
     suspectsLoading: state.suspectsLoading,
     suspectsError: state.suspectsError,

@@ -119,6 +119,8 @@ export interface LabelingState {
   segment: LabelQueuePage['segment']
   /** All visited frames in this segment session, beyond the bounded undo history. */
   segmentSeen: number[]
+  /** Segments opened in this session; "next segment" never returns to them. */
+  segmentsVisited: string[]
   strategy: LabelStrategy
   /** queue[0] is the frame on screen. */
   queue: QueueItem[]

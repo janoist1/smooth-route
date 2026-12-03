@@ -37,6 +37,8 @@ interface QuickLabelViewProps {
   segmentId?: string | null
   onNextSegment?: (id: string) => void
   onSegmentList?: () => void
+  /** Reached via "next segment": a segment with nothing to rate moves on by itself. */
+  autoSkipEmpty?: boolean
 }
 
 // Rating buttons left to right in ascending number order (1 … 5), so the row
@@ -377,7 +379,7 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
   </div>
 )
 
-export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId, onNextSegment, onSegmentList }) => {
+export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId, onNextSegment, onSegmentList, autoSkipEmpty }) => {
   const q = useQuickLabel()
   const { enter } = q
   // Mounted only after RequireAdmin has resolved the viewer.
@@ -397,6 +399,9 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentI
     segmentId && q.exhausted && q.pendingWrites === 0 && !q.error && q.nextSegment
       ? q.nextSegment.id
       : null
+  useEffect(() => {
+    if (autoSkipEmpty && q.segmentEmpty && nextSegmentId && onNextSegment) onNextSegment(nextSegmentId)
+  }, [autoSkipEmpty, q.segmentEmpty, nextSegmentId, onNextSegment])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A held key must not rate a run of frames, and nothing is rated behind the rubric.
