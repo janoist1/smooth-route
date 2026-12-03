@@ -8,7 +8,10 @@ const QuickLabelPage: React.FC = () => {
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const segmentId = params.get('segment') || null
-  return <QuickLabelView segmentId={segmentId} onBack={() => navigate(
+  return <QuickLabelView segmentId={segmentId}
+    onNextSegment={id => navigate(`${ROUTES.QUICK_LABEL.path}?segment=${encodeURIComponent(id)}`)}
+    onSegmentList={() => navigate(ROUTES.SUSPECT_SEGMENTS.path)}
+    onBack={() => navigate(
     segmentId ? ROUTES.HOME.path : ROUTES.TRAINING_LIST.path,
   )} />
 }

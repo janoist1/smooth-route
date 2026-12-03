@@ -34,7 +34,9 @@ const usePrefetch = (urls: string[]) => {
 export const useQuickLabel = () => {
   const dispatch = useDispatch()
   // Saga actions (thunk-shaped) are bound like in the settings module.
-  const async = useMemo(() => bindActionCreators({ enter: actions.enter, fetchQueue: actions.fetchQueue }, dispatch), [dispatch])
+  const async = useMemo(() => bindActionCreators({
+    enter: actions.enter, fetchQueue: actions.fetchQueue, fetchSuspects: actions.fetchSuspects,
+  }, dispatch), [dispatch])
   const state = useSelector(selectRoot)
   const current = state.queue[0] ?? null
 
@@ -120,6 +122,11 @@ export const useQuickLabel = () => {
     weakSpotsHintSeen: state.weakSpotsHintSeen,
     dismissWeakSpotsHint: () => dispatch(actions.dismissWeakSpotsHint()),
     pendingWrites: state.outbox.length,
+    nextSegment: state.suspects?.items.find(s => s.id !== state.segmentId) ?? null,
+    suspectsLoaded: state.suspects !== null,
+    suspectsLoading: state.suspectsLoading,
+    suspectsError: state.suspectsError,
+    retrySuspects: async.fetchSuspects,
     rate,
     skip,
     undo,
@@ -127,5 +134,19 @@ export const useQuickLabel = () => {
     toggleReveal: () => dispatch(actions.toggleReveal()),
     clearError: () => dispatch(actions.clearError()),
     retry: () => async.fetchQueue(),
+  }
+}
+
+/** Guarded page entry always refreshes the list, including after a label pass. */
+export const useSuspectSegments = () => {
+  const dispatch = useDispatch()
+  const fetch = useMemo(() => bindActionCreators(actions.fetchSuspects, dispatch), [dispatch])
+  const state = useSelector(selectRoot)
+  useEffect(() => { fetch() }, [fetch])
+  return {
+    data: state.suspects,
+    loading: state.suspectsLoading,
+    error: state.suspectsError,
+    retry: fetch,
   }
 }

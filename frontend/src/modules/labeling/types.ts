@@ -1,3 +1,7 @@
+import type { SuspectSegmentsQuery } from '../graphql'
+
+export type SuspectSegmentList = SuspectSegmentsQuery['suspectSegments']
+
 /** GraphQL enum LabelQueueStrategy (codegen: enumsAsTypes). */
 export type LabelStrategy = 'MIXED' | 'UNCERTAIN' | 'DIVERSE' | 'RECHECK' | 'SPRINT' | 'WEAK_SPOTS'
 
@@ -108,6 +112,9 @@ export interface LastResult {
 }
 
 export interface LabelingState {
+  suspects: SuspectSegmentList | null
+  suspectsLoading: boolean
+  suspectsError: string | null
   segmentId: string | null
   segment: LabelQueuePage['segment']
   /** All visited frames in this segment session, beyond the bounded undo history. */
