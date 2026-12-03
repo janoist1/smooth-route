@@ -943,8 +943,15 @@ changed level (141 up, 155 down, 46.6 km). On Budapest main roads (motorway,
 trunk, primary, secondary; 260 km measured), Közepes or worse went from
 37.8 → 44.1 km (14.5 → 16.9 %), and Rossz or worse from 1.9 → 1.4 km. Across
 all segments: Kiváló 54 → 65 km, Jó 296 → 275 km, Közepes 65 → 77 km. The
-segment cut-points (`segment_aggregation.json`) are still the ones tuned on
-the small model. Rollback: restore `ml/cache/rqi_model.20261204-0025.bak.joblib`
+segment cut-points (`segment_aggregation.json`, severity [1.577, 2.496, 3.052])
+are **kept**. With the new model's spatial-OOF scores (200 m, median score, three
+cut phases, length-weighted, paired cell bootstrap), re-tuning them inside the
+folds is not better than the current cuts: QWK 0.821 vs 0.828 (Δ −0.007
+[−0.039, +0.022]), MAE 0.321 vs 0.288 (Δ +0.033 [−0.017, +0.087]), exact 0.681
+vs 0.714, bad-AUC 0.938 for both. The re-tuned cuts also over-call bad roads
+(44.5 % of length called Közepes or worse vs 37.8 % true; current cuts 38.1 %).
+The pooled re-tune [1.605, 2.574, 2.997] would move whole-map Közepes from
+77 to 61 km (dry run, not applied). Rollback: restore `ml/cache/rqi_model.20261204-0025.bak.joblib`
 and the DB dump `data/backups/smooth_route_20261204-0025_pre_era23_promote.dump`
 (or rescore with the old artifact), then rebuild the segments.
 
