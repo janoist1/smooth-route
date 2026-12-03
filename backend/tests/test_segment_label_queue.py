@@ -225,3 +225,26 @@ def test_label_refresh_failure_keeps_the_label(segment_store, monkeypatch):
 
     monkeypatch.setattr(road_segments, "_refresh_segments_for_labels", boom)
     assert road_segments.refresh_segments_for_labels(db, ["f1.jpg"]) == []
+
+
+def test_segment_queue_offers_only_current_imagery(segment_store, monkeypatch):
+    """Labels on imagery > HUMAN_LABEL_MAX_LAG_DAYS older than the newest frame
+    neither reserve the area nor are their old frames offered (8107349:0 bug)."""
+    import datetime as dt
+
+    db, sid = segment_store
+    old, new = dt.date(2024, 6, 1), dt.date(2025, 9, 1)
+    rows = store._frame_rows(db)
+    dated = [r[:7] + ((new if r[0] == 2 else old),) + r[8:] for r in rows]
+    monkeypatch.setattr(store, "_frame_rows", lambda db: dated)
+    monkeypatch.setattr(store, "image_files", lambda: {f"f{i}.jpg" for i in range(1, 9)})
+    real = db.execute
+
+    def execute(query, params=None):
+        if "FROM training_data" in str(query):
+            return [("f1.jpg",)]          # an old-imagery label right next to frame 2
+        return real(query, params)
+
+    monkeypatch.setattr(db, "execute", execute)
+    result, *_ = store.build_segment(db, sid, 20)
+    assert [it.frame.id for it in result.items] == [2]
