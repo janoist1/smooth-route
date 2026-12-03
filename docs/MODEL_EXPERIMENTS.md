@@ -780,6 +780,33 @@ slightly optimistic.
 owner-labelled set and test on a third; use the AI as a second opinion that puts
 model–AI disagreements first in the owner's queue.
 
+**Round 2 (same day): owner's level definitions + machine helpers.** 92 NEW
+owner-labelled Budapest frames (13 Rossz, 38 Közepes, 38 Jó, 3 Kiváló), two sheet
+variants: plain (round-1 layout, owner's wording of the five levels) and help
+(+ CLAHE lane with the T-132-resolved YOLO defect outlines and lane coverage %,
++ a top-down warp of the camera lane). `make2.py`, `score2.py`, `prompt_help.md`.
+
+| Labeller | plain QWK | help QWK | plain bias |
+|---|---|---|---|
+| model (OOF) | 0.545 | – | −0.07 |
+| Codex gpt-6.2-sol | **0.559** | 0.377 | +0.12 |
+| Codex gpt-6.2-astra | 0.496 | 0.440 | +0.27 |
+| Claude (Opus 5.5) | 0.464 | 0.362 | +0.08 |
+
+- **The helpers hurt** every labeller (Sol −0.18). The YOLO overlay misses most
+  defects and outlines clean asphalt (held-out recall 0.25); the AIs trust it.
+- **The owner's wording halved the leniency** (Sol bias +0.24 → +0.12, Claude
+  +0.12 → +0.08) but did not raise agreement: Sol is again at the model's level
+  (ΔQWK +0.012 [−0.16, +0.19]).
+- Sol + model averages are no better (0.555). When they disagree (44 of 92),
+  the model is right on 19 and Sol on 23: each is a coin flip there. When they
+  agree (48), the shared grade matches the owner 69 % (QWK 0.73).
+
+**Decision.** AI grades stay out of training. Useful role: a second opinion for
+triage, putting model–AI disagreements first in the owner's queue (that is
+where half the model's errors are). No machine overlays in AI prompts until the
+defect model is retrained.
+
 ## Lessons
 
 1. **With little data the recipe matters, not model size** — the same backbone gave
