@@ -28,7 +28,7 @@ export const fetchList = createSagaAction<FetchListSuccess, { mode: string; offs
 )
 export const fetchStats = createSagaAction<TrainingStats, { mode: string; model?: string }>('training/fetchStats')
 export const saveAnnotations = createSagaAction<
-  { rqi: number | null; tags: string[]; comment: string },
+  { rqi: number | null; tags: string[]; comment: string; imageId: string | null; annotationIds: string[] },
   void
 >('training/saveAnnotations')
 export const deleteTrainingData = createSagaAction<void, string>('training/deleteTrainingData')
@@ -53,6 +53,7 @@ const initialState: TrainingState = {
   imageId: null,
   imageUrl: null,
   annotations: [],
+  savedAnnotationIds: [],
   loading: false,
   saving: false,
   error: null,
@@ -198,15 +199,19 @@ const trainingSlice = createSlice({
           state.error = null
       })
       .addCase(performReviewAction.fulfilled, (state, action) => {
-          state.loadingAction = null
-          const result = action.payload
-          
-          if (result.annotations) {
-              state.annotations.push(...result.annotations)
+        state.loadingAction = null
+        const result = action.payload
+
+        if (result.annotations) {
+          if (action.meta?.arg?.actionType === 'auto_detect') {
+            const savedIds = new Set(state.savedAnnotationIds)
+            state.annotations = state.annotations.filter(a => !a.id.startsWith('ai-') || savedIds.has(a.id))
           }
-          if (result.processedImageUrl) {
-              state.previewUrl = result.processedImageUrl
-          }
+          state.annotations.push(...result.annotations)
+        }
+        if (result.processedImageUrl) {
+          state.previewUrl = result.processedImageUrl
+        }
       })
       .addCase(performReviewAction.rejected, (state, action) => {
           state.loadingAction = null
@@ -222,6 +227,7 @@ const trainingSlice = createSlice({
           state.imageId = newId
           state.imageUrl = null
           state.annotations = []
+          state.savedAnnotationIds = []
           state.manualRqi = null
           state.tags = []
           state.manualComment = ''
@@ -241,13 +247,16 @@ const trainingSlice = createSlice({
       })
       .addCase(
         saveAnnotations.fulfilled,
-        (state, action: PayloadAction<{ rqi: number | null; tags: string[]; comment: string }>) => {
+        (state, action) => {
           state.saving = false
           if (action.payload) {
             state.lastSavedSettings = {
               rqi: action.payload.rqi,
               tags: [...action.payload.tags],
               comment: action.payload.comment,
+            }
+            if (action.payload.imageId === state.imageId) {
+              state.savedAnnotationIds = action.payload.annotationIds
             }
           }
         },
@@ -260,7 +269,10 @@ const trainingSlice = createSlice({
       .addCase(fetchImage.fulfilled, (state, action: PayloadAction<FetchImageSuccess>) => {
         state.loading = false
         state.imageUrl = action.payload.url
-        if (action.payload.annotations) state.annotations = action.payload.annotations
+        if (action.payload.annotations) {
+          state.annotations = action.payload.annotations
+          state.savedAnnotationIds = action.payload.annotations.map(annotation => annotation.id)
+        }
         if (action.payload.manualRqi) state.manualRqi = action.payload.manualRqi
         if (action.payload.tags) state.tags = action.payload.tags
         if (action.payload.manualComment) state.manualComment = action.payload.manualComment

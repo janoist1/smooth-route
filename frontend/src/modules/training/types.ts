@@ -58,6 +58,7 @@ export interface TrainingState {
   imageId: string | null
   imageUrl: string | null
   annotations: Annotation[]
+  savedAnnotationIds: string[]
   loading: boolean
   saving: boolean
   error: string | null

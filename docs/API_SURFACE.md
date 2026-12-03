@@ -85,7 +85,7 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `saveTrainingData` | admin | no | save a review-screen label (RQI, tags, polygons, comment) |
 | `deleteTrainingData` | admin | no | delete a frame's label |
 | `performReviewAction` | admin | no | review-screen actions, incl. automatic YOLO marking (`action_type: "auto_detect"`) |
-| `detectObjects` | admin | no | raw YOLO detection on one image, for API consumers |
+| `detectObjects` | admin | no | YOLO detection on one image, for API consumers |
 | `predictDinoRqi` | admin | no | RQI class of one image from the live model |
 | `quickLabel` | admin | no | save a quick-rate label |
 | `undoQuickLabel` | admin | no | revert a quick-rate label |
@@ -94,6 +94,9 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `startRetrain` | admin | no | start `ml/retrain.py` as a job |
 | `promoteCandidate` | admin | no | make the retrained candidate the live model |
 | `startRescoreAndRebuild` | admin | no | re-score stored frames, then rebuild the segments |
+
+With the segmentation model, `auto_detect` returns non-overlapping polygons in
+original image coordinates. At most one class owns each pixel.
 
 ## Public job status
 

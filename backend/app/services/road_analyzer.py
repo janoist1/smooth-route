@@ -8,6 +8,13 @@ from typing import Any, Dict, Optional
 import cv2
 import numpy as np
 
+from app.services.mask_resolve import (
+    DAMAGE_LABELS,
+    MaskPrediction,
+    damage_pixel_count,
+    resolve_masks,
+    scale_mask,
+)
 from app.services.rqi_scoring import (
     DAMAGE_CLASSES,
     MAX_DAMAGE_CLASS_ID,
@@ -20,9 +27,6 @@ from app.services.yolo_loader import (
     YoloModelLoader,
     yolo_model_loader,
 )
-
-# Ordered class codes (index == YOLO class id).
-CLASS_CODES = [DAMAGE_CLASSES[i] for i in sorted(DAMAGE_CLASSES)]
 
 
 class RoadDamageAnalyzer:
@@ -81,37 +85,33 @@ class RoadDamageAnalyzer:
                 dtype=np.int32,
             )
             cv2.fillPoly(roi_mask, [mask_poly], 255)
-            roi_area_pixels = np.sum(roi_mask > 0)
+            roi_area_pixels = int(np.count_nonzero(roi_mask))
 
             if hasattr(result, "masks") and result.masks is not None:
+                masks = []
                 for i, mask_obj in enumerate(result.masks.data):
-                    conf = float(result.boxes.conf[i])
-                    cls_id = int(result.boxes.cls[i])
-                    label = (
-                        CLASS_CODES[cls_id] if cls_id < len(CLASS_CODES) else "unknown"
+                    masks.append(
+                        MaskPrediction(
+                            DAMAGE_CLASSES.get(int(result.boxes.cls[i]), "unknown"),
+                            float(result.boxes.conf[i]),
+                            scale_mask(mask_obj.cpu().numpy(), (img_h, img_w)),
+                        )
                     )
 
-                    mask = mask_obj.cpu().numpy()
-                    mask = cv2.resize(mask, (img_w, img_h))
-
-                    effective_mask = cv2.bitwise_and(mask, mask, mask=roi_mask)
-                    damage_pixels = np.sum(effective_mask > 0.5)
-
-                    if damage_pixels > 0:
-                        rel_area = damage_pixels / roi_area_pixels
-                        x1, y1, x2, y2 = result.boxes.xyxy[i].tolist()
-                        detections.append(
-                            DamageDetection(
-                                damage_type=label,
-                                confidence=conf,
-                                bbox=(x1, y1, x2, y2),
-                                area=rel_area,
-                            )
+                regions = list(resolve_masks(masks, (img_h, img_w), roi=roi_mask))
+                total_damage_pixels += damage_pixel_count(regions)
+                for region in regions:
+                    height, width = region.mask.shape
+                    detections.append(
+                        DamageDetection(
+                            damage_type=region.label,
+                            confidence=region.confidence,
+                            bbox=(region.x, region.y, region.x + width, region.y + height),
+                            area=region.area / roi_area_pixels,
                         )
-                        # Negative classes (shadow/manhole/marking) don't count as damage.
-                        if cls_id <= MAX_DAMAGE_CLASS_ID:
-                            total_damage_pixels += damage_pixels
-                            damage_counts[label] = damage_counts.get(label, 0) + 1
+                    )
+                    if region.label in DAMAGE_LABELS:
+                        damage_counts[region.label] = damage_counts.get(region.label, 0) + 1
 
             elif result.boxes is not None:
                 # Fallback to bounding boxes.
@@ -119,9 +119,7 @@ class RoadDamageAnalyzer:
                     x1, y1, x2, y2 = box.xyxy[0].tolist()
                     conf = float(box.conf[0])
                     cls_id = int(box.cls[0])
-                    label = (
-                        CLASS_CODES[cls_id] if cls_id < len(CLASS_CODES) else "unknown"
-                    )
+                    label = DAMAGE_CLASSES.get(cls_id, "unknown")
 
                     cy = (y1 + y2) / 2
                     if cy > img_h * 0.5:

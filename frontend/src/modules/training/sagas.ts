@@ -207,6 +207,8 @@ function* saveAnnotationsWorker() {
     rqi: state.manualRqi,
     tags: [...state.tags],
     comment: state.manualComment,
+    imageId: state.imageId,
+    annotationIds: state.annotations.map(annotation => annotation.id),
   }
 }
 
