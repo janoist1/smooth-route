@@ -16,6 +16,7 @@ def test_display_threshold_is_configured_at_half():
 
 def test_auto_detect_defaults_to_the_display_threshold(monkeypatch):
     pytest.importorskip("cv2")
+    pytest.importorskip("ultralytics")
     from app.core.settings_manager import settings_manager
     from app.services import review_service as rs
 

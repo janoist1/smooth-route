@@ -1,4 +1,4 @@
-import glob, json, math, os, re, sys
+import glob, json, math, os, re
 import numpy as np
 from sklearn.metrics import cohen_kappa_score as kappa
 K = os.path.dirname(os.path.abspath(__file__)); O = K.replace("aipilot_key", "aipilot/out")
@@ -34,7 +34,7 @@ for name, s in srcs.items():
     agree = [i for i in ids if pred[i] == model[i]]
     print(f"   agree with model: {len(agree)}/{len(ids)} ->", stats(agree, model) if agree else "-")
     conf = [i for i in ids if s[i][1] in ("high", "medium")]
-    print(f"   high/medium conf:", stats(conf, pred) if conf else "-")
+    print("   high/medium conf:", stats(conf, pred) if conf else "-")
 # ensemble: mean of available AI scores + model score
 allai = {i: [s[i][0] for s in srcs.values() if i in s] for i in key}
 ens = {i: rnd((np.mean(v) + oof[i]["model_score"]) / 2, False) for i, v in allai.items() if v}
