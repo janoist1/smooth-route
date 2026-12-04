@@ -1,8 +1,9 @@
 # `ml/` — the RQI model pipeline
 
 Trains, gates and ships the RQI model (`ml/cache/rqi_model.joblib`) that the backend's
-`dino_service.py` loads. Recipe: frozen DINOv2-small (CLS + mean patch token) →
-StandardScaler → SVR-RBF → tuned ordinal cut-points + isotonic P(bad) calibrator, on
+`dino_service.py` loads. Recipe (since 2026-12-04, Era 23): frozen DINOv2-base, CLS + mean patch token at
+224 plus block-8 token mean/std over the road half of the whole frame at 588×392
+(`cls+patch+full_mid`, ~0.19 s/frame on MPS) → StandardScaler → SVR-RBF → tuned ordinal cut-points + isotonic P(bad) calibrator, on
 the **raw** frame. Why this recipe and every experiment behind it:
 [docs/MODEL_EXPERIMENTS.md](../docs/MODEL_EXPERIMENTS.md). Everything runs on the
 Mac (MPS) with `.venv/bin/python` (in a worktree: the main checkout's interpreter).
@@ -25,17 +26,19 @@ training. Details: [shared/README.md](../shared/README.md).
 | Export labels (Docker DB) | `bash ml/export_labels.sh` | `ml/labels.csv` (+ `svi_id`, lat/lon, `source` = quick/review) |
 | Label audit | `ml/audit_labels.py` | distribution, images on disk |
 | Recover missing images | `ml/recover_missing_images.py` | Street View re-download with capture-date guard (quota-safe client) |
-| Features | `ml/extract_features_v2.py [--backbone small]` | `ml/cache/feats_v2_*.npz`, `clip_v2.npz`, `dataset_v2.csv` |
+| Features | `ml/extract_features_v2.py [--backbone small]` | `ml/cache/feats_v2_*.npz`, `clip_v2.npz`, `dataset_v2.csv` (manifest, CLIP road prob) |
+| Champion features | `ml/extract_candidate_base2view.py --out-dir DIR` | `feats_v2_base.npz` + `feats_hires_base_full.npz` (with `files`) |
 | Coordinates | `ml/build_coords.py` | `ml/image_coords.csv` (committed; needed by the spatial CV) |
 | Train the artifact | `ml/save_model_v2.py` | `ml/cache/rqi_model.joblib` (`--out` for a side candidate) |
-| **Gate** | `ml/evaluate_artifact.py [artifact]` | PASS / FAIL (below) |
+| **Gate** | `ml/evaluate_artifact.py [artifact] [--reference-labels csv]` | PASS / FAIL (below) |
 | One-shot predict | `ml/predict.py <image>…` | level, score, P(bad), road check |
 
 Research tools (not needed to retrain): `experiments.py` (feature × head grid),
 `tune_svr.py`, `finetune_lastblocks.py`, `compare_candidates.py` (paired challenger
 test), `spatial_analysis.py` (variogram, cell-size curve, region errors),
 `experiments_hires.py` / `extract_features_hires.py` / `extract_yolo_features.py`
-(Era 8), `vlm_attributes.py` / `vlm_feature_eval.py` (Era 9), `learning_curve.py`
+(Era 8), `extract_candidate_base2view.py` / `remeasure_base2view.py` (Era 23:
+the Era 8 candidate on current labels, one-pass extraction, Mac or Colab), `vlm_attributes.py` / `vlm_feature_eval.py` (Era 9), `learning_curve.py`
 (Era 11: how many and which labels help),
 `check_backend_parity.py` (backend rebuilds the training features exactly),
 `label_consistency.py` (the owner's blind re-check agreement — the practical QWK
@@ -49,8 +52,9 @@ via the label queue's segment snap; rollout cost). `ml/legacy/` is v1, reference
 
 `make retrain` (= `ml/retrain.py`) once enough new labels exist. It exports labels
 (aborts if they anti-correlate with the cache, i.e. a scale mix-up), reuses cached
-features (DINOv2 + CLIP only for new frames), rebuilds coordinates, fits the champion
-recipe as `ml/cache/rqi_model_candidate.joblib`, runs the gate plus three reports
+features (DINOv2-small + CLIP, and the champion recipe's own backbone features —
+`feats_v2_base.npz` / `feats_hires_base_full.npz` — only new frames are extracted),
+rebuilds coordinates, fits the champion's recipe (read from the live artifact) as `ml/cache/rqi_model_candidate.joblib`, runs the gate plus three reports
 (old vs all labels on the same folds; champion vs candidate on the new labels only —
 a true holdout; Budapest) into `ml/cache/retrain/<run>/summary.md`. **PROMOTABLE** =
 gate PASS, ≥ 50 new labels (`--min-new`), paired ΔQWK ≥ 0 with CI above −0.02.
@@ -66,17 +70,30 @@ A new or changed `rqi_model.joblib` ships **only** on PASS from
 seed 42) with cut-points tuned in a nested inner spatial CV; it ignores the numbers
 stored in the artifact.
 
-| Metric | Threshold | Tolerance |
-|---|---|---|
-| QWK | ≥ 0.774 | 0.005 |
-| MAE | ≤ 0.405 | 0.005 |
-| bad-road AUC | ≥ 0.934 | 0.003 |
+Since 2026-12-03 the gate is **paired on the same data**: the reference is the
+champion's recipe, refitted on the same folds — on the champion's own training frames
+when `--reference-labels <csv with image_filename>` is given (`make retrain` passes
+the shared cache manifest), otherwise on all frames (a pure recipe comparison). The
+candidate must not be measurably worse (95% cell-bootstrap CI of candidate − reference):
 
-PASS only means "not worse". To replace the champion the gate's paired cell bootstrap
-must say **"measurably better: YES"** (ΔQWK 95% CI > 0), ideally confirmed on shifted
-grids. Exit code 0 = PASS, 1 = FAIL, 2 = error. After promoting, raise `GATE` in
-`evaluate_artifact.py` to the new champion. Never cite the old random-CV numbers
-(0.889 / 0.195 / 0.970).
+| Check | Rule |
+|---|---|
+| paired ΔQWK | CI low ≥ −0.02 |
+| paired ΔMAE | CI high ≤ +0.02 |
+| paired Δbad-road AUC | CI low ≥ −0.01 |
+| floor (broken-pipeline guard) | QWK ≥ 0.70, MAE ≤ 0.50, bad-AUC ≥ 0.88 |
+
+Why: the old gate compared against fixed numbers (QWK 0.774 / MAE 0.405 / AUC 0.934,
+measured on the 2026-11-18 labels). New labels are often the hardest cases, so a model
+that got better still scored below the fixed numbers on the bigger, harder set
+(retrain 20261203-1150: QWK 0.767 overall, but +0.010 on the paired test and Budapest
+new labels 0.255 → 0.418).
+
+PASS only means "not worse". A recipe change must also be **"measurably better: YES"**
+(ΔQWK 95% CI > 0), ideally confirmed on shifted grids; a label-only retrain needs
+ΔQWK ≥ 0 (`ml/retrain.py` verdict). Exit code 0 = PASS, 1 = FAIL, 2 = error. After
+promoting, refresh the shared caches so the next gate's reference is the new champion's
+training set. Never cite the old random-CV numbers (0.889 / 0.195 / 0.970).
 
 ## Artifact contract
 

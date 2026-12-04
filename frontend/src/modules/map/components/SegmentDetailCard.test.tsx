@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeAll, afterAll, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { ViewerContext } from '../../auth/viewerContext'
 import { RQI_LEVELS, fromSeverity as sv } from '../../ui'
 import SegmentDetailCard from './SegmentDetailCard'
 import { formatScore } from '../segments/labels'
@@ -18,6 +20,10 @@ const segment = (over: Partial<RoadSegment> = {}): RoadSegment => ({
   confidence: 0.87,
   confidenceLevel: 'high',
   nImages: 24,
+  humanChecked: false,
+  nHumanLabels: 0,
+  modelScore: null,
+  modelRqi: null,
   lengthM: 430,
   roadName: 'Váci út',
   highway: 'primary',
@@ -43,6 +49,28 @@ describe('SegmentDetailCard', () => {
     expect(screen.getByTestId('segment-subtitle')).toHaveTextContent('főút · 430 m')
   })
 
+  it.each([
+    { viewer: null, isAdmin: false, loading: false },
+    { viewer: { clerkId: 'user', email: null, role: 'user' }, isAdmin: false, loading: false },
+    { viewer: null, isAdmin: true, loading: true },
+  ])('hides labelling until the viewer is a resolved admin: %j', viewer => {
+    render(<ViewerContext.Provider value={viewer}>
+      <SegmentDetailCard segment={segment()} onClose={() => {}} />
+    </ViewerContext.Provider>)
+    expect(screen.queryByText('Képek címkézése')).not.toBeInTheDocument()
+  })
+
+  it('links an admin to quick-rate for exactly the selected segment', () => {
+    render(<MemoryRouter><ViewerContext.Provider value={{
+      viewer: { clerkId: 'owner', email: null, role: 'admin' }, isAdmin: true, loading: false,
+    }}>
+      <SegmentDetailCard segment={segment({ id: '57403752:2' })} onClose={() => {}} />
+    </ViewerContext.Provider></MemoryRouter>)
+    expect(screen.getByRole('link', { name: 'Képek címkézése' })).toHaveAttribute(
+      'href', '/training/quick?segment=57403752%3A2',
+    )
+  })
+
   it('titles an unnamed road by its type (without repeating it)', () => {
     renderCard({ roadName: null, highway: 'residential', lengthM: 1240 })
     expect(screen.getByRole('heading', { name: 'Lakóutca (névtelen)' })).toBeInTheDocument()
@@ -58,6 +86,27 @@ describe('SegmentDetailCard', () => {
       `Pontszám: ${formatScore(sv(2.34))} (${best.value} = kiváló, ${worst.value} = nagyon rossz)`,
     )
     expect(screen.getByTestId('segment-pbad')).toHaveTextContent('Rossz út valószínűsége13%')
+  })
+
+  it('shows human verification publicly and hides the model probability', () => {
+    renderCard({ humanChecked: true, nHumanLabels: 4, rqi: sv(1), score: sv(1),
+      modelRqi: sv(3), modelScore: sv(2.9) })
+    expect(screen.getByTestId('segment-human-checked')).toHaveTextContent('Ember által ellenőrzött (4 kép)')
+    expect(screen.getByTestId('segment-quality')).toHaveTextContent('Kiváló')
+    expect(screen.queryByTestId('segment-pbad')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('segment-model-estimate')).not.toBeInTheDocument()
+    expect(screen.getByTestId('segment-confidence')).toHaveTextContent('ember által címkézett')
+  })
+
+  it('shows the original model estimate only to a resolved admin', () => {
+    render(<MemoryRouter><ViewerContext.Provider value={{
+      viewer: { clerkId: 'owner', email: null, role: 'admin' }, isAdmin: true, loading: false,
+    }}>
+      <SegmentDetailCard segment={segment({ humanChecked: true, nHumanLabels: 4,
+        modelRqi: sv(3), modelScore: sv(2.9) })} onClose={() => {}} />
+    </ViewerContext.Provider></MemoryRouter>)
+    expect(screen.getByTestId('segment-model-estimate')).toHaveTextContent(`Modell becslése: Közepes (${formatScore(sv(2.9))})`)
+    expect(screen.queryByTestId('segment-pbad')).not.toBeInTheDocument()
   })
 
   it('explains the confidence in plain words', () => {

@@ -10,6 +10,7 @@ import { ROUTES } from '../routes'
 const adminPages = [
   [ROUTES.TRAINING_LIST, lazy(() => import('./pages/TrainingDashboardPage'))],
   [ROUTES.QUICK_LABEL, lazy(() => import('./pages/QuickLabelPage'))],
+  [ROUTES.SUSPECT_SEGMENTS, lazy(() => import('./pages/SuspectSegmentsPage'))],
   [ROUTES.TRAINING_REVIEW, lazy(() => import('./pages/TrainingPage'))],
   [ROUTES.SETTINGS, lazy(() => import('./pages/SettingsPage'))],
   [ROUTES.ADMIN, lazy(() => import('./pages/AdminStatsPage'))],

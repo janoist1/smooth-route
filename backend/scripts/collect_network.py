@@ -3,12 +3,13 @@
 Usage (from backend/):
     ../.venv/bin/python scripts/collect_network.py --dry-run          # plan + cost, ZERO Google requests
     ../.venv/bin/python scripts/collect_network.py                    # pass 1: every 50 m
+    ../.venv/bin/python scripts/collect_network.py --min-gap 150 --job-cap 1000
     ../.venv/bin/python scripts/collect_network.py --densify          # pass 2: 30 m on low-confidence segments
     ../.venv/bin/python scripts/collect_network.py --report           # what this job added
     ../.venv/bin/python scripts/collect_network.py --second-drive     # T-112: another drive on wide roads
 
 Options: [--bbox minLng,minLat,maxLng,maxLat] [--job NAME] [--job-cap N]
-         [--max-mb MB] [--spacing M] [--offline] [--board-ticket T-34]
+         [--max-mb MB] [--spacing M] [--min-gap M] [--offline] [--board-ticket T-34]
 
 What it does
 - Road network: ONE Overpass request for trunk / primary / secondary roads
@@ -17,6 +18,11 @@ What it does
 - Plan: a point every 50 m along every road, minus stretches that already
   have frames; ~1 km cells visited one at a time, round-robin across ~5 km
   districts, so a limited budget is spread over many places.
+- Gaps-first pass 1: --min-gap M keeps only candidates with no existing frame
+  within M metres along the same road (default without the flag: half the
+  spacing). Try 150 m for gaps on the scale of a ~200 m map segment. Within
+  each district, cells with more eligible points come first. The default
+  resume log includes the gap value; use the same flag with --report.
 - Per point: free metadata first (skip: no panorama, panorama already stored,
   panorama not on this road, a stored frame within 5 m), then the image
   exactly like the training frames (600×400, pitch −20, heading = road
@@ -51,6 +57,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import math
 import subprocess
 import sys
 from collections import Counter
@@ -97,9 +104,19 @@ def parse_bbox(value: str) -> tuple[float, float, float, float]:
     return (min_lat, min_lng, max_lat, max_lng)
 
 
-def default_job_name(bounds: tuple[float, float, float, float]) -> str:
+def parse_min_gap(value: str) -> float:
+    gap = float(value)
+    if not math.isfinite(gap) or gap < 0:
+        raise argparse.ArgumentTypeError("min gap must be finite and non-negative")
+    return gap
+
+
+def default_job_name(bounds: tuple[float, float, float, float], min_gap_m: float | None = None) -> str:
     s, w, n, e = bounds
-    return f"network_{s:.2f}_{w:.2f}_{n:.2f}_{e:.2f}".replace(".", "p")
+    name = f"network_{s:.2f}_{w:.2f}_{n:.2f}_{e:.2f}"
+    if min_gap_m is not None:
+        name += f"_gap{str(min_gap_m).removesuffix('.0')}"
+    return name.replace(".", "p")
 
 
 def board_note(ticket: str, message: str) -> None:
@@ -181,11 +198,16 @@ def main() -> None:
                     help="stop when this job has stored that many megabytes")
     ap.add_argument("--spacing", type=float, default=None,
                     help="override the sampling spacing in metres")
+    ap.add_argument("--min-gap", type=parse_min_gap, metavar="M",
+                    help="gaps-first pass 1: only stretches with no frame within M m along the "
+                         "same road (try 150 m, about the scale of a 200 m map segment)")
     ap.add_argument("--offline", action="store_true",
                     help="use the cached road network only (no Overpass request)")
     ap.add_argument("--board-ticket", default=None,
                     help="post a progress note on this board ticket every 1,000 images")
     args = ap.parse_args()
+    if args.min_gap is not None and (args.densify or args.second_drive):
+        ap.error("--min-gap cannot be used with --densify or --second-drive")
 
     from app.core.config import settings
     from app.core.database import SessionLocal
@@ -198,7 +220,7 @@ def main() -> None:
 
     bounds = args.bbox
     sampling = load_sampling()
-    job_name = args.job or default_job_name(bounds)
+    job_name = args.job or default_job_name(bounds, args.min_gap)
     if args.densify and args.second_drive:
         sys.exit("--densify and --second-drive are separate passes")
     suffix = "_dense" if args.densify else ("_second" if args.second_drive else "")
@@ -262,10 +284,14 @@ def main() -> None:
             # plan (and its cell order) is identical on every resume.
             own = set(resume.frame_ids)
             existing = [f for f in store.frames if f.id not in own]
-            what = f"pass 1: {len(ways)} ways → {len(lines)} roads"
+            mode = "pass 1"
+            if args.min_gap is not None:
+                gap_label = str(args.min_gap).removesuffix(".0")
+                mode += f" (gaps-first, min gap {gap_label} m)"
+            what = f"{mode}: {len(ways)} ways → {len(lines)} roads"
 
         if not args.second_drive:
-            plan = plan_collection(lines, existing, spacing, bounds=bounds)
+            plan = plan_collection(lines, existing, spacing, bounds=bounds, min_gap_m=args.min_gap)
         todo = [(cell, [c for c in members if c.key not in resume]) for cell, members in plan]
         todo = [(cell, members) for cell, members in todo if members]
         open_points = sum(len(m) for _c, m in todo)

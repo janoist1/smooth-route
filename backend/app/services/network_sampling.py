@@ -10,9 +10,14 @@ answered without touching Google or the database:
 2. WHICH stretches are still empty — existing frames are snapped to the
    roads with the segment engine's own rule (``map_matching``); a candidate
    with a frame of the same road within ``min_gap_m`` along it is dropped.
+   This defaults to half the spacing. Gaps-first collection can set a
+   larger threshold (e.g. 150 m) to focus on stretches with no nearby frame.
 3. IN WHAT ORDER — candidates are grouped into ~1 km cells and the cells are
    visited one at a time, round-robin across ~5 km "districts", so a limited
    image budget is spread over many places instead of being spent in one.
+   With an explicit gap threshold, cells within each district are ranked
+   by eligible point count, an estimate of uncovered road length at the
+   chosen spacing. Candidates within each cell stay in road order.
 
 Second pass ("densify"): the same sampling at ``dense_spacing_m`` (30 m), but
 only along segments whose confidence is low.
@@ -213,17 +218,23 @@ def _stable_rank(value: Any, seed: str) -> str:
     return hashlib.sha1(f"{seed}|{value}".encode()).hexdigest()
 
 
-def order_cells(cells: Iterable[Cell], seed: str = "smooth-route") -> list[Cell]:
+def order_cells(
+    cells: Iterable[Cell],
+    seed: str = "smooth-route",
+    *,
+    candidate_counts: Mapping[Cell, int] | None = None,
+) -> list[Cell]:
     """Visit order: round-robin over districts, one cell per district per
-    round, districts and cells each in a fixed pseudo-random order — the same
-    input always gives the same order (so a stopped job resumes identically).
+    round. Optional candidate counts rank cells within each district, highest
+    first. District order and cell tie breaks use a fixed pseudo-random rank.
     """
     by_district: dict[Cell, list[Cell]] = defaultdict(list)
     for cell in set(cells):
         by_district[district_of(cell)].append(cell)
     districts = sorted(by_district, key=lambda d: _stable_rank(d, seed))
+    counts = candidate_counts or {}
     for district in districts:
-        by_district[district].sort(key=lambda c: _stable_rank(c, seed))
+        by_district[district].sort(key=lambda c: (-counts.get(c, 0), _stable_rank(c, seed)))
     ordered: list[Cell] = []
     round_no = 0
     while len(ordered) < sum(len(v) for v in by_district.values()):
@@ -256,7 +267,8 @@ def plan_collection(
     """The whole first-pass plan: ``[(cell, [candidates…]), …]`` in visit
     order. ``bounds`` = (south, west, north, east) keeps only candidates
     inside the target area (roads are returned whole by Overpass and may
-    stick out). ``min_gap_m`` defaults to half the spacing.
+    stick out). ``min_gap_m`` defaults to half the spacing. An explicit value
+    also puts cells with the most eligible candidates first in each district.
     """
     gap = spacing_m / 2.0 if min_gap_m is None else min_gap_m
     index = LineIndex(lines.values())
@@ -268,7 +280,8 @@ def plan_collection(
         south, west, north, east = bounds
         candidates = [c for c in candidates if south <= c.lat <= north and west <= c.lon <= east]
     groups = group_by_cell(uncovered(candidates, covered, gap))
-    return [(cell, groups[cell]) for cell in order_cells(groups, seed)]
+    counts = {cell: len(members) for cell, members in groups.items()} if min_gap_m is not None else None
+    return [(cell, groups[cell]) for cell in order_cells(groups, seed, candidate_counts=counts)]
 
 
 def take_budget(

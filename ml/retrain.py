@@ -18,8 +18,12 @@ live ml/cache/rqi_model.joblib are never written):
                     views stay NaN for these rows: the champion recipe
                     (cls+patch) does not use them;
                  c. otherwise DINOv2 + CLIP on MPS, for these frames only.
+               plus the champion recipe's own features when it is not the
+               small cls+patch recipe (Era 23: dinov2-base cls+patch +
+               feats_hires_base_full), reused by filename from the shared
+               caches, the rest extracted (champion_features).
   3. coords    ml/build_coords.py -> <run>/image_coords.csv
-  4. fit       ml/save_model_v2.py (champion recipe) -> <run>/rqi_model_candidate.joblib
+  4. fit       ml/save_model_v2.py (the live champion's recipe + backbone) -> <run>/rqi_model_candidate.joblib
   5. gate      ml/evaluate_artifact.py on the candidate (official spatial CV).
   6. reports   - paired "do the new labels help?": the same spatial folds, the
                  same test frames, trained on old labels only vs on all labels
@@ -129,24 +133,36 @@ def assemble_features(manifest, old, frame_feats=None, road_prob=None):
     return feats, clip, rp, src, todo
 
 
+def champion_spec(art):
+    """(recipe name, backbone cache key, hi-res views) of a champion artifact.
+    The retrain fits the champion's OWN recipe (since Era 23: dinov2-base
+    cls+patch + full-frame block-8 mean/std), so its features are needed too."""
+    from evaluate_artifact import _backbone_key
+    recipe = art.get("feature_recipe") or {}
+    return (recipe.get("name", "cls+patch"),
+            _backbone_key(art.get("backbone", "facebook/dinov2-small")),
+            sorted((recipe.get("hires_views") or {}).keys()))
+
+
+def reuse_rows(files, src_files, src):
+    """Rows of src arrays ({key: [m, d]}) aligned to `files` by filename; rows
+    not in src_files stay NaN. Returns ({key: [n, d]}, todo row indices)."""
+    pos = {f: i for i, f in enumerate(src_files)}
+    out = {k: np.full((len(files), v.shape[1]), np.nan, np.float32) for k, v in src.items()}
+    todo = []
+    for r, f in enumerate(files):
+        if f in pos:
+            for k, v in src.items():
+                out[k][r] = v[pos[f]]
+        else:
+            todo.append(r)
+    return out, todo
+
+
 def masked_nested_cv(X, y, yc, groups, make_model, train_mask):
-    """ml/spatial_cv.nested_spatial_cv, but only rows with train_mask are used
-    for fitting (outer and inner). Test folds stay the same for every mask, so
-    two masks give a paired comparison on identical test frames."""
+    """See ml/spatial_cv.masked_nested_cv (shared with the gate)."""
     import spatial_cv as S
-    oof = np.zeros(len(y))
-    pred = np.zeros(len(y), dtype=int)
-    fold = np.zeros(len(y), dtype=int)
-    for k, (tr, te) in enumerate(S.spatial_folds(yc, groups)):
-        tr = tr[train_mask[tr]]
-        oof[te] = S._fit_predict(make_model, X[tr], y[tr], X[te])
-        ioof = np.zeros(len(tr))
-        for itr, ite in S.spatial_folds(yc[tr], groups[tr], S.INNER_SPLITS):
-            ioof[ite] = S._fit_predict(make_model, X[tr][itr], y[tr][itr], X[tr][ite])
-        th = S.tune_thresholds(yc[tr], ioof)
-        pred[te] = np.digitize(oof[te], th) + 1
-        fold[te] = k
-    return {"oof": oof, "pred": pred, "fold": fold}
+    return S.masked_nested_cv(X, y, yc, groups, make_model, train_mask)
 
 
 def orientation_check(old, new, min_overlap=30, min_rho=0.5):
@@ -266,6 +282,61 @@ def extract(paths):
     return d, emb, p
 
 
+def champion_features(man, rd, backbone, views, no_extract):
+    """Features of a non-small champion recipe for every manifest row: reused
+    from the shared caches by filename (feats_v2_<bb>.npz, feats_hires_<bb>_<view>.npz,
+    both with a `files` array), the rest extracted. Writes the same files into
+    the run dir (rows = manifest order) and returns {key: array}."""
+    import json
+
+    files = list(man["image_filename"])
+    srcs = {f"feats_v2_{backbone}.npz": None}
+    srcs.update({f"feats_hires_{backbone}_{v}.npz": v for v in views})
+    out, todo, metas = {}, set(), {}
+    for name, view in srcs.items():
+        p = os.path.join(CACHE, name)
+        if os.path.exists(p):
+            z = np.load(p, allow_pickle=True)
+            keys = ["cls", "patch"] if view is None else [k for k in z.files if k.startswith(view + "_")]
+            if "files" not in z.files:
+                sys.exit(f"[retrain] {name} has no 'files' array; re-extract it "
+                         "(ml/extract_candidate_base2view.py)")
+            got, t = reuse_rows(files, list(z["files"]), {k: z[k] for k in keys})
+            if view is not None:
+                metas[view] = str(z["meta"])
+        else:
+            got, t = {}, list(range(len(files)))
+        out.update(got)
+        todo.update(t)
+    todo = sorted(todo)
+    if todo:
+        if backbone != "base" or views not in ([], ["full"]):
+            sys.exit(f"[retrain] no extractor for backbone {backbone} views {views}")
+        if no_extract:
+            sys.exit(f"[retrain] {len(todo)} frames need {backbone} features (--no-extract given)")
+        import extract_candidate_base2view as X
+        import extract_features_v2 as E
+        log(f"extracting dinov2-{backbone} (champion recipe) for {len(todo)} frames ...")
+        new, _ = X.run([E.find_image(files[r]) for r in todo], 16, X.device())
+        for k, v in new.items():
+            if k not in out:
+                out[k] = np.full((len(files), v.shape[1]), np.nan, np.float32)
+            out[k][todo] = v
+        for v in views:
+            metas.setdefault(v, json.dumps({"backbone": X.MODEL, "view": v,
+                                            "box": X.VIEWS[v][0], "size": X.VIEWS[v][1],
+                                            "mid_layer": X.MID_LAYER[backbone]}))
+    farr = np.array(files)
+    np.savez_compressed(os.path.join(rd, f"feats_v2_{backbone}.npz"), files=farr,
+                        cls=out["cls"], patch=out["patch"])
+    for v in views:
+        np.savez_compressed(os.path.join(rd, f"feats_hires_{backbone}_{v}.npz"), files=farr,
+                            meta=metas[v], **{k: a for k, a in out.items() if k.startswith(v + "_")})
+    log(f"champion features ({backbone}, views {views}): {len(files) - len(todo)} reused, "
+        f"{len(todo)} extracted")
+    return out
+
+
 # ---------------------------------------------------------------------------
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -338,6 +409,11 @@ def main(argv=None):
     link = os.path.join(rd, "rqi_model.joblib")
     if not os.path.lexists(link):
         os.symlink(CHAMPION, link)
+    import joblib
+    c_recipe, c_bb, c_views = champion_spec(joblib.load(CHAMPION))
+    pool = dict(feats)
+    if c_bb != "small" or c_views:
+        pool.update(champion_features(man, rd, c_bb, c_views, args.no_extract))
 
     # 3. coords
     coords = os.path.join(rd, "image_coords.csv")
@@ -346,21 +422,26 @@ def main(argv=None):
     env = {"RQI_ML_CACHE": rd, "RQI_ML_COORDS": coords}
 
     # 4. fit + 5. gate
-    _, fit_out = run([PY, "ml/save_model_v2.py", "--out", "rqi_model_candidate.joblib"], env=env)
+    _, fit_out = run([PY, "ml/save_model_v2.py", "--recipe", c_recipe, "--backbone", c_bb,
+                      "--out", "rqi_model_candidate.joblib"], env=env)
     cand = os.path.join(rd, "rqi_model_candidate.joblib")
-    code, gate_out = run([PY, "ml/evaluate_artifact.py", cand], env=env, check=False)
+    # The gate compares against the champion recipe trained on the champion's own
+    # labels (the shared cache manifest), on the same folds of today's data.
+    gate_cmd = [PY, "ml/evaluate_artifact.py", cand]
+    if old_df is not None:
+        gate_cmd += ["--reference-labels", os.path.join(CACHE, "dataset_v2.csv")]
+    code, gate_out = run(gate_cmd, env=env, check=False)
     if code == 2:
         print(gate_out)
         sys.exit("[retrain] gate errored")
     gate_pass = code == 0
 
     # 6. reports (in-process, same filters as save_model_v2)
-    import joblib
     from sklearn.base import clone
     S.COORDS = coords
     champ = joblib.load(CHAMPION)
     keys = champ["feature_recipe"]["keys"]
-    X_all = np.hstack([feats[k] for k in keys])
+    X_all = np.hstack([pool[k] for k in keys])
     keep = (rp >= ROAD_PROB_MIN) & np.isfinite(X_all).all(1)
     if DROP_RQI5:
         keep &= man["rqi"].values != 5
@@ -437,8 +518,8 @@ def write_summary(rd, stamp, diff, counts, gate_out, gate_pass, rep, ok, why, n_
                   "cp ml/cache/rqi_model_candidate.joblib ml/cache/rqi_model.joblib",
                   "```", "",
                   "Then refresh the shared caches to the new training set "
-                  "(`ml/extract_features_v2.py`, `ml/build_coords.py`), and set `GATE` in "
-                  "`ml/evaluate_artifact.py` to the new champion's numbers above.", ""]
+                  "(`ml/extract_features_v2.py`, `ml/build_coords.py`): the next gate "
+                  "uses that manifest as the champion's training labels.", ""]
     lines += [f"Run dir: `{rel}`. Candidate: `ml/cache/rqi_model_candidate.joblib`.", ""]
     rep_json = {k: v for k, v in rep.items()}
     with open(os.path.join(rd, "summary.json"), "w") as f:

@@ -1,32 +1,32 @@
 {
-  "artifact_sha256_12": "a59cad4bde93",
-  "measured_on": "2026-11-26",
+  "artifact_sha256_12": "2f66464bd866",
+  "measured_on": "2026-12-04",
   "protocol": "spatial CV: 1000 m grid cells, StratifiedGroupKFold 5, seed 42, nested cut-points",
-  "n_train": 1903,
+  "n_train": 2498,
   "frame": {
-    "qwk": 0.774,
-    "mae": 0.405,
-    "exact": 0.61,
-    "off1": 0.985,
-    "bad_acc": 0.86,
-    "bad_auc": 0.934
+    "qwk": 0.785,
+    "mae": 0.372,
+    "exact": 0.636,
+    "off1": 0.992,
+    "bad_acc": 0.828,
+    "bad_auc": 0.916
   },
   "segment": {
     "length_m": 200,
     "aggregator": "median_score",
-    "qwk": 0.843,
-    "mae": 0.292,
-    "exact": 0.708,
-    "bad_auc": 0.968
+    "qwk": 0.821,
+    "mae": 0.321,
+    "exact": 0.681,
+    "bad_auc": 0.938
   },
   "new_area": {
     "protocol": "leave-one-area-out (4 areas), pooled",
-    "qwk": 0.663,
-    "mae": 0.491,
-    "exact": 0.523,
-    "off1": 0.985,
-    "bad_acc": 0.809,
-    "bad_auc": 0.872
+    "qwk": 0.689,
+    "mae": 0.528,
+    "exact": 0.559,
+    "off1": 0.945,
+    "bad_acc": 0.765,
+    "bad_auc": 0.805
   },
   "generated_by": "ml/build_model_card.py"
 }

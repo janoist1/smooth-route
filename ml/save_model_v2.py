@@ -117,8 +117,9 @@ def build_features(recipe, backbone):
     F = np.load(os.path.join(CACHE, f"feats_v2_{backbone}.npz"))
     C = np.load(os.path.join(CACHE, "clip_v2.npz"))
     pool = {k: F[k] for k in F.files}
-    pool["cls_avg"] = (pool["cls"] + pool["cls_flip"]) / 2
-    pool["patch_avg"] = (pool["patch"] + pool["patch_flip"]) / 2
+    if "cls_flip" in pool:  # absent in single-view caches (extract_candidate_base2view.py)
+        pool["cls_avg"] = (pool["cls"] + pool["cls_flip"]) / 2
+        pool["patch_avg"] = (pool["patch"] + pool["patch_flip"]) / 2
     pool["clip"] = C["clip"]
     keys, _ = RECIPES[recipe]
     if "vlm" in keys:

@@ -18,7 +18,7 @@ PUBLIC_QUERY_FIELDS = {
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
-    "labelExamples", "pairQueue", "modelAdmin",
+    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments",
 }
 
 

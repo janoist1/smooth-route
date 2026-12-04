@@ -18,6 +18,7 @@ Usage (from any worktree):
     python3 tools/board.py work T-7 --who codex --model gpt-6.1-sol --effort xhigh --codex-session <id>
     python3 tools/board.py ask T-7 --question "…" --option "A::why" --option "B::why" --recommended 1
     python3 tools/board.py answer T-7 "what the owner chose"        # records it, clears the question
+    python3 tools/board.py attach T-7 shot.jpg --caption "what it shows"  # image on the card
     python3 tools/board.py render
 
 Columns: todo → doing → review (ready to merge / in QA) → done. A card waiting on a
@@ -30,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import fcntl
+import shutil
 import html
 import json
 import os
@@ -38,6 +40,7 @@ import sys
 import tempfile
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import quote
 
 COLUMNS = [
     ("todo", "To do"),
@@ -160,8 +163,11 @@ def render(data) -> None:
         waiting = bool(t.get("waiting") or t.get("ask")) and t["status"] != "done"
         pill = (f'<span class="pill">{"decision needed" if t.get("ask") else "needs you"}</span>'
                 if waiting else "")
+        atts = t.get("attachments") or []
+        cover_src = cover_uri(t["id"], atts[0][1]) if atts else ""
+        cover = f'<img class="cover" src="{cover_src}" alt="">' if cover_src else ""
         return (f'<article class="card{" waiting" if waiting else ""}" data-id="{t["id"]}" '
-                f'tabindex="0" role="button">'
+                f'tabindex="0" role="button">{cover}'
                 f'<header><b>{t["id"]}</b><time>{t["updated"]}</time></header>'
                 f'<h3>{html.escape(t["title"])}</h3>{pill}{note}'
                 f'{f"<footer>{meta}</footer>" if meta else ""}</article>')
@@ -176,9 +182,12 @@ def render(data) -> None:
                     f'<div class="list" data-col="{key}">' + "".join(card(t) for t in items) + "</div></section>")
     keep = ("id", "title", "status", "who", "branch", "note", "notes", "info", "goal", "context", "ac",
             "decisions", "workers", "ask", "waiting", "history", "created", "updated")
+    images = {t["id"]: [[a[0], a[2], attachment_uri(t["id"], a[1])] for a in t.get("attachments") or []]
+              for t in data["tickets"] if t.get("attachments")}
     n_waiting = sum(1 for t in data["tickets"]
                     if (t.get("waiting") or t.get("ask")) and t["status"] != "done")
-    payload = json.dumps({t["id"]: {k: t.get(k) for k in keep} for t in data["tickets"]},
+    payload = json.dumps({t["id"]: {**{k: t.get(k) for k in keep}, "images": images.get(t["id"], [])}
+                          for t in data["tickets"]},
                          ensure_ascii=False).replace("</", "<\\/")
     # Trello-like: the page never scrolls; columns scroll sideways on narrow
     # screens and each column's cards scroll on their own. A card opens its
@@ -199,7 +208,7 @@ main{{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(240
 .col h2 span{{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}}.col h2 em{{margin-left:auto;font-style:normal;color:var(--muted)}}
 .todo{{border-color:var(--todo)}}.doing{{border-color:var(--doing)}}.review{{border-color:var(--review)}}.owner{{border-color:var(--owner)}}.done{{border-color:var(--done)}}
 .card{{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-bottom:8px;cursor:pointer}}
-.card:hover,.card:focus-visible{{border-color:var(--accent);outline:none}}
+.card:hover,.card:focus-visible{{border-color:var(--accent);outline:none}}.card .cover{{display:block;width:calc(100% + 20px);max-height:150px;object-fit:cover;margin:-8px -10px 8px;border-radius:7px 7px 0 0}}
 .card header{{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}}
 .card h3{{font-size:14px;margin:4px 0}}.note{{margin:4px 0;color:var(--muted);font-size:13px}}
 .card footer{{font-size:12px;color:var(--muted);word-break:break-word}}.card.waiting{{border-color:var(--owner);border-left:4px solid var(--owner)}}body.only-waiting .card:not(.waiting){{display:none}}#needs{{margin-left:8px;font:inherit;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;border:1px solid var(--owner);background:transparent;color:var(--fg);cursor:pointer}}body.only-waiting #needs{{background:var(--owner);color:#1d1400}}
@@ -236,6 +245,7 @@ th,td{{text-align:left;padding:4px 6px;border-bottom:1px solid var(--line);white
     title.innerHTML=esc(t.id+" · "+t.title)+"<small>"+esc([t.status,t.who,t.branch].filter(Boolean).join(" · "))+" · updated "+esc(t.updated)+"</small>";
     var h="";
     if(t.info) h+=sec("Key info","<p>"+esc(t.info).replace(/\\n/g,"<br>")+"</p>");
+    if(t.images&&t.images.length) h+=sec("Images",t.images.map(function(x){{return '<figure style="margin:6px 0"><a href="'+x[2]+'" target="_blank" rel="noopener"><img src="'+x[2]+'" alt="" style="max-width:100%;border-radius:8px;border:1px solid var(--line)"></a>'+(x[1]?'<figcaption style="font-size:12px;color:var(--muted)">'+esc(x[1])+' <small>('+esc(x[0])+')</small></figcaption>':'')+'</figure>'}}).join(""));
     var ns=(t.notes&&t.notes.length)?t.notes.slice().reverse():(t.note?[["",t.note]]:[]);
     h+=sec("Notes",list(ns,function(x){{return "<li>"+esc(x[1])+(x[0]?" <small>("+esc(x[0])+")</small>":"")+"</li>"}}));
     if(t.ask){{
@@ -359,6 +369,30 @@ def claude_usage(transcript: str, since: str | None = None, until: str | None = 
     return tot
 
 
+ATTACH_TYPES = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
+
+
+def attachment_uri(tid: str, name: str) -> str:
+    """Relative link to the stored image (board/attachments/<id>/<name>), next to
+    index.html: a click opens the real file. (data: URIs were blocked as links.)"""
+    if not (DIR / "attachments" / tid / name).exists():
+        return ""
+    return f"attachments/{quote(tid)}/{quote(name)}"
+
+
+def cover_uri(tid: str, name: str) -> str:
+    """Small JPEG of an attachment for the card cover (like Trello). Made once
+    with macOS `sips` next to the original; falls back to the original."""
+    folder = DIR / "attachments" / tid
+    thumb = folder / f"cover-{Path(name).stem}.jpg"
+    if not thumb.exists() and shutil.which("sips"):
+        subprocess.run(["sips", "-Z", "480", "-s", "format", "jpeg", "-s", "formatOptions", "70",
+                        str(folder / name), "--out", str(thumb)], capture_output=True, check=False)
+    if thumb.exists():
+        return attachment_uri(tid, thumb.name)
+    return attachment_uri(tid, name)
+
+
 def add_note(t: dict, text: str) -> None:
     """Append to the card's notes log; ``note`` stays the latest one (card preview)."""
     if t.get("note") and not t.get("notes"):
@@ -377,6 +411,8 @@ def main() -> None:
         x.add_argument("--info", help="key facts the owner needs on the card (newlines kept)")
     m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("status", choices=KEYS + ["owner"])
     m.add_argument("--note")
+    at = sub.add_parser("attach", help="attach an image (jpg/png/webp) to a card")
+    at.add_argument("id"); at.add_argument("file"); at.add_argument("--caption")
     an = sub.add_parser("answer", help="record the owner's answer and clear the question / label")
     an.add_argument("id"); an.add_argument("text")
     n = sub.add_parser("note"); n.add_argument("id"); n.add_argument("text")
@@ -464,6 +500,15 @@ def main() -> None:
             t["waiting"] = True
         elif args.cmd == "decide":
             t.setdefault("decisions", []).append([now(), args.text])
+        elif args.cmd == "attach":
+            src = Path(args.file)
+            if src.suffix.lower() not in ATTACH_TYPES or not src.is_file():
+                sys.exit(f"attach: need an existing .jpg/.png/.webp file, got {src}")
+            dest_dir = DIR / "attachments" / t["id"]
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            name = f"{datetime.now().strftime('%Y%m%d-%H%M%S')}-{src.name}"
+            shutil.copyfile(src, dest_dir / name)
+            t.setdefault("attachments", []).append([now(), name, args.caption or ""])
         elif args.cmd == "answer":
             t.setdefault("decisions", []).append([now(), f"Owner: {args.text}"])
             t.pop("ask", None)

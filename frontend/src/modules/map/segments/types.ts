@@ -14,9 +14,9 @@ export interface RoadSegment {
   id: string
   /** Polyline of the segment, [[lat, lng], ...]. */
   path: LatLng[]
-  /** Quality class 1–4 (1 = excellent, 4 = poor); null = not rated. */
+  /** Quality level from the canonical scale; null = not rated. */
   rqi: number | null
-  /** Continuous score behind the class (same 1–4 scale). */
+  /** Continuous score on the canonical scale. */
   score: number | null
   /** Calibrated probability that the road is bad (0–1). */
   pBad: number | null
@@ -31,6 +31,11 @@ export interface RoadSegment {
   confidenceReason?: string | null
   /** Number of Street View frames the estimate is based on. */
   nImages: number
+  humanChecked: boolean
+  nHumanLabels: number
+  /** Original model estimate, returned only to admins. */
+  modelScore: number | null
+  modelRqi: number | null
   lengthM: number
   roadName: string | null
   /** OSM highway tag (residential, primary, ...). */
@@ -43,7 +48,7 @@ export interface RoadSegment {
 export interface RouteQuality {
   totalLengthM: number
   coveredLengthM: number
-  /** Metres of the route in quality class 1..4 (index 0 = class 1). */
+  /** Metres per canonical quality level, best first. */
   lengthByRqi: number[]
   meanScore: number | null
   /** Backend class of meanScore, using the segment cut-points. */

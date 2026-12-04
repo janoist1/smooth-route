@@ -19,6 +19,10 @@ const segment = (id: string): RoadSegment => ({
   confidence: 0.6,
   confidenceLevel: 'medium',
   nImages: 6,
+  humanChecked: false,
+  nHumanLabels: 0,
+  modelScore: null,
+  modelRqi: null,
   lengthM: 190,
   roadName: null,
   highway: 'residential',
@@ -250,7 +254,7 @@ describe('mock data follows the API contract', () => {
     const path: [number, number][] = Array.from({ length: 60 }, (_, i) => [47.5 + i * 0.002, 19.04 + i * 0.001])
     const quality = mockRouteQuality(path)
     const summary = summarizeRouteQuality(quality)
-    expect(quality.lengthByRqi).toHaveLength(4)
+    expect(quality.lengthByRqi).toHaveLength(5)
     expect(summary.coverage).toBeGreaterThan(0)
     expect(summary.coverage).toBeLessThanOrEqual(1)
     expect(quality.worstSegments.length).toBeLessThanOrEqual(5)

@@ -114,3 +114,20 @@ def test_verdict():
     assert R.verdict(True, good, n_new=80, min_new=50)[0] is True
     assert R.verdict(True, {"qwk": (-0.001, -0.01, 0.01)})[0] is False   # worse point estimate
     assert R.verdict(True, {"qwk": (0.02, -0.03, 0.06)})[0] is False     # too uncertain on the downside
+
+
+def test_reuse_rows_aligns_by_filename_and_lists_missing():
+    src = {"cls": np.array([[1.0, 1.0], [2.0, 2.0]]), "full_midmean": np.array([[5.0], [6.0]])}
+    out, todo = R.reuse_rows(["b.jpg", "new.jpg", "a.jpg"], ["a.jpg", "b.jpg"], src)
+    assert todo == [1]
+    assert out["cls"][0].tolist() == [2.0, 2.0] and out["cls"][2].tolist() == [1.0, 1.0]
+    assert np.isnan(out["cls"][1]).all() and out["full_midmean"][0, 0] == 6.0
+
+
+def test_champion_spec_reads_recipe_backbone_and_views():
+    base = {"backbone": "facebook/dinov2-base",
+            "feature_recipe": {"name": "cls+patch+full_mid",
+                               "hires_views": {"full": {"size": [588, 392]}}}}
+    assert R.champion_spec(base) == ("cls+patch+full_mid", "base", ["full"])
+    small = {"backbone": "facebook/dinov2-small", "feature_recipe": {"name": "cls+patch"}}
+    assert R.champion_spec(small) == ("cls+patch", "small", [])

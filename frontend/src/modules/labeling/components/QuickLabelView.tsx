@@ -34,7 +34,16 @@ import type { LabelExample, QueueItem } from '../types'
 
 interface QuickLabelViewProps {
   onBack: () => void
+  segmentId?: string | null
+  onNextSegment?: (id: string) => void
+  onSegmentList?: () => void
+  /** Reached via "next segment": a segment with nothing to rate moves on by itself. */
+  autoSkipEmpty?: boolean
 }
+
+// Rating buttons left to right in ascending number order (1 … 5), so the row
+// reads like the number keys; RATING_LEVELS itself stays best-first.
+const BUTTON_LEVELS = [...RATING_LEVELS].sort((a, b) => a.value - b.value)
 
 const css = `
 .ql-root { height: 100dvh; display: flex; flex-direction: column; background: #0b0d12; color: #e5e7eb;
@@ -362,7 +371,7 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
         )
       })}
       <div style={{ fontSize: 12, color: '#94a3b8', marginTop: 8 }}>
-        {RQI_RUBRIC_NOTE_HU} A kép alsó részét nézd. Nem út, takarja egy autó, vagy nem eldönthető?
+        {RQI_RUBRIC_NOTE_HU} Nem út, takarja egy autó, vagy nem eldönthető?
         → Kihagyás. Billentyűk: a gomb sarkában lévő szám ({RATING_KEY_RANGE}) értékel, → kihagy, ←
         visszavon, M modell, szóköz nagyít.
       </div>
@@ -370,13 +379,13 @@ const Rubric: React.FC<{ examples: LabelExample[]; onClose: () => void }> = ({
   </div>
 )
 
-export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
+export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack, segmentId, onNextSegment, onSegmentList, autoSkipEmpty }) => {
   const q = useQuickLabel()
   const { enter } = q
   // Mounted only after RequireAdmin has resolved the viewer.
   useEffect(() => {
-    enter()
-  }, [enter])
+    enter(segmentId || undefined)
+  }, [enter, segmentId])
   const [zoomFor, setZoomFor] = useState<number | null>(null)
   const [rubricOpen, setRubricOpen] = useState(false)
   const current = q.current
@@ -385,10 +394,23 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
 
   // Desktop keyboard shortcuts.
   const { rate, skip, undo, toggleReveal, canUndo, mode, judge, undoPair } = q
+  // Enter on the "segment done" screen = the "Következő szakasz" button.
+  const nextSegmentId =
+    segmentId && q.exhausted && q.pendingWrites === 0 && !q.error && q.nextSegment
+      ? q.nextSegment.id
+      : null
+  useEffect(() => {
+    if (autoSkipEmpty && q.segmentEmpty && nextSegmentId && onNextSegment) onNextSegment(nextSegmentId)
+  }, [autoSkipEmpty, q.segmentEmpty, nextSegmentId, onNextSegment])
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // A held key must not rate a run of frames, and nothing is rated behind the rubric.
       if (e.repeat || rubricOpen) return
+      if (e.key === 'Enter' && nextSegmentId && onNextSegment) {
+        e.preventDefault()
+        onNextSegment(nextSegmentId)
+        return
+      }
       const el = e.target as HTMLElement | null
       if (
         el &&
@@ -430,7 +452,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKeyUp)
     }
-  }, [rate, skip, undo, toggleReveal, canUndo, current, mode, judge, undoPair, rubricOpen])
+  }, [rate, skip, undo, toggleReveal, canUndo, current, mode, judge, undoPair, rubricOpen, nextSegmentId, onNextSegment])
 
   const stats = q.stats
   return (
@@ -444,7 +466,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         <button
           className="ql-btn"
           onClick={onBack}
-          aria-label="Vissza"
+          aria-label={segmentId ? 'Vissza a térképre' : 'Vissza'}
           style={{ background: 'none', color: '#cbd5e1', padding: 4, display: 'flex' }}>
           <ArrowLeft size={22} />
         </button>
@@ -478,6 +500,14 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       </header>
 
+      {segmentId && (
+        <div style={{ padding: '4px 12px', fontSize: 14 }} aria-live="polite">
+          {q.segment
+            ? `${q.segment.roadName?.trim() || 'Névtelen út'} · ${q.segment.sampledFrames} / ${q.segment.totalFrames} kép${q.segment.spacingM > 0 ? ` (${q.segment.spacingM} m-enként)` : ''}`
+            : 'Útszakasz képeinek betöltése…'}
+        </div>
+      )}
+
       <div
         className="ql-scroll"
         style={{
@@ -487,15 +517,15 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
           overflowX: 'auto',
           scrollbarWidth: 'none',
         }}>
-        <button
+        {!segmentId && <button
           className="ql-btn"
           onClick={() => q.setMode(q.mode === 'pair' ? 'rate' : 'pair')}
           aria-pressed={q.mode === 'pair'}
           title="Két kép: melyiken rosszabb az út?"
           style={pill(q.mode === 'pair')}>
           Páros
-        </button>
-        {q.mode === 'rate' &&
+        </button>}
+        {!segmentId && q.mode === 'rate' &&
           STRATEGIES.map(s => (
             <button
               key={s.value}
@@ -521,7 +551,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         )}
       </div>
 
-      {q.retrainMilestone !== null && (
+      {!segmentId && q.retrainMilestone !== null && (
         <div
           role="status"
           style={{
@@ -548,14 +578,14 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       )}
 
-      {q.mode === 'rate' && q.strategy === 'WEAK_SPOTS' && !q.weakSpotsHintSeen && (
+      {!segmentId && q.mode === 'rate' && q.strategy === 'WEAK_SPOTS' && !q.weakSpotsHintSeen && (
         <div role="status" style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           Itt azok a képek jönnek, ahol a modell a legtöbbet téved (sztrádák, belvárosi felfestések).{' '}
           <button className="ql-btn" onClick={q.dismissWeakSpotsHint} style={pill(false)}>Rendben</button>
         </div>
       )}
 
-      {q.mode === 'rate' && isSprintStrategy(q.strategy) && stats?.sprintTarget ? (
+      {!segmentId && q.mode === 'rate' && isSprintStrategy(q.strategy) && stats?.sprintTarget ? (
         <div style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between' }}>
             <span>{q.strategy === 'WEAK_SPOTS' ? 'Sprint: gyenge pontok' : 'Sprint: új utcák'}</span>
@@ -586,7 +616,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
         </div>
       ) : null}
 
-      {q.mode === 'rate' && q.strategy === 'RECHECK' && (
+      {!segmentId && q.mode === 'rate' && q.strategy === 'RECHECK' && (
         <div style={{ padding: '0 12px 6px', fontSize: 12, color: '#94a3b8' }}>
           Önkonzisztencia a véletlen kontrollmintán (régi vs. új):{' '}
           {consistencyText(stats) ?? 'a gyanús képek után indul'}
@@ -634,7 +664,26 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
                     <span>Képek keresése…</span>
                   </>
                 ) : q.exhausted ? (
-                  <span>Ebben a módban most nincs több címkézetlen kép. Válts módot fent.</span>
+                  <>
+                    <span>{segmentId
+                      ? 'Ezen az útszakaszon most nincs több címkézhető kép.'
+                      : 'Ebben a módban most nincs több címkézetlen kép. Válts módot fent.'}</span>
+                    {segmentId && <>
+                      {q.pendingWrites > 0 ? <span role="status">Címkék mentése…</span>
+                        : q.error ? <span>A mentési hibát javítsd a folytatáshoz.</span>
+                        : q.suspectsError ? <>
+                          <span role="alert">{q.suspectsError}</span>
+                          <button className="ql-btn" onClick={() => q.retrySuspects()} style={pill(true)}>Újrapróbálás</button>
+                        </>
+                        : q.suspectsLoading || !q.suspectsLoaded ? <span role="status">Következő szakasz keresése…</span>
+                        : q.nextSegment ? <button className="ql-btn"
+                          onClick={() => onNextSegment?.(q.nextSegment!.id)} style={pill(true)}>
+                          Következő szakasz → <kbd style={{ opacity: 0.7, fontSize: 12 }}>Enter</kbd>
+                        </button>
+                        : <span>Nincs több gyanús szakasz.</span>}
+                      <button className="ql-btn" onClick={onSegmentList} style={pill(false)}>Vissza a listához</button>
+                    </>}
+                  </>
                 ) : (
                   <button className="ql-btn" onClick={q.retry} style={pill(true)}>
                     Újrapróbálás
@@ -664,7 +713,7 @@ export const QuickLabelView: React.FC<QuickLabelViewProps> = ({ onBack }) => {
               padding: '6px 10px',
               ...rowWidth,
             }}>
-            {RATING_LEVELS.map(level => (
+            {BUTTON_LEVELS.map(level => (
               <RateButton
                 key={level.value}
                 level={level}

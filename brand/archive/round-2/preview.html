@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file: data:; style-src 'unsafe-inline'; font-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light">
+<title>Simaút — Arculat és szövegek</title>
+<style>
+:root{color-scheme:light;--paper:#F6F4ED;--ink:#142A29;--stone:#506763;--line:#D6DED6;--forest:#12624D;--mint:#67E8BE;--night:#101C1E;--slate:#1D3032;--chalk:#EBF4EF;--mist:#A7B8B4;--lilac:#BDB1F6;--iris:#6553A4}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:24px}body{margin:0;background:var(--paper);color:var(--ink);font-family:"Source Sans 3",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}a{color:inherit;text-underline-offset:4px}a:focus-visible{outline:3px solid var(--iris);outline-offset:6px;border-radius:2px}img{display:block;max-width:100%}h1,h2,h3,h4,p{margin:0}h1,h2,h3,h4{font-family:"Manrope",system-ui,sans-serif;font-weight:650}code{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:12px}main,.masthead,.footer{width:min(1440px,calc(100% - 80px));margin-inline:auto}.masthead{display:flex;align-items:center;justify-content:space-between;gap:24px;min-height:110px;border-bottom:1px solid var(--line)}.masthead-brand{display:flex;align-items:center;gap:25px}.masthead-brand img{width:146px;height:auto}.masthead-brand span{border-left:1px solid var(--line);padding-left:25px;font-size:12px;line-height:1.3;color:var(--stone)}.masthead nav{display:flex;gap:24px;font-size:13px}.masthead nav a{text-decoration:none}.masthead nav a:hover{color:var(--forest)}.domain{font-size:12px;color:var(--stone)}.hero{padding-block:76px 70px;display:grid;grid-template-columns:1.6fr 1fr;gap:48px;align-items:end}.eyebrow,.section-number{text-transform:uppercase;letter-spacing:1.8px;font-size:10px;font-weight:700}.hero .eyebrow{display:flex;align-items:center;gap:10px;color:var(--forest);margin-bottom:26px}.hero .eyebrow:before{content:"";width:7px;height:7px;background:var(--forest);border-radius:50%}h1{font-size:clamp(54px,6.8vw,100px);line-height:1.02;letter-spacing:-.06em}h1 em{font-style:normal;color:var(--forest)}.hero-aside{padding:0 12px 8px;max-width:370px}.hero-aside p{font-size:17px;color:var(--stone);margin-bottom:25px}.review-meta{display:flex;gap:8px;flex-wrap:wrap}.review-meta span{font-size:10px;text-transform:uppercase;letter-spacing:1px;border:1px solid var(--line);border-radius:100px;padding:7px 12px}.route-divider{width:100%;height:64px;display:block;margin-bottom:58px}.section-heading{display:flex;gap:28px;align-items:baseline;justify-content:space-between;margin-bottom:30px}.section-heading h2{font-size:32px;line-height:1.2;letter-spacing:-1.1px}.section-heading .section-number{color:var(--forest);margin-bottom:10px}.section-note{font-size:13px;color:var(--stone);max-width:310px}.concepts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.concept-card{min-width:0}.concept-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:17px}.index{font-size:12px;font-weight:600;letter-spacing:1px;color:var(--stone)}.badge{font-size:10px;padding:5px 10px;border:1px solid var(--line);border-radius:100px;color:var(--stone)}.badge.recommended{background:var(--forest);color:var(--chalk);border-color:var(--forest)}.concept-card h3{font-size:24px;letter-spacing:-.7px;margin-bottom:8px}.concept-description{font-size:14px;color:var(--stone);min-height:88px;max-width:36ch}.theme-board{border-radius:20px;padding:22px;margin-top:12px;overflow:hidden}.theme-board.dark{background:var(--night);color:var(--chalk)}.theme-board.light{background:#fffefa;color:var(--ink);border:1px solid var(--line);padding:21px}.board-top{display:flex;align-items:center;justify-content:space-between;font-size:10px;letter-spacing:.5px;opacity:.7}.tiny-dot{width:5px;height:5px;border-radius:50%;background:currentColor}.lockup{width:min(100%,290px);height:auto;margin:22px auto 26px}.size-grid{display:grid;grid-template-columns:180px 1fr;align-items:center;gap:18px;max-width:318px;margin:auto}.size-sample{display:flex;flex-direction:column;align-items:center;gap:8px}.size-sample img{flex:none;max-width:none}.size-sample span{font-size:9px;letter-spacing:.5px;opacity:.65}.hero-icon{gap:12px}.scale-stack{display:flex;flex-direction:column;align-items:center;gap:10px}.context-section{margin-top:100px;padding:52px 44px 48px;background:var(--sage,#E4EDE5);border-radius:28px}.phones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px;max-width:1110px;margin:40px auto 0}.phone-label{display:flex;align-items:center;gap:12px;margin:0 0 16px}.phone-label h3{font-size:14px;letter-spacing:-.25px}.phone{width:100%;max-width:318px;background:#203438;border:1px solid #3c5254;box-shadow:0 16px 30px #142a2912;border-radius:38px;padding:8px;margin:auto}.screen{position:relative;aspect-ratio:320/590;border-radius:30px;overflow:hidden;background:var(--night)}.map-scene{position:absolute;width:100%;height:100%;inset:0}.phone-header{position:relative;margin:16px 12px 0;padding:10px 12px;background:var(--slate);border:1px solid #31484A;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:10px}.phone-header img{width:146px;height:auto}.menu-icon{display:grid;gap:5px;padding:7px 2px}.menu-icon i{display:block;width:17px;height:2px;background:var(--chalk);border-radius:2px}.search-sample{position:relative;display:flex;gap:10px;align-items:center;margin:10px 12px 0;padding:12px 14px;background:var(--slate);border-radius:11px;color:var(--mist);font-size:11px;line-height:1.3}.search-icon{width:12px;height:12px;flex:none;border:1.5px solid var(--mist);border-radius:50%;position:relative}.search-icon:after{content:"";width:5px;height:1.5px;position:absolute;bottom:-2px;right:-4px;transform:rotate(45deg);background:var(--mist)}.map-controls{position:absolute;top:170px;right:13px;display:grid;background:var(--slate);border-radius:9px;width:29px;color:var(--chalk);font-size:18px;text-align:center;line-height:30px}.map-controls span+span{border-top:1px solid #31484A}.map-card{position:absolute;bottom:25px;left:12px;right:12px;background:var(--slate);padding:18px;border:1px solid #31484A;border-radius:17px;color:var(--chalk)}.map-card .eyebrow{color:var(--mint);font-size:8px;letter-spacing:1.2px}.map-card h4{font-size:29px;letter-spacing:-1.1px;line-height:1.08;margin:9px 0 10px}.map-card p{color:var(--mist);font-size:11px;line-height:1.5;max-width:25ch}.legend-sample{display:flex;gap:14px;font-size:9px;margin:14px 0;color:var(--chalk)}.legend-sample span{display:flex;gap:6px;align-items:center}.legend-sample i{width:13px;height:5px;border-radius:3px}.cta-sample{display:flex;align-items:center;justify-content:space-between;background:var(--mint);color:var(--ink);font-size:11px;font-weight:700;padding:10px 12px;border-radius:9px}.cta-sample span{font-size:16px;line-height:1}.home-indicator{position:absolute;bottom:9px;width:80px;height:3px;border-radius:8px;left:calc(50% - 40px);background:#EBF4EF77}.context-footnote{font-size:11px;color:var(--stone);margin-top:30px;text-align:center}.palette-section{margin-top:94px}.palette-lead{display:grid;grid-template-columns:1fr 1.5fr;gap:48px;margin:36px 0 40px}.palette-intro h3{font-size:22px;letter-spacing:-.7px;margin-bottom:10px}.palette-intro p{font-size:14px;color:var(--stone);max-width:36ch;margin-bottom:14px}.identity-swatches{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.swatch{min-width:0}.swatch-color{height:122px;border-radius:14px;border:1px solid #142a2910}.swatch-caption{margin-top:10px;display:flex;flex-direction:column;gap:2px}.swatch-caption strong{font-size:12px;font-weight:600}.swatch-caption code{color:var(--stone);font-size:10px}.neutral-label{font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--stone);margin-bottom:15px}.neutral-swatches{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:12px}.compact .swatch-color{height:65px;border-radius:10px}.compact .swatch-caption strong{font-size:10px}.quality-band{margin-top:42px;padding:26px;border:1px solid var(--line);border-radius:18px;display:grid;grid-template-columns:1fr 1.7fr;gap:36px;align-items:center}.quality-intro h3{font-size:17px;margin-bottom:7px;letter-spacing:-.4px}.quality-intro p{font-size:12px;color:var(--stone);max-width:37ch}.quality-swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}.quality-swatch{display:flex;flex-direction:column;gap:4px}.quality-swatch div{height:10px;border-radius:4px;margin-bottom:4px}.quality-swatch strong{font-size:10px;font-weight:600}.quality-swatch code{font-size:9px;color:var(--stone)}.type-section{display:grid;grid-template-columns:1fr 1fr;gap:40px;margin-top:65px;padding-top:40px;border-top:1px solid var(--line)}.type-card .eyebrow{color:var(--stone)}.type-card h3{font-size:32px;letter-spacing:-1px;margin:14px 0}.type-card .letter-sample{font-size:24px;line-height:1.4;margin-bottom:12px}.type-card p{font-size:12px;color:var(--stone)}.offline-note{font-size:11px;color:var(--stone);margin-top:22px;max-width:760px}.decision{display:grid;grid-template-columns:1fr 1.2fr;gap:60px;background:var(--forest);color:var(--chalk);margin-top:80px;padding:48px;border-radius:24px;align-items:center}.decision .eyebrow{color:var(--mint);margin-bottom:14px}.decision h2{font-size:38px;line-height:1.15;letter-spacing:-1.5px;max-width:14ch}.decision p{font-size:15px;line-height:1.7}.decision a{display:inline-block;margin-top:16px;font-size:13px;color:var(--mint)}.footer{margin-top:65px;padding:24px 0 36px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:20px;font-size:11px;color:var(--stone)}
+@media(min-width:1500px){.concepts,.phones{grid-template-columns:repeat(4,minmax(0,1fr))}.phones{gap:26px;max-width:none}.hero{padding-top:95px}.concept-description{min-height:72px}}
+@media(max-width:1100px){main,.masthead,.footer{width:calc(100% - 48px)}.masthead-brand span{display:none}.concepts{gap:15px}.theme-board{padding:16px}.theme-board.light{padding:15px}.size-grid{gap:10px;grid-template-columns:180px 1fr}.scale-stack{gap:8px}.context-section{padding:36px 24px}.phones{gap:26px}.phone-header{margin:12px 8px 0;padding:8px}.phone-header img{width:125px}.search-sample{margin:8px 8px 0;font-size:10px;padding:11px}.map-card{left:8px;right:8px;padding:13px;bottom:22px}.map-card h4{font-size:25px}.map-card p{font-size:10px}.neutral-swatches{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 12px}.identity-swatches{gap:10px}.swatch-color{height:110px}.palette-lead{gap:30px}.quality-band{grid-template-columns:1fr 1.4fr;gap:20px}}
+@media(min-width:761px) and (max-width:1000px){.size-grid{grid-template-columns:1fr;gap:20px}.scale-stack{flex-direction:row;align-items:end;justify-content:center;gap:20px}.concept-description{min-height:108px}.phones{gap:16px}.context-section{padding-inline:20px}.phone{padding:5px;border-radius:29px}.screen{border-radius:24px;aspect-ratio:320/680}.phone-header img{width:108px}.menu-icon i{width:12px}.map-card h4{font-size:21px}.map-card .eyebrow{font-size:7px}.cta-sample{font-size:9px;padding:9px}.legend-sample{font-size:8px}}
+@media(max-width:760px){.masthead{flex-wrap:wrap;padding-block:18px}.masthead nav{width:100%;justify-content:space-between}.masthead-brand img{width:146px}main,.masthead,.footer{width:calc(100% - 36px)}.masthead{min-height:82px;gap:14px}.masthead-brand img{width:128px}.masthead nav{gap:15px;font-size:11px}.domain{display:none}.hero{grid-template-columns:1fr;gap:27px;padding:44px 0 32px}.hero .eyebrow{font-size:9px;margin-bottom:20px}h1{font-size:clamp(51px,10.8vw,80px);letter-spacing:-.055em}.hero-aside{max-width:440px;padding:0}.hero-aside p{font-size:15px;margin-bottom:18px}.review-meta span{font-size:9px}.route-divider{margin-bottom:36px;height:48px}.section-heading{display:block;margin-bottom:25px}.section-heading h2{font-size:28px}.section-note{margin-top:14px;max-width:38ch}.concepts{grid-template-columns:1fr;gap:38px}.concept-card{padding-bottom:30px;border-bottom:1px solid var(--line)}.concept-card:last-child{padding-bottom:0;border-bottom:0}.concept-description{min-height:0;max-width:48ch;margin-bottom:20px}.concept-heading{margin-bottom:10px}.theme-board{padding:22px}.theme-board.light{padding:21px}.lockup{width:280px;margin-block:18px 24px}.size-grid{grid-template-columns:180px 1fr;max-width:330px;gap:22px}.scale-stack{gap:10px}.context-section{margin:58px -6px 0;padding:30px 18px;border-radius:22px}.phones{grid-template-columns:1fr;gap:34px;margin-top:28px}.phone-study{width:100%;max-width:330px;margin:auto}.phone-label{margin-bottom:12px}.phone{padding:8px;border-radius:38px}.screen{border-radius:30px}.phone-header{margin:16px 12px 0;padding:10px 12px}.phone-header img{width:146px}.search-sample{margin:10px 12px 0;font-size:11px;padding:12px 14px}.map-card{bottom:25px;left:12px;right:12px;padding:18px}.map-card h4{font-size:29px}.map-card p{font-size:11px}.palette-section{margin-top:60px}.palette-lead{grid-template-columns:1fr;gap:16px;margin-top:28px}.identity-swatches{gap:10px}.swatch-color{height:95px}.neutral-swatches{grid-template-columns:repeat(5,minmax(0,1fr));gap:18px 10px}.compact .swatch-color{height:50px}.swatch-caption strong,.compact .swatch-caption strong{font-size:9px}.swatch-caption code{font-size:9px}.quality-band{grid-template-columns:1fr;padding:20px;gap:22px;margin-top:30px}.quality-swatches{gap:8px}.quality-swatch strong{font-size:9px}.quality-swatch code{font-size:8px}.type-section{grid-template-columns:1fr;gap:32px;margin-top:40px;padding-top:30px}.type-card h3{font-size:29px}.type-card .letter-sample{font-size:20px}.decision{grid-template-columns:1fr;gap:25px;margin-top:44px;padding:30px 26px;border-radius:20px}.decision h2{font-size:32px;max-width:18ch}.decision p{font-size:14px}.footer{margin-top:40px;flex-direction:column;gap:8px;font-size:10px}}
+@media(max-width:380px){main,.masthead,.footer{width:calc(100% - 28px)}.masthead nav{gap:10px;font-size:10px}.masthead-brand img{width:115px}h1{font-size:49px}.theme-board{padding:18px}.theme-board.light{padding:17px}.size-grid{grid-template-columns:1fr;gap:20px}.scale-stack{flex-direction:row;align-items:end;justify-content:center;gap:28px}.hero-icon{gap:8px}.quality-band{padding:16px}.quality-swatches{gap:6px}.quality-swatch strong{font-size:8px}.quality-swatch code{font-size:7px}.neutral-swatches{grid-template-columns:repeat(3,minmax(0,1fr))}.map-card h4{font-size:27px}.phone-header img{width:134px}.identity-swatches{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+@media print{.masthead nav{display:none}.hero{padding-top:30px}.concept-card,.phone-study,.quality-band,.type-card{break-inside:avoid}.concepts{gap:12px}.theme-board{print-color-adjust:exact;-webkit-print-color-adjust:exact}.context-section,.decision{print-color-adjust:exact;-webkit-print-color-adjust:exact}.footer{margin-top:30px}}
+
+.copy-section{margin-top:88px;padding-top:44px;border-top:1px solid var(--line)}
+.copy-hero{padding:44px 48px;background:var(--night);color:var(--chalk);border-radius:24px}
+.copy-hero .eyebrow{color:var(--mint);margin-bottom:20px}
+.copy-hero h3{font-size:clamp(32px,4vw,54px);line-height:1.12;letter-spacing:-.04em;margin-bottom:24px;max-width:22ch}
+.copy-subhead{max-width:76ch;color:var(--mist);font-size:18px;line-height:1.6}
+.copy-subhead span{display:block}
+.copy-cta{display:inline-block;margin-top:26px;padding:13px 22px;background:var(--mint);color:var(--ink);border-radius:10px;font-weight:600}
+.copy-note{margin-top:16px;font-size:12px;color:var(--stone);max-width:88ch}
+.tagline-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px;margin-top:32px}
+.tagline-group{padding:26px;border:1px solid var(--line);border-radius:18px;min-width:0}
+.tagline-group h3{font-size:16px;line-height:1.4;margin-bottom:8px;letter-spacing:-.2px}
+.tagline-group .tagline-status{font-size:12px;color:var(--stone);margin-bottom:20px}
+.tagline-group ol{margin:0;padding:0;list-style:none;counter-reset:tagline}
+.tagline-group li{font-family:"Manrope",system-ui,sans-serif;font-size:20px;font-weight:600;line-height:1.4;letter-spacing:-.3px;padding-block:18px;border-top:1px solid var(--line)}
+.tagline-group li:first-child{padding-top:0;border-top:0}
+.tagline-group li:last-child{padding-bottom:0}
+.tagline-group.future{border:1px dashed var(--iris);background:#6553A408}
+.tagline-group.future .tagline-status{color:var(--iris);font-weight:600}
+@media(max-width:1000px){.tagline-groups{grid-template-columns:1fr 1fr}.tagline-group.future{grid-column:1/-1}.tagline-group.future ol{display:grid;grid-template-columns:1fr 1fr;gap:26px}.tagline-group.future li{border:0;padding:0}}
+@media(max-width:760px){.copy-section{margin-top:54px;padding-top:30px}.copy-hero{padding:28px 24px;border-radius:20px}.copy-subhead{font-size:16px}.copy-subhead span+span{margin-top:8px}.tagline-groups{grid-template-columns:1fr;gap:16px}.tagline-group{padding:24px}.tagline-group.future{grid-column:auto}.tagline-group.future ol{display:block}.tagline-group.future li+li{border-top:1px solid var(--line);margin-top:18px;padding-top:18px}}
+@media print{.copy-hero,.tagline-group{break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<header class="masthead">
+  <div class="masthead-brand"><img src="concept-4-logo-light.svg" width="146" height="32" alt="Simaút"><span>Arculat és szövegek<br>Második kör / T-122</span></div>
+  <nav aria-label="Az összehasonlítás részei"><a href="#concepts">Jelek</a><a href="#context">Térképen</a><a href="#palette">Színek</a><a href="#copy">Szövegek</a></nav>
+  <span class="domain">simaut.hu</span>
+</header>
+<main>
+  <section class="hero" aria-labelledby="hero-title">
+    <div><p class="eyebrow">Simaút / Arculati javaslat</p><h1 id="hero-title" lang="hu">Jó tudni,<br><em>merre simább.</em></h1></div>
+    <div class="hero-aside"><p>Indulás előtt segítsen simább utat keresni, és tegye láthatóvá az utak állapotát. A változás követése a következő lépés.</p><div class="review-meta"><span>4 irány</span><span>Saját rajzú SVG</span><span>Hálózat nélkül</span></div></div>
+  </section>
+  <svg class="route-divider" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true"><path d="M0 44H145L165 28L185 44H330C440 44 435 12 540 12H1220C1310 12 1320 44 1440 44" stroke="#D6DED6" stroke-width="2" fill="none"/><path d="M0 44H145L165 28L185 44H330C440 44 435 12 540 12H830" stroke="#12624D" stroke-width="3" stroke-linecap="round" fill="none"/><circle cx="830" cy="12" r="5" fill="#6553A4"/></svg>
+  <section id="concepts" aria-labelledby="concepts-title">
+    <div class="section-heading"><div><p class="section-number">01 / A jelek</p><h2 id="concepts-title">Négy logókoncepció</h2></div><p class="section-note">Sötét és világos háttérre készült változatok. Az ikonok a jelzett méretben láthatók; a legkisebb 16 képpontos.</p></div>
+    <div class="concepts"><article class="concept-card">
+  <div class="concept-heading"><span class="index">01</span><span class="badge">Az első kör ajánlása</span></div>
+  <h3>Sima szalag</h3><p class="concept-description">Az S alakú út a simább választás ígéretét hozza közel. Erős, egyszerű jel; az állapot megfigyelése kevésbé jelenik meg benne.</p>
+  <div class="theme-board dark">
+      <div class="board-top"><span>Sötét háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-1-logo-dark.svg" width="364" height="80" alt="Simaút — Sima szalag, sötét háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-1-icon-dark.svg" width="180" height="180" alt="Sima szalag ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-1-icon-dark.svg" width="16" height="16" alt="Sima szalag ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-1-icon-dark.svg" width="32" height="32" alt="Sima szalag ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-1-icon-dark.svg" width="64" height="64" alt="Sima szalag ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div><div class="theme-board light">
+      <div class="board-top"><span>Világos háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-1-logo-light.svg" width="364" height="80" alt="Simaút — Sima szalag, világos háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-1-icon-light.svg" width="180" height="180" alt="Sima szalag ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-1-icon-light.svg" width="16" height="16" alt="Sima szalag ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-1-icon-light.svg" width="32" height="32" alt="Sima szalag ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-1-icon-light.svg" width="64" height="64" alt="Sima szalag ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div>
+</article><article class="concept-card">
+  <div class="concept-heading"><span class="index">02</span><span class="badge ">Változat</span></div>
+  <h3>Nyitott útjel</h3><p class="concept-description">Egy út nyitott, szögletes helyjelölővé hajlik. A helyet jól jelzi; az út állapotáról és változásáról kevesebbet mond.</p>
+  <div class="theme-board dark">
+      <div class="board-top"><span>Sötét háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-2-logo-dark.svg" width="364" height="80" alt="Simaút — Nyitott útjel, sötét háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-2-icon-dark.svg" width="180" height="180" alt="Nyitott útjel ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-2-icon-dark.svg" width="16" height="16" alt="Nyitott útjel ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-2-icon-dark.svg" width="32" height="32" alt="Nyitott útjel ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-2-icon-dark.svg" width="64" height="64" alt="Nyitott útjel ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div><div class="theme-board light">
+      <div class="board-top"><span>Világos háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-2-logo-light.svg" width="364" height="80" alt="Simaút — Nyitott útjel, világos háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-2-icon-light.svg" width="180" height="180" alt="Nyitott útjel ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-2-icon-light.svg" width="16" height="16" alt="Nyitott útjel ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-2-icon-light.svg" width="32" height="32" alt="Nyitott útjel ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-2-icon-light.svg" width="64" height="64" alt="Nyitott útjel ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div>
+</article><article class="concept-card">
+  <div class="concept-heading"><span class="index">03</span><span class="badge ">Változat</span></div>
+  <h3>Ékezetes út</h3><p class="concept-description">A magyar ú betűből önálló jel lesz. Erős helyi kötődés, de az útminőség és a változás értelmezéséhez több szöveget kíván.</p>
+  <div class="theme-board dark">
+      <div class="board-top"><span>Sötét háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-3-logo-dark.svg" width="364" height="80" alt="Simaút — Ékezetes út, sötét háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-3-icon-dark.svg" width="180" height="180" alt="Ékezetes út ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-3-icon-dark.svg" width="16" height="16" alt="Ékezetes út ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-3-icon-dark.svg" width="32" height="32" alt="Ékezetes út ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-3-icon-dark.svg" width="64" height="64" alt="Ékezetes út ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div><div class="theme-board light">
+      <div class="board-top"><span>Világos háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-3-logo-light.svg" width="364" height="80" alt="Simaút — Ékezetes út, világos háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-3-icon-light.svg" width="180" height="180" alt="Ékezetes út ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-3-icon-light.svg" width="16" height="16" alt="Ékezetes út ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-3-icon-light.svg" width="32" height="32" alt="Ékezetes út ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-3-icon-light.svg" width="64" height="64" alt="Ékezetes út ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div>
+</article><article class="concept-card">
+  <div class="concept-heading"><span class="index">04</span><span class="badge recommended">Új ajánlás</span></div>
+  <h3>Út és távlat</h3><p class="concept-description">Nyugodt útszalag és lila vonal, amely visszaesik, emelkedik, majd előremutat. Az út állapota és változása egy jelben.</p>
+  <div class="theme-board dark">
+      <div class="board-top"><span>Sötét háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-4-logo-dark.svg" width="364" height="80" alt="Simaút — Út és távlat, sötét háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-4-icon-dark.svg" width="180" height="180" alt="Út és távlat ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-4-icon-dark.svg" width="16" height="16" alt="Út és távlat ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-4-icon-dark.svg" width="32" height="32" alt="Út és távlat ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-4-icon-dark.svg" width="64" height="64" alt="Út és távlat ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div><div class="theme-board light">
+      <div class="board-top"><span>Világos háttéren</span><span class="tiny-dot"></span></div>
+      <img class="lockup" src="concept-4-logo-light.svg" width="364" height="80" alt="Simaút — Út és távlat, világos háttérre">
+      <div class="size-grid">
+        <div class="size-sample hero-icon"><img src="concept-4-icon-light.svg" width="180" height="180" alt="Út és távlat ikon 180 képpontos méretben"><span>180 px</span></div>
+        <div class="scale-stack"><div class="size-sample"><img src="concept-4-icon-light.svg" width="16" height="16" alt="Út és távlat ikon 16 képpontos méretben"><span>16 px</span></div><div class="size-sample"><img src="concept-4-icon-light.svg" width="32" height="32" alt="Út és távlat ikon 32 képpontos méretben"><span>32 px</span></div><div class="size-sample"><img src="concept-4-icon-light.svg" width="64" height="64" alt="Út és távlat ikon 64 képpontos méretben"><span>64 px</span></div></div>
+      </div>
+    </div>
+</article></div>
+  </section>
+  <section id="context" class="context-section" aria-labelledby="context-title">
+    <div class="section-heading"><div><p class="section-number">02 / Használat közben</p><h2 id="context-title">A térkép fölött, telefonon</h2></div><p class="section-note">Ugyanaz a szemléltető térkép, mind a négy logóval. A semleges fejléc külön tartja az arculatot az útminőség színeitől.</p></div>
+    <div class="phones"><article class="phone-study">
+  <div class="phone-label"><span class="index">01</span><h3>Sima szalag</h3></div>
+  <div class="phone"><div class="screen" lang="hu">
+    <svg class="map-scene" viewBox="0 0 320 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title-1">
+      <title id="map-title-1">Szemléltető térkép, kitalált útszakaszokkal</title>
+      <rect width="320" height="570" fill="#101C1E"/>
+      <g fill="#17292C">
+        <path d="M0 130L79 105L100 167L0 202ZM98 99L174 76L193 138L119 162ZM3 222L110 187L131 249L19 285ZM130 182L202 159L224 221L151 245ZM26 308L141 272L159 326L45 365ZM165 263L235 241L256 295L182 320ZM53 388L170 351L191 413L73 452ZM197 343L276 319L298 380L217 406ZM81 475L202 437L222 501L99 540Z"/>
+        <path d="M213 66L320 33V103L234 130ZM243 155L320 131V208L265 225ZM278 249L320 237V295L294 303Z"/>
+      </g>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#28484C" stroke-width="45"/>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#193B40" stroke-width="35"/>
+      <g fill="none" stroke="#2D4145" stroke-width="8" stroke-linejoin="round">
+        <path d="M-30 126L350 7M-20 215L350 98M-20 306L350 189M-20 394L350 277M-20 482L350 365M-20 570L350 453"/>
+        <path d="M3-20L180 590M93-20L270 590M276-20L350 236M-30 185L89 590"/>
+        <path d="M-20 353L91 318L122 352L223 320L251 342L350 309"/>
+      </g>
+      <g fill="none" stroke="#101C1E" stroke-width="12" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347L200 324L246 309"/>
+        <path d="M93 171L126 283L145 349L162 409"/>
+      </g>
+      <g fill="none" stroke-width="6" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347" stroke="#1f5fa8"/>
+        <path d="M126 347L200 324L246 309" stroke="#3d9ad6"/>
+        <path d="M93 171L126 283" stroke="#e0a400"/>
+        <path d="M126 283L145 349L162 409" stroke="#e8632b"/>
+      </g>
+      <g fill="#A7B8B4" font-family="system-ui, sans-serif" font-size="10" letter-spacing="1.5">
+        <text x="22" y="267" transform="rotate(-17 22 267)">LIGET</text>
+        <text x="154" y="194" transform="rotate(74 154 194)" font-size="9" letter-spacing=".4">Fasor</text>
+      </g>
+    </svg>
+    <div class="phone-header"><img src="concept-1-logo-dark.svg" width="146" height="32" alt="Simaút"><span class="menu-icon" aria-label="Menü"><i></i><i></i></span></div>
+    <div class="search-sample"><span class="search-icon" aria-hidden="true"></span><span>Melyik utat néznéd meg?</span></div>
+    <div class="map-controls" aria-hidden="true"><span>+</span><span>−</span></div>
+    <div class="map-card"><span class="eyebrow">Útminőségtérkép</span><h4>Jó tudni,<br>merre simább.</h4><p>A színek az utak becsült állapotát mutatják.</p><div class="legend-sample"><span><i style="background:#1f5fa8"></i>Kiváló</span><span><i style="background:#3d9ad6"></i>Jó</span></div><div class="cta-sample">Térkép böngészése <span aria-hidden="true">↗</span></div></div>
+    <div class="home-indicator"></div>
+  </div></div>
+</article><article class="phone-study">
+  <div class="phone-label"><span class="index">02</span><h3>Nyitott útjel</h3></div>
+  <div class="phone"><div class="screen" lang="hu">
+    <svg class="map-scene" viewBox="0 0 320 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title-2">
+      <title id="map-title-2">Szemléltető térkép, kitalált útszakaszokkal</title>
+      <rect width="320" height="570" fill="#101C1E"/>
+      <g fill="#17292C">
+        <path d="M0 130L79 105L100 167L0 202ZM98 99L174 76L193 138L119 162ZM3 222L110 187L131 249L19 285ZM130 182L202 159L224 221L151 245ZM26 308L141 272L159 326L45 365ZM165 263L235 241L256 295L182 320ZM53 388L170 351L191 413L73 452ZM197 343L276 319L298 380L217 406ZM81 475L202 437L222 501L99 540Z"/>
+        <path d="M213 66L320 33V103L234 130ZM243 155L320 131V208L265 225ZM278 249L320 237V295L294 303Z"/>
+      </g>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#28484C" stroke-width="45"/>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#193B40" stroke-width="35"/>
+      <g fill="none" stroke="#2D4145" stroke-width="8" stroke-linejoin="round">
+        <path d="M-30 126L350 7M-20 215L350 98M-20 306L350 189M-20 394L350 277M-20 482L350 365M-20 570L350 453"/>
+        <path d="M3-20L180 590M93-20L270 590M276-20L350 236M-30 185L89 590"/>
+        <path d="M-20 353L91 318L122 352L223 320L251 342L350 309"/>
+      </g>
+      <g fill="none" stroke="#101C1E" stroke-width="12" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347L200 324L246 309"/>
+        <path d="M93 171L126 283L145 349L162 409"/>
+      </g>
+      <g fill="none" stroke-width="6" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347" stroke="#1f5fa8"/>
+        <path d="M126 347L200 324L246 309" stroke="#3d9ad6"/>
+        <path d="M93 171L126 283" stroke="#e0a400"/>
+        <path d="M126 283L145 349L162 409" stroke="#e8632b"/>
+      </g>
+      <g fill="#A7B8B4" font-family="system-ui, sans-serif" font-size="10" letter-spacing="1.5">
+        <text x="22" y="267" transform="rotate(-17 22 267)">LIGET</text>
+        <text x="154" y="194" transform="rotate(74 154 194)" font-size="9" letter-spacing=".4">Fasor</text>
+      </g>
+    </svg>
+    <div class="phone-header"><img src="concept-2-logo-dark.svg" width="146" height="32" alt="Simaút"><span class="menu-icon" aria-label="Menü"><i></i><i></i></span></div>
+    <div class="search-sample"><span class="search-icon" aria-hidden="true"></span><span>Melyik utat néznéd meg?</span></div>
+    <div class="map-controls" aria-hidden="true"><span>+</span><span>−</span></div>
+    <div class="map-card"><span class="eyebrow">Útminőségtérkép</span><h4>Jó tudni,<br>merre simább.</h4><p>A színek az utak becsült állapotát mutatják.</p><div class="legend-sample"><span><i style="background:#1f5fa8"></i>Kiváló</span><span><i style="background:#3d9ad6"></i>Jó</span></div><div class="cta-sample">Térkép böngészése <span aria-hidden="true">↗</span></div></div>
+    <div class="home-indicator"></div>
+  </div></div>
+</article><article class="phone-study">
+  <div class="phone-label"><span class="index">03</span><h3>Ékezetes út</h3></div>
+  <div class="phone"><div class="screen" lang="hu">
+    <svg class="map-scene" viewBox="0 0 320 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title-3">
+      <title id="map-title-3">Szemléltető térkép, kitalált útszakaszokkal</title>
+      <rect width="320" height="570" fill="#101C1E"/>
+      <g fill="#17292C">
+        <path d="M0 130L79 105L100 167L0 202ZM98 99L174 76L193 138L119 162ZM3 222L110 187L131 249L19 285ZM130 182L202 159L224 221L151 245ZM26 308L141 272L159 326L45 365ZM165 263L235 241L256 295L182 320ZM53 388L170 351L191 413L73 452ZM197 343L276 319L298 380L217 406ZM81 475L202 437L222 501L99 540Z"/>
+        <path d="M213 66L320 33V103L234 130ZM243 155L320 131V208L265 225ZM278 249L320 237V295L294 303Z"/>
+      </g>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#28484C" stroke-width="45"/>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#193B40" stroke-width="35"/>
+      <g fill="none" stroke="#2D4145" stroke-width="8" stroke-linejoin="round">
+        <path d="M-30 126L350 7M-20 215L350 98M-20 306L350 189M-20 394L350 277M-20 482L350 365M-20 570L350 453"/>
+        <path d="M3-20L180 590M93-20L270 590M276-20L350 236M-30 185L89 590"/>
+        <path d="M-20 353L91 318L122 352L223 320L251 342L350 309"/>
+      </g>
+      <g fill="none" stroke="#101C1E" stroke-width="12" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347L200 324L246 309"/>
+        <path d="M93 171L126 283L145 349L162 409"/>
+      </g>
+      <g fill="none" stroke-width="6" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347" stroke="#1f5fa8"/>
+        <path d="M126 347L200 324L246 309" stroke="#3d9ad6"/>
+        <path d="M93 171L126 283" stroke="#e0a400"/>
+        <path d="M126 283L145 349L162 409" stroke="#e8632b"/>
+      </g>
+      <g fill="#A7B8B4" font-family="system-ui, sans-serif" font-size="10" letter-spacing="1.5">
+        <text x="22" y="267" transform="rotate(-17 22 267)">LIGET</text>
+        <text x="154" y="194" transform="rotate(74 154 194)" font-size="9" letter-spacing=".4">Fasor</text>
+      </g>
+    </svg>
+    <div class="phone-header"><img src="concept-3-logo-dark.svg" width="146" height="32" alt="Simaút"><span class="menu-icon" aria-label="Menü"><i></i><i></i></span></div>
+    <div class="search-sample"><span class="search-icon" aria-hidden="true"></span><span>Melyik utat néznéd meg?</span></div>
+    <div class="map-controls" aria-hidden="true"><span>+</span><span>−</span></div>
+    <div class="map-card"><span class="eyebrow">Útminőségtérkép</span><h4>Jó tudni,<br>merre simább.</h4><p>A színek az utak becsült állapotát mutatják.</p><div class="legend-sample"><span><i style="background:#1f5fa8"></i>Kiváló</span><span><i style="background:#3d9ad6"></i>Jó</span></div><div class="cta-sample">Térkép böngészése <span aria-hidden="true">↗</span></div></div>
+    <div class="home-indicator"></div>
+  </div></div>
+</article><article class="phone-study">
+  <div class="phone-label"><span class="index">04</span><h3>Út és távlat</h3></div>
+  <div class="phone"><div class="screen" lang="hu">
+    <svg class="map-scene" viewBox="0 0 320 570" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="map-title-4">
+      <title id="map-title-4">Szemléltető térkép, kitalált útszakaszokkal</title>
+      <rect width="320" height="570" fill="#101C1E"/>
+      <g fill="#17292C">
+        <path d="M0 130L79 105L100 167L0 202ZM98 99L174 76L193 138L119 162ZM3 222L110 187L131 249L19 285ZM130 182L202 159L224 221L151 245ZM26 308L141 272L159 326L45 365ZM165 263L235 241L256 295L182 320ZM53 388L170 351L191 413L73 452ZM197 343L276 319L298 380L217 406ZM81 475L202 437L222 501L99 540Z"/>
+        <path d="M213 66L320 33V103L234 130ZM243 155L320 131V208L265 225ZM278 249L320 237V295L294 303Z"/>
+      </g>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#28484C" stroke-width="45"/>
+      <path d="M178-20C113 92 254 166 221 262S250 422 150 590" fill="none" stroke="#193B40" stroke-width="35"/>
+      <g fill="none" stroke="#2D4145" stroke-width="8" stroke-linejoin="round">
+        <path d="M-30 126L350 7M-20 215L350 98M-20 306L350 189M-20 394L350 277M-20 482L350 365M-20 570L350 453"/>
+        <path d="M3-20L180 590M93-20L270 590M276-20L350 236M-30 185L89 590"/>
+        <path d="M-20 353L91 318L122 352L223 320L251 342L350 309"/>
+      </g>
+      <g fill="none" stroke="#101C1E" stroke-width="12" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347L200 324L246 309"/>
+        <path d="M93 171L126 283L145 349L162 409"/>
+      </g>
+      <g fill="none" stroke-width="6" stroke-linecap="round">
+        <path d="M16 382L91 358L126 347" stroke="#1f5fa8"/>
+        <path d="M126 347L200 324L246 309" stroke="#3d9ad6"/>
+        <path d="M93 171L126 283" stroke="#e0a400"/>
+        <path d="M126 283L145 349L162 409" stroke="#e8632b"/>
+      </g>
+      <g fill="#A7B8B4" font-family="system-ui, sans-serif" font-size="10" letter-spacing="1.5">
+        <text x="22" y="267" transform="rotate(-17 22 267)">LIGET</text>
+        <text x="154" y="194" transform="rotate(74 154 194)" font-size="9" letter-spacing=".4">Fasor</text>
+      </g>
+    </svg>
+    <div class="phone-header"><img src="concept-4-logo-dark.svg" width="146" height="32" alt="Simaút"><span class="menu-icon" aria-label="Menü"><i></i><i></i></span></div>
+    <div class="search-sample"><span class="search-icon" aria-hidden="true"></span><span>Melyik utat néznéd meg?</span></div>
+    <div class="map-controls" aria-hidden="true"><span>+</span><span>−</span></div>
+    <div class="map-card"><span class="eyebrow">Útminőségtérkép</span><h4>Jó tudni,<br>merre simább.</h4><p>A színek az utak becsült állapotát mutatják.</p><div class="legend-sample"><span><i style="background:#1f5fa8"></i>Kiváló</span><span><i style="background:#3d9ad6"></i>Jó</span></div><div class="cta-sample">Térkép böngészése <span aria-hidden="true">↗</span></div></div>
+    <div class="home-indicator"></div>
+  </div></div>
+</article></div>
+    <p class="context-footnote">Szemléltető térkép és mintafelület, kitalált adatokkal. A lila nyíl arculati jel: a nyilvános térkép még nem mutat időbeli változást.</p>
+  </section>
+  <section id="palette" class="palette-section" aria-labelledby="palette-title">
+    <div class="section-heading"><div><p class="section-number">03 / Színek és betűk</p><h2 id="palette-title">Arculat és útminőség</h2></div><p class="section-note">Nyugodt arculat az útminőség öt színe mellett. A színértékek sRGB szerint értendők.</p></div>
+    <div class="palette-lead"><div class="palette-intro"><h3>Menta, erdőzöld és egy kis lila</h3><p>Sötét felületen menta és halványlila, világoson erdőzöld és mélylila adja ugyanazt az arculatot.</p><p>Az útminőség színei az adatokhoz tartoznak. Az arculat zöldje és lilája nem jelöl osztályzatot.</p><a href="palette.json">Színértékek megnyitása ↗</a></div><div class="identity-swatches"><div class="swatch "><div class="swatch-color" style="background:#67E8BE"></div><div class="swatch-caption"><strong>Menta</strong><code>#67E8BE</code></div></div><div class="swatch "><div class="swatch-color" style="background:#12624D"></div><div class="swatch-caption"><strong>Erdőzöld</strong><code>#12624D</code></div></div><div class="swatch "><div class="swatch-color" style="background:#BDB1F6"></div><div class="swatch-caption"><strong>Halványlila</strong><code>#BDB1F6</code></div></div><div class="swatch "><div class="swatch-color" style="background:#6553A4"></div><div class="swatch-caption"><strong>Mélylila</strong><code>#6553A4</code></div></div></div></div>
+    <p class="neutral-label">Semleges alapszínek</p><div class="neutral-swatches"><div class="swatch compact"><div class="swatch-color" style="background:#101C1E"></div><div class="swatch-caption"><strong>Éj</strong><code>#101C1E</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#1D3032"></div><div class="swatch-caption"><strong>Pala</strong><code>#1D3032</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#142A29"></div><div class="swatch-caption"><strong>Tinta</strong><code>#142A29</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#EBF4EF"></div><div class="swatch-caption"><strong>Kréta</strong><code>#EBF4EF</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#A7B8B4"></div><div class="swatch-caption"><strong>Köd</strong><code>#A7B8B4</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#F6F4ED"></div><div class="swatch-caption"><strong>Papír</strong><code>#F6F4ED</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#E4EDE5"></div><div class="swatch-caption"><strong>Zsálya</strong><code>#E4EDE5</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#506763"></div><div class="swatch-caption"><strong>Kő</strong><code>#506763</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#31484A"></div><div class="swatch-caption"><strong>Sötét szegély</strong><code>#31484A</code></div></div><div class="swatch compact"><div class="swatch-color" style="background:#D6DED6"></div><div class="swatch-caption"><strong>Világos szegély</strong><code>#D6DED6</code></div></div></div>
+    <div class="quality-band"><div class="quality-intro"><h3>Az útminőségnek fenntartva</h3><p>A közös útminőségskála referenciaértékei. A színek mellől a megnevezés sem maradhat el; az arculat nem helyettesíti a jelmagyarázatot.</p></div><div class="quality-swatches" lang="hu"><div class="quality-swatch"><div style="background:#1f5fa8"></div><strong>Kiváló</strong><code>#1f5fa8</code></div><div class="quality-swatch"><div style="background:#3d9ad6"></div><strong>Jó</strong><code>#3d9ad6</code></div><div class="quality-swatch"><div style="background:#e0a400"></div><strong>Közepes</strong><code>#e0a400</code></div><div class="quality-swatch"><div style="background:#e8632b"></div><strong>Rossz</strong><code>#e8632b</code></div><div class="quality-swatch"><div style="background:#b3172c"></div><strong>Nagyon rossz</strong><code>#b3172c</code></div></div></div>
+    <div class="type-section"><div class="type-card"><span class="eyebrow">Címek / 600 · 700</span><h3>Manrope</h3><div class="letter-sample" lang="hu">Jó tudni, merre simább.<br>Árvíztűrő tükörfúrógép.</div><p>Nyitott, kerek formák rövid, határozott címekhez.</p></div><div class="type-card"><span class="eyebrow">Szöveg / 400 · 600</span><h3>Source Sans 3</h3><div class="letter-sample" lang="hu">Nézd meg az utat,<br>mielőtt útnak indulsz.</div><p>Jól olvasható szövegekhez, térképfeliratokhoz és gombokhoz.</p></div></div>
+    <p class="offline-note">A Manrope és a Source Sans 3 magyar ékezeteket is tartalmaz. Ha helyben telepítve vannak, ez az oldal azokat használja; egyébként rendszerbetűkre vált. Nem tölt le betűkészletet. A logó betűi saját rajzú SVG-alakzatok.</p>
+  </section>
+  <section id="copy" class="copy-section" aria-labelledby="copy-title">
+    <div class="section-heading"><div><p class="section-number">04 / Hangvétel</p><h2 id="copy-title">Szövegek</h2></div><p class="section-note">Hasznos, konkrét, nyugodt. A mostani térképhez szóló szöveg és a későbbi változatok külön jelölve.</p></div>
+    <div class="copy-hero">
+      <p class="eyebrow">A nyitófelület szövege</p>
+      <h3>Jó tudni, merre simább.</h3>
+      <p class="copy-subhead"><span>Nézd meg a már elemzett utak becsült állapotát indulás előtt.</span><span>Hasonlítsd össze a térképen látható utakat, és keress simább lehetőséget.</span></p>
+      <span class="copy-cta">Mutasd a térképet</span>
+    </div>
+    <p class="copy-note">A gombfelirat itt szövegminta. A nyilvános térképen a már elemzett utakat lehet összevetni; útvonaltervezés és időbeli változás még nem érhető el.</p>
+    <div class="tagline-groups">
+      <article class="tagline-group"><h3>Simább utat választani</h3><p class="tagline-status">A mostani térképhez</p><ol>
+        <li>Jó tudni, merre simább.</li>
+        <li>Nézz körül, válassz simább utat.</li>
+        <li>Keress simább utat, mielőtt elindulsz.</li>
+      </ol></article>
+      <article class="tagline-group"><h3>Látható útállapot</h3><p class="tagline-status">A mostani térképhez</p><ol start="4">
+        <li>Lásd az utat, mielőtt útnak indulsz.</li>
+        <li>Legyen látható az utak állapota.</li>
+        <li>Az út állapota is számít.</li>
+      </ol></article>
+      <article class="tagline-group future"><h3>Állapot és változás</h3><p class="tagline-status">Hamarosan · csak a trendnézet megjelenése után</p><ol start="7">
+        <li>Lásd, milyen az út, és merre változik.</li>
+        <li>Kövesd, hol javul, hol romlik.</li>
+      </ol></article>
+    </div>
+    <p class="copy-note"><a href="copy.md">A teljes szövegcsomag ↗</a> · Miért? · Mit látsz a térképen? · Névjegy · Lábléc · Keresőleírás</p>
+  </section>
+  <aside class="decision" aria-labelledby="decision-title"><div><p class="eyebrow">Ajánlás / 04. koncepció</p><h2 id="decision-title">Út és távlat: a tágabb célhoz.</h2></div><div><p>Az új ajánlás a negyedik jel: a simább út keresését az állapot megfigyelésével és a változás követésének céljával kapcsolja össze. A nyíl nem ígér javulást vagy már működő trendnézetet. Az első koncepció marad az egyszerűbb alternatíva.</p><a href="../../../docs/BRAND.md">Arculati és hangvételi útmutató ↗</a></div></aside>
+</main>
+<footer class="footer"><span>Simaút / Arculat és szövegek / T-122</span><span>16 SVG-fájl · 2 háttérváltozat · Külső függőség nélkül</span><a href="../../../docs/BRAND.md">Arculati útmutató</a></footer>
+</body>
+</html>

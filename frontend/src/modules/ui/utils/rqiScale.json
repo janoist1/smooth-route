@@ -12,8 +12,8 @@
     4,
     5
   ],
-  "rubric_note_hu": "Csak a képen látható útfelületet értékeld, ne a sebességkorlátot vagy az út kategóriáját: ugyanaz a kép mindig ugyanazt a jegyet kapja.",
-  "rubric_note_en": "Rate only the road surface visible in the frame, not the speed limit or the road class: the same image always gets the same label.",
+  "rubric_note_hu": "Csak a képen látható útfelületet értékeld, ne a sebességkorlátot vagy az út kategóriáját: ugyanaz a kép mindig ugyanazt a jegyet kapja. Azt a sávot pontozd, amelyikben a kamera áll (a kép alján, legközelebb), akkor is, ha a kép hátrafelé néz és ez a sáv a kép bal oldalán van. Ne számítsd bele a szemközti sávokat, a villamospályát, a parkolósávot és a járdát.",
+  "rubric_note_en": "Rate only the road surface visible in the frame, not the speed limit or the road class: the same image always gets the same label. Rate the lane the camera stands in (the bottom of the frame, nearest), even when the frame looks backwards and that lane is on the left. Leave out the opposite lanes, tram tracks, parking lane and pavement.",
   "levels": [
     {
       "value": 5,
@@ -21,8 +21,8 @@
       "label_hu": "Kiváló",
       "label_en": "Excellent",
       "color": "#1f5fa8",
-      "rubric_hu": "Új vagy frissen felújított, egyenletes burkolat, látható hiba nélkül.",
-      "rubric_en": "New or recently resurfaced, uniform surface, no visible defects."
+      "rubric_hu": "Teljesen sima, repedés nélküli burkolat, jó állapotú útburkolati jelekkel.",
+      "rubric_en": "Completely smooth, no cracks, road markings in good condition."
     },
     {
       "value": 4,
@@ -30,8 +30,8 @@
       "label_hu": "Jó",
       "label_en": "Good",
       "color": "#3d9ad6",
-      "rubric_hu": "Enyhe kopás, néhány apró repedés vagy jó foltozás; a haladást nem zavarja.",
-      "rubric_en": "Minor wear, a few small cracks or good patches; the ride is unaffected."
+      "rubric_hu": "Sima, de vannak repedések, kopások, kezdődő nyomvályú; a kerekek nem rázkódnak, nem kell kerülgetni.",
+      "rubric_en": "Smooth, but with cracks, wear and early rutting; the wheels do not jolt, no need to steer around anything."
     },
     {
       "value": 3,
@@ -39,8 +39,8 @@
       "label_hu": "Közepes",
       "label_en": "Fair",
       "color": "#e0a400",
-      "rubric_hu": "Láthatóan kopott: repedéshálók, sok foltozás, kipergés, kisebb kátyúk; érezhető, de normálisan lehet haladni.",
-      "rubric_en": "Clearly worn: crack networks, many patches, ravelling, small potholes; noticeable, but you drive normally."
+      "rubric_hu": "Töredezett, foltozgatott burkolat; a kocsiban kisebb-nagyobb ütődések érezhetők, érdemes kerülgetni.",
+      "rubric_en": "Broken-up, patched surface; you feel smaller and bigger jolts in the car, worth steering around."
     },
     {
       "value": 2,
@@ -48,8 +48,8 @@
       "label_hu": "Rossz",
       "label_en": "Poor",
       "color": "#e8632b",
-      "rubric_hu": "Jelentős károk: gyakori kátyúk, morzsolódó vagy töredezett burkolat, durva foltozás; lassítani vagy kerülgetni kell.",
-      "rubric_en": "Significant damage: frequent potholes, crumbling or broken surface, rough patchwork; you slow down or steer around defects."
+      "rubric_hu": "Sok folt, folt a foltban, kátyúk, szétesőben lévő burkolat; kerülgetni kell és lassítani.",
+      "rubric_en": "Many patches, patches on patches, potholes, a surface falling apart; you steer around and slow down."
     },
     {
       "value": 1,
@@ -57,8 +57,8 @@
       "label_hu": "Nagyon rossz",
       "label_en": "Very poor",
       "color": "#b3172c",
-      "rubric_hu": "A hibák uralják az utat vagy nincs rendes burkolat (földút, murva): ki nem kerülhető mély kátyúk, nagy felületen hiányzó aszfalt; lépésben vagy autókárosodás veszélyével.",
-      "rubric_en": "Damage dominates the surface or it isn't properly paved (dirt, gravel): deep potholes you can't avoid, large areas of missing asphalt; walking pace or risk to the car."
+      "rubric_hu": "Gyakorlatilag csak hibából áll, szét van esve, vagy földút; szétrázza az autót, csak nagyon lassan lehet haladni.",
+      "rubric_en": "Practically nothing but defects, fallen apart, or a dirt or gravel road; it shakes the car, only very slow driving."
     }
   ],
   "unknown": {

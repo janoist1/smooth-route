@@ -301,6 +301,11 @@ class RoadSegment:
     # "high" | "medium" | "low"
     confidence_level: str
     n_images: int
+    human_checked: bool
+    n_human_labels: int
+    # The model's estimate before the human override, for admin comparison.
+    model_score: Optional[float] = admin_only_field()
+    model_rqi: Optional[int] = admin_only_field()
     length_m: float
     road_name: Optional[str]
     highway: Optional[str]

@@ -9,8 +9,8 @@ briefs: [docs/TEAM.md](docs/TEAM.md).
 Kátyúőr / smooth-route estimates road quality from Google Street View frames
 (RQI, **one 5-level scale defined in [shared/rqi_scale.json](shared/rqi_scale.json)**:
 5 = Kiváló … 1 = Nagyon rossz, higher is better, the model predicts 2–5) and shows it on a map for route
-planning. The **live RQI engine** is the `ml/` v2 model (frozen DINOv2-small + SVR
-head + tuned cut-points, in the `ml/cache/rqi_model.joblib` artifact), loaded by the
+planning. The **live RQI engine** is the `ml/` v2 model (frozen DINOv2-base, two views
++ SVR head + tuned cut-points, since 2026-12-04 / Era 23; in the `ml/cache/rqi_model.joblib` artifact), loaded by the
 backend's `dino_service.py` and run on the **raw image**. YOLO (`road_analyzer.py`)
 is not a competitor: it draws damage polygons for the detail card, not the RQI. The
 public site is read-only (Vercel + Neon); analysis runs locally.
@@ -35,7 +35,8 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | **RQI scale** (levels, labels, colours, bad road, direction flip) | [shared/README.md](shared/README.md), [shared/rqi_scale.json](shared/rqi_scale.json) | — |
 | **Team, briefs, merge/push flow** | [docs/TEAM.md](docs/TEAM.md) | — |
 | **Ticket board** (what's in progress, your ticket) | `python3 tools/board.py list` — rules in [docs/TEAM.md](docs/TEAM.md#ticket-board) | — |
-| **Launch copy / name / checklist** | [docs/LAUNCH.md](docs/LAUNCH.md) | — |
+| **Launch copy / name / checklist** | [docs/LAUNCH.md](docs/LAUNCH.md); Hungarian brand copy: [brand/copy.md](brand/copy.md) | — |
+| **Logo / visual identity** | [docs/BRAND.md](docs/BRAND.md); Hungarian road visuals (facts, sources): [docs/research/hu-road-visuals.md](docs/research/hu-road-visuals.md); offline comparison: [brand/preview.html](brand/preview.html); tokens: [brand/palette.json](brand/palette.json); palette check: [brand/check_palettes.py](brand/check_palettes.py); rounds 1–2: [brand/archive/round-2/BRAND.md](brand/archive/round-2/BRAND.md) | `ml/**`, `frontend/**` |
 | **Product context / similar initiatives** (competitors, reusable datasets, OSM smoothness routing, partners) | [docs/LANDSCAPE.md](docs/LANDSCAPE.md) | — |
 
 Never load `docs/archive/**`, `ml/legacy/`, `scripts/legacy/` — history only.
@@ -72,9 +73,12 @@ CI (`.github/workflows/ci.yml`) runs backend `ruff check` (F + E9, config in
 
 - **ML promotion gate.** Ship a new/changed `ml/cache/rqi_model.joblib` ONLY if
   `.venv/bin/python ml/evaluate_artifact.py` says **PASS** — spatially grouped 5-fold
-  CV (1 km cells, seed=42, nested cut-point tuning), champion thresholds **QWK ≥ 0.774,
-  MAE ≤ 0.405, bad-AUC ≥ 0.934**. To replace the champion, the paired ΔQWK 95% CI must
-  be above 0. Never cite the old leaky 0.889/0.195/0.970. Details: [ml/README.md](ml/README.md).
+  CV (1 km cells, seed=42, nested cut-point tuning), **paired** against the champion
+  recipe on the same data and folds (not worse: ΔQWK CI low ≥ −0.02, ΔMAE CI high
+  ≤ +0.02, Δbad-AUC CI low ≥ −0.01) plus a loose floor (QWK ≥ 0.70, MAE ≤ 0.50,
+  AUC ≥ 0.88). A recipe change must also be measurably better (ΔQWK CI > 0); a
+  label-only retrain (`make retrain`) needs ΔQWK ≥ 0. Never cite the old leaky
+  0.889/0.195/0.970. Details: [ml/README.md](ml/README.md).
 - **RQI scale.** Never hard-code a level, threshold or direction (`<= 2`, `>= 3`,
   `[1, 2, 3, 4]`, `!= 5`, `6 - x`). Use the helpers over
   [shared/rqi_scale.json](shared/rqi_scale.json) (`app.core.rqi_scale`, `modules/ui`

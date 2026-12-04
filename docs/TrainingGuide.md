@@ -17,13 +17,16 @@ set the value.
 road class. The same image must always get the same label (speed limits belong
 in route scoring, not in the label). Each level has a driver's test:
 
+Owner's definitions (2026-12-03); the app shows the same text from
+`shared/rqi_scale.json`.
+
 | RQI | UI label | rubric | driver's test |
 |---|---|---|---|
-| 5 | **Kiváló** | New or recently resurfaced, uniform, no visible defects. | – |
-| 4 | **Jó** | Minor wear, a few small cracks or good patches. | the ride is unaffected |
-| 3 | **Közepes** | Clearly worn: crack networks, many patches, ravelling, small potholes. | noticeable, but you drive normally |
-| 2 | **Rossz** | Significant damage: frequent potholes, crumbling or broken surface, rough patchwork. | you slow down or steer around defects |
-| 1 | **Nagyon rossz** | Damage dominates the surface, or it isn't properly paved: deep potholes you can't avoid, large areas of missing asphalt, gravel/dirt road. | walking pace, or risk to the car |
+| 5 | **Kiváló** | Completely smooth, no cracks, road markings in good condition. | – |
+| 4 | **Jó** | Smooth, but with cracks, wear and early rutting. | the wheels do not jolt; no need to steer around anything |
+| 3 | **Közepes** | Broken-up, patched surface. | smaller and bigger jolts in the car; worth steering around |
+| 2 | **Rossz** | Many patches, patches on patches, potholes, a surface falling apart. | you steer around and slow down |
+| 1 | **Nagyon rossz** | Practically nothing but defects, fallen apart, or a dirt/gravel road. | it shakes the car; only very slow driving |
 
 - **Bad road** = Közepes or worse (≤ 3); the map's "Rossz út valószínűsége" is
   the model's probability of that.
@@ -53,6 +56,13 @@ in route scoring, not in the label). Each level has a driver's test:
 - Do not score non-road frames (lobbies, pavements, indoors).
 
 ## Quick-rate weak spots
+
+To correct a segment from the map, an admin can tap **Képek címkézése** on its
+detail card. `/training/quick?segment=<id>` shows the road name and available
+frame count, then serves exactly that segment's usable local frames: unlabelled
+first, most uncertain first within each group, followed by labelled frames for
+blind relabelling. Adjacent frames and nearby labels do not exclude images in
+this mode. Rating, skip and undo work as usual; the back arrow returns to the map.
 
 On the phone, open `/training/quick` and choose **Gyenge pontok**. This targets
 the systematic errors found in [Era 16](MODEL_EXPERIMENTS.md#era-16--external-training-data-streetsurfacevis-and-the-budapest-errors-t-58-t-43-2026-11-26):

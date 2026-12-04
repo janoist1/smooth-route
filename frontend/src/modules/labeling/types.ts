@@ -1,3 +1,7 @@
+import type { SuspectSegmentsQuery } from '../graphql'
+
+export type SuspectSegmentList = SuspectSegmentsQuery['suspectSegments']
+
 /** GraphQL enum LabelQueueStrategy (codegen: enumsAsTypes). */
 export type LabelStrategy = 'MIXED' | 'UNCERTAIN' | 'DIVERSE' | 'RECHECK' | 'SPRINT' | 'WEAK_SPOTS'
 
@@ -58,6 +62,9 @@ export interface LabelQueuePage {
   strategy: LabelStrategy
   items: QueueItem[]
   stats: QueueStats
+  segment?: { id: string; roadName?: string | null; totalFrames: number; sampledFrames: number; spacingM: number } | null
+  /** Request scope, attached by the saga to reject late responses. */
+  segmentId?: string | null
 }
 
 /** Rubric thumbnail: a clear, already-labelled exemplar of one RQI class. */
@@ -105,6 +112,15 @@ export interface LastResult {
 }
 
 export interface LabelingState {
+  suspects: SuspectSegmentList | null
+  suspectsLoading: boolean
+  suspectsError: string | null
+  segmentId: string | null
+  segment: LabelQueuePage['segment']
+  /** All visited frames in this segment session, beyond the bounded undo history. */
+  segmentSeen: number[]
+  /** Segments opened in this session; "next segment" never returns to them. */
+  segmentsVisited: string[]
   strategy: LabelStrategy
   /** queue[0] is the frame on screen. */
   queue: QueueItem[]

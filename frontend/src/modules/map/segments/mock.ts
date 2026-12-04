@@ -4,6 +4,7 @@
 import { compareWorstFirst, fromSeverity, toSeverity } from '../../ui'
 import { haversineM, pathLengthM } from './geometry'
 import { SEGMENT_MIN_ZOOM } from './style'
+import { RQI_CLASSES } from './labels'
 import type { LatLng, RoadSegment, RouteQuality } from './types'
 
 // A jittered street lattice: nodes every ~330 m; each lattice edge is one segment.
@@ -51,6 +52,10 @@ const makeSegment = (id: string, path: LatLng[], i: number, j: number, salt: num
     confidence,
     confidenceLevel,
     nImages: Math.max(1, Math.round((lengthM / 15) * (0.2 + confidence))),
+    humanChecked: false,
+    nHumanLabels: 0,
+    modelScore: null,
+    modelRqi: null,
     lengthM: Math.round(lengthM),
     roadName: named ? STREETS[Math.floor(rand(i, j, salt + 80) * STREETS.length)] : null,
     highway: HIGHWAYS[Math.floor(rand(i, j, salt + 90) * HIGHWAYS.length)],
@@ -100,7 +105,7 @@ export const mockRouteQuality = (path: LatLng[]): RouteQuality => {
   }
   if (current.length > 1) pieces.push(current)
 
-  const lengthByRqi = [0, 0, 0, 0] // best first, like the API
+  const lengthByRqi = RQI_CLASSES.map(() => 0) // best first, like the API
   const measured: RoadSegment[] = []
   let scoreLength = 0
   pieces.forEach((piece, k) => {

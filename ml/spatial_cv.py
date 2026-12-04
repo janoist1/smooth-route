@@ -160,6 +160,26 @@ def nested_spatial_cv(X, y, yc, groups, make_model, *, n_splits=N_SPLITS,
     return res
 
 
+def masked_nested_cv(X, y, yc, groups, make_model, train_mask):
+    """nested_spatial_cv, but only rows with train_mask are used for fitting
+    (outer and inner). Test folds stay the same for every mask, so two masks
+    give a paired comparison on identical test frames (e.g. trained on the
+    champion's labels only vs on all labels)."""
+    oof = np.zeros(len(y))
+    pred = np.zeros(len(y), dtype=int)
+    fold = np.zeros(len(y), dtype=int)
+    for k, (tr, te) in enumerate(spatial_folds(yc, groups)):
+        tr = tr[train_mask[tr]]
+        oof[te] = _fit_predict(make_model, X[tr], y[tr], X[te])
+        ioof = np.zeros(len(tr))
+        for itr, ite in spatial_folds(yc[tr], groups[tr], INNER_SPLITS):
+            ioof[ite] = _fit_predict(make_model, X[tr][itr], y[tr][itr], X[tr][ite])
+        th = tune_thresholds(yc[tr], ioof)
+        pred[te] = np.digitize(oof[te], th) + 1
+        fold[te] = k
+    return {"oof": oof, "pred": pred, "fold": fold}
+
+
 def head_factory(estimator):
     """Turn a (fitted or unfitted) sklearn estimator into a clone factory."""
     return lambda: clone(estimator)

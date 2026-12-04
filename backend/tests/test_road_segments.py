@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.rqi_scale import SCALE
 from app.services.osm_chains import merge_ways
 from app.services.osm_overpass import Way
 from app.services.road_segments import (
@@ -182,7 +183,7 @@ def test_stats_list_the_classes_of_the_configured_scale():
     flipped = config_from_dict(FLIPPED_CONFIG)
     mirrored = [Frame(f.id, f.lat, f.lon, f.heading, 6 - f.score) for f in main_frames()]
     rows, stats = build_rows(WAYS, mirrored, flipped, TODAY)
-    assert stats.classes == (2, 3, 4, 5)
+    assert stats.classes == tuple(sorted(SCALE.values))
     assert {r["id"]: r["rqi"] for r in rows if r["n_images"]} == {"100:0": 4, "100:1": 2}     # 6 − (2, 4)
     assert "RQI 5:" in "\n".join(stats.report())
 
@@ -515,7 +516,7 @@ def test_bbox_rebuild_also_rewrites_neighbours_beyond_the_job_box(monkeypatch, t
     client = SimpleNamespace(tile_deg=0.05, cache_dir=tmp_path, load_ways=lambda *a, **kw: roads)
     south, west = at(0, 0)
     north, east = at(10, 10)
-    stats = road_segments.rebuild_segments(object(), bbox=(south, west, north, east),
+    stats = road_segments.rebuild_segments(SimpleNamespace(execute=lambda *a: None), bbox=(south, west, north, east),
                                            cfg=DEFAULT_CONFIG, client=client, log=lambda _: None)
     assert seen["frame_bounds"] is None
     assert seen["only_ids"] == {100, 400}
@@ -559,3 +560,40 @@ def test_parallel_corridor_storage_multiplier_is_independent_of_distant_roads(di
     assert stats.segments == 2
     assert stats.unmeasured_omitted == 2 * distant_count
     assert "2.00x measured" in "\n".join(stats.report())
+
+
+def test_human_labels_override_only_the_piece_their_usable_frames_snap_to():
+    from app.core.rqi_scale import SCALE
+    from app.services.segment_aggregation import load_config
+
+    cfg = with_overrides(load_config(), segment_length_m=150)
+    frames = [frame(1, 50, 0, 90, float(SCALE.value_of("fair")),
+                    manual_rqi=float(SCALE.best)),
+              frame(2, 200, 0, 90, float(SCALE.value_of("fair"))),
+              frame(3, 150, 40, 0, float(SCALE.value_of("fair")),
+                    manual_rqi=float(SCALE.worst))]
+    rows, _ = build_rows(WAYS, frames, cfg, TODAY, labelled=[])
+    by_id = {r["id"]: r for r in rows}
+    checked, untouched, crossing = (by_id[k] for k in ("100:0", "100:1", "200:0"))
+    assert checked["rqi"] == SCALE.best and checked["n_human_labels"] == 1
+    assert checked["human_checked"] and checked["confidence"] == 1.0
+    assert not checked["unlabelled_area"]
+    assert checked["model_rqi"] == cfg.classify(float(SCALE.value_of("fair")))
+    assert untouched["n_human_labels"] == 0 and not untouched["human_checked"]
+    assert crossing["rqi"] == SCALE.worst and crossing["n_human_labels"] == 1
+
+
+def test_frame_loader_discards_unusable_and_unscored_human_labels():
+    from app.core.rqi_scale import SCALE
+    from app.services.segment_aggregation import load_config
+
+    def row(fid, usable, score):
+        return SimpleNamespace(id=fid, latitude=at(10, 0)[0], longitude=at(10, 0)[1],
+                               heading=90, dino_rqi_score=score, dino_score=score,
+                               dino_p_bad=0.9, capture_date=None, usable=usable,
+                               manual_rqi=float(SCALE.best))
+    loaded = frames_from_rows([row(1, False, SCALE.worst), row(2, True, None),
+                               row(3, True, SCALE.worst)], load_config())
+    assert [f.id for f in loaded.frames] == [3]
+    assert loaded.frames[0].manual_rqi == SCALE.best
+    assert loaded.unusable == 1 and loaded.unscored == 1

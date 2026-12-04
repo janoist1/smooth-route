@@ -33,6 +33,61 @@ const page = (ids: number[], strategy: LabelQueuePage['strategy'] = 'MIXED'): La
   stats: { ...stats, totalLabelled: 200 },
 })
 
+describe('segment sessions', () => {
+  const enterSegment = (id = '57403752:2') => actions.enter.pending('entry', id)
+  const segmentPage = (ids: number[], segmentId = '57403752:2'): LabelQueuePage => ({
+    ...page(ids), segmentId, segment: { id: segmentId, roadName: 'Károly körút', totalFrames: 24, sampledFrames: 4, spacingM: 50 },
+  })
+
+  it('replaces an existing queue, rejects late pages, and restores ordinary queue scope', () => {
+    let s = reducer(withQueue([99], { strategy: 'WEAK_SPOTS', reveal: true, mode: 'pair' }), enterSegment())
+    expect(s).toMatchObject({ queue: [], segmentId: '57403752:2', reveal: false, mode: 'rate', strategy: 'WEAK_SPOTS' })
+    s = reducer(s, actions.fetchQueue.fulfilled(page([99], 'WEAK_SPOTS'), 'old', undefined))
+    expect(s.queue).toEqual([])
+    s = reducer(s, actions.fetchQueue.fulfilled({ ...segmentPage([7]), strategy: 'WEAK_SPOTS' }, 'new', undefined))
+    expect(s.queue[0].id).toBe(7)
+    s = reducer(s, actions.enter.pending('general', undefined))
+    expect(s).toMatchObject({ segmentId: null, segment: null, queue: [], segmentSeen: [], strategy: 'WEAK_SPOTS' })
+    s = reducer(s, actions.fetchQueue.fulfilled({ ...segmentPage([8]), strategy: 'WEAK_SPOTS' }, 'late', undefined))
+    expect(s.queue).toEqual([])
+  })
+
+  it('remembers every segment opened in the session, once', () => {
+    let s = reducer(withQueue([]), enterSegment())
+    s = reducer(s, actions.enter.pending('a', 'other:0'))
+    s = reducer(s, enterSegment())
+    s = reducer(s, actions.enter.pending('general', undefined))
+    expect(s.segmentsVisited).toEqual(['57403752:2', 'other:0'])
+  })
+
+  it('ignores stored skips, retains them on undo, and resets visited frames on reopening', () => {
+    let s = reducer(withQueue([], { skipped: [7] }), enterSegment())
+    s = reducer(s, actions.fetchQueue.fulfilled(segmentPage([7, 8]), 'page', undefined))
+    expect(s.queue.map(it => it.id)).toEqual([7, 8])
+    s = reducer(s, actions.skip({ id: 7 }))
+    expect(s.segmentSeen).toEqual([7])
+    s = reducer(s, actions.undoLast())
+    expect(s.segmentSeen).toEqual([])
+    expect(s.skipped).toEqual([7])
+    s = reducer(s, actions.skip({ id: 7 }))
+    s = reducer(s, enterSegment())
+    expect(s.segmentSeen).toEqual([])
+    expect(s.queue).toEqual([])
+  })
+
+  it('remembers visited segment frames beyond the undo history and excludes them from refills', () => {
+    const ids = Array.from({ length: 60 }, (_, i) => i + 1)
+    let s = reducer(withQueue([]), enterSegment())
+    s = reducer(s, actions.fetchQueue.fulfilled(segmentPage(ids), 'page', undefined))
+    ids.forEach(id => { s = reducer(s, actions.skip({ id })) })
+    expect(s.history.length).toBeLessThan(ids.length)
+    expect(s.segmentSeen).toEqual(ids)
+    s = reducer(s, actions.fetchQueue.fulfilled(segmentPage(ids), 'refill', undefined))
+    expect(s.queue).toEqual([])
+    expect(s.exhausted).toBe(true)
+  })
+})
+
 describe('rating', () => {
   it.each<LabelStrategy>(['SPRINT', 'WEAK_SPOTS'])('bumps sprint progress in %s and rolls it back on undo or failure', strategy => {
     const start = withQueue([1, 2], { strategy, stats: { ...stats, sprintLabelled: 199, sprintTarget: 200 } })

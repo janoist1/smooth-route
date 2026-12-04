@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Optional
 import cv2
 import numpy as np
 
+from app.services.mask_resolve import MaskPrediction, mask_polygons, resolve_masks, scale_mask
 from app.services.yolo_loader import (
     DEFAULT_YOLO_MODEL,
     YoloModelLoader,
@@ -100,8 +101,9 @@ class InferenceService:
             run_main = any(c != "ignore" for c in classes)
 
         predictions = []
-        img_height, img_width = 0, 0
-        vehicle_zones = []
+        masks = []
+        image_shape = (0, 0)
+        ignore_min_area = 50
 
         if run_cleaner and self.cleaner_model:
             cleaner_results = self.cleaner_model(
@@ -111,72 +113,37 @@ class InferenceService:
                 classes=[2, 3, 5, 7],
             )
             for cr in cleaner_results:
-                if img_height == 0:
-                    img_height, img_width = cr.orig_shape
+                image_shape = cr.orig_shape
 
                 if hasattr(cr, "masks") and cr.masks is not None:
                     for mask_tensor in cr.masks.data:
-                        mask = (mask_tensor.cpu().numpy() * 255).astype(np.uint8)
-                        if mask.shape != (img_height, img_width):
-                            mask = cv2.resize(
-                                mask,
-                                (img_width, img_height),
-                                interpolation=cv2.INTER_NEAREST,
+                        masks.append(
+                            MaskPrediction(
+                                "ignore", 0.8, scale_mask(mask_tensor.cpu().numpy(), image_shape)
                             )
-
-                        vehicle_zones.append(mask)
-                        contours, _ = cv2.findContours(
-                            mask,
-                            cv2.RETR_EXTERNAL,
-                            cv2.CHAIN_APPROX_SIMPLE,
                         )
-                        for contour in contours:
-                            if cv2.contourArea(contour) <= 50:
-                                continue
-                            epsilon = 0.005 * cv2.arcLength(contour, True)
-                            approx = cv2.approxPolyDP(contour, epsilon, True)
-                            predictions.append(
-                                {
-                                    "label": "ignore",
-                                    "confidence": 0.8,
-                                    "points": approx.reshape(-1, 2).tolist(),
-                                }
-                            )
 
                 elif hasattr(cr, "boxes") and cr.boxes is not None:
+                    ignore_min_area = 0
                     for box in cr.boxes:
-                        xyxy = box.xyxy[0].tolist()
-                        x1, y1, x2, y2 = map(int, xyxy)
-
-                        mask = np.zeros((img_height, img_width), dtype=np.uint8)
-                        cv2.rectangle(mask, (x1, y1), (x2, y2), 255, -1)
-                        vehicle_zones.append(mask)
-
-                        predictions.append(
-                            {
-                                "label": "ignore",
-                                "confidence": float(box.conf[0]),
-                                "points": [
-                                    [x1, y1],
-                                    [x2, y1],
-                                    [x2, y2],
-                                    [x1, y2],
-                                ],
-                            }
+                        x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
+                        mask = np.zeros(image_shape, dtype=np.uint8)
+                        cv2.rectangle(mask, (x1, y1), (x2, y2), 1, -1)
+                        masks.append(
+                            MaskPrediction("ignore", float(box.conf[0]), mask != 0)
                         )
 
-        if run_main:
-            target_indices = None
-            if classes and self.model.names:
-                name_to_idx = {v: k for k, v in self.model.names.items()}
-                target_indices = [
-                    name_to_idx[name]
-                    for name in classes
-                    if name != "ignore" and name in name_to_idx
-                ]
-                if not target_indices:
-                    return predictions
+        target_indices = None
+        if run_main and classes and self.model.names:
+            name_to_idx = {v: k for k, v in self.model.names.items()}
+            target_indices = [
+                name_to_idx[name]
+                for name in classes
+                if name != "ignore" and name in name_to_idx
+            ]
+            run_main = bool(target_indices)
 
+        if run_main:
             results = self.model(
                 image_path,
                 conf=conf_threshold,
@@ -185,18 +152,7 @@ class InferenceService:
             )
 
             for r in results:
-                if img_height == 0:
-                    img_height, img_width = (
-                        r.orig_shape if hasattr(r, "orig_shape") else (640, 640)
-                    )
-
-                exclusion_mask = None
-                if vehicle_zones:
-                    exclusion_mask = vehicle_zones[0]
-                    for i in range(1, len(vehicle_zones)):
-                        exclusion_mask = cv2.bitwise_or(
-                            exclusion_mask, vehicle_zones[i]
-                        )
+                image_shape = getattr(r, "orig_shape", (640, 640))
 
                 if hasattr(r, "masks") and r.masks is not None:
                     for i, mask_obj in enumerate(r.masks.data):
@@ -207,32 +163,9 @@ class InferenceService:
                         if classes and label not in classes:
                             continue
 
-                        mask = mask_obj.cpu().numpy()
-                        mask = cv2.resize(mask, (img_width, img_height))
-                        mask = (mask > 0.5).astype(np.uint8) * 255
-
-                        if exclusion_mask is not None:
-                            mask = cv2.bitwise_and(
-                                mask, cv2.bitwise_not(exclusion_mask)
-                            )
-
-                        contours, _ = cv2.findContours(
-                            mask,
-                            cv2.RETR_EXTERNAL,
-                            cv2.CHAIN_APPROX_SIMPLE,
+                        masks.append(
+                            MaskPrediction(label, conf, scale_mask(mask_obj.cpu().numpy(), image_shape))
                         )
-                        for contour in contours:
-                            if cv2.contourArea(contour) <= 20:
-                                continue
-                            epsilon = 0.005 * cv2.arcLength(contour, True)
-                            approx = cv2.approxPolyDP(contour, epsilon, True)
-                            predictions.append(
-                                {
-                                    "label": label,
-                                    "confidence": conf,
-                                    "points": approx.reshape(-1, 2).tolist(),
-                                }
-                            )
 
                 elif r.boxes is not None:
                     for box in r.boxes:
@@ -255,7 +188,14 @@ class InferenceService:
                             }
                         )
 
-        return predictions
+        polygons = [
+            {"label": region.label, "confidence": region.confidence, "points": points}
+            for region in resolve_masks(masks, image_shape)
+            for points in mask_polygons(
+                region, ignore_min_area if region.label == "ignore" else 20
+            )
+        ]
+        return polygons + predictions
 
 
 # Singleton instance

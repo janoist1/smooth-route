@@ -1,6 +1,7 @@
 """Planning where to take frames, and the collection loop (no network/DB)."""
 import datetime as dt
 import json
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -28,6 +29,7 @@ from app.services.segment_geometry import haversine_m
 from app.services.sv_client import StreetViewClient, StreetViewError, StreetViewFatal
 from app.services.sv_quota import JobBudget, QuotaExceeded, StreetViewQuota
 from geo_helpers import FakeLine, at
+from scripts import collect_network
 
 ROAD = FakeLine(10, [at(0, 0), at(1000, 0)])                 # 1 km, heading east
 SIDE = FakeLine(20, [at(500, 0), at(500, 400)])              # heading north
@@ -114,6 +116,18 @@ def test_plan_skips_covered_stretches_and_respects_bounds():
                for _cell, members in inside for c in members)
 
 
+@pytest.mark.parametrize(("min_gap", "dropped"), [
+    (None, {425}),
+    (150, {275, 325, 375, 425, 475, 525}),
+])
+def test_plan_gap_filters_offsets_on_the_same_road(min_gap, dropped):
+    plan = plan_collection(LINES, [frame(410, 0, 90)], 50, min_gap_m=min_gap)
+    candidates = {c for _cell, members in plan for c in members}
+    assert candidates == {
+        c for c in sample_line(ROAD, 50) if round(c.offset_m) not in dropped
+    } | set(sample_line(SIDE, 50))
+
+
 # ---- in what order ----------------------------------------------------------
 
 def test_cells_are_about_one_kilometre():
@@ -148,6 +162,75 @@ def test_group_by_cell_keeps_road_order_and_budget_takes_whole_cells():
     assert take_budget(plan, first) == plan[:1]
     assert take_budget(plan, first - 1) == []
     assert take_budget(plan, 10_000) == list(plan)
+
+
+def test_gaps_plan_prioritises_uncovered_length_within_districts():
+    long_road = FakeLine(30, [at(0, 1000), at(7300, 1000)])
+    lines = {long_road.id: long_road}
+    frames = [frame(400, 1000, 90)]
+    plan = plan_collection(lines, frames, 50, min_gap_m=150)
+    assert plan == plan_collection(lines, frames, 50, min_gap_m=150)
+
+    districts = {district_of(cell) for cell, _members in plan}
+    assert len(districts) > 1
+    assert {district_of(cell) for cell, _members in plan[:len(districts)]} == districts
+    for district in districts:
+        counts = [len(members) for cell, members in plan if district_of(cell) == district]
+        assert counts == sorted(counts, reverse=True)
+    for _cell, members in plan:
+        offsets = [c.offset_m for c in members]
+        assert offsets == sorted(offsets)
+
+
+# ---- CLI --------------------------------------------------------------------
+
+@pytest.mark.parametrize("other_pass", ["--densify", "--second-drive"])
+def test_cli_rejects_min_gap_with_other_passes(other_pass, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "argv", ["collect_network.py", "--min-gap", "150", other_pass])
+    with pytest.raises(SystemExit) as exc:
+        collect_network.main()
+    assert exc.value.code == 2
+    assert "--min-gap cannot be used with" in capsys.readouterr().err
+
+
+def test_cli_gaps_uses_its_own_resume_log(tmp_path, monkeypatch, capsys):
+    from app.core import database, paths
+    from app.services import frame_store, osm_chains, osm_overpass, sv_quota
+
+    existing = frame(410, 0, 90)
+    existing.id = 1
+    frames = [existing]
+    monkeypatch.setattr(database, "SessionLocal", lambda: SimpleNamespace(close=lambda: None))
+    monkeypatch.setattr(paths, "data_path", tmp_path.joinpath)
+    monkeypatch.setattr(frame_store, "DbFrameStore",
+                        lambda _db, _images: SimpleNamespace(frames=frames))
+    monkeypatch.setattr(osm_overpass, "fetch_network", lambda *args, **kwargs: [ROAD])
+    monkeypatch.setattr(osm_chains, "merge_ways", lambda _ways: {ROAD.id: ROAD})
+    monkeypatch.setattr(sv_quota, "default_quota",
+                        lambda: StreetViewQuota(tmp_path / "quota.json", monthly_cap=100))
+
+    def dry_run(*args):
+        monkeypatch.setattr(sys, "argv", ["collect_network.py", "--dry-run", "--offline", *args])
+        collect_network.main()
+        return capsys.readouterr().out
+
+    base = "network_47p35_18p85_47p62_19p35"
+    original = dry_run()
+    assert f"job {base} — pass 1:" in original
+    assert "plan: 19 points" in original
+    candidate = sample_line(ROAD, 50)[13]
+    ResumeLog(tmp_path / "collect" / f"{base}.jsonl").add(candidate.key, "no_pano")
+
+    gaps = dry_run("--min-gap", "150")
+    assert f"job {base}_gap150 — pass 1 (gaps-first, min gap 150 m):" in gaps
+    assert "plan: 14 points" in gaps and "already handled 0, open 14" in gaps
+
+    saved = frame(675, 0, 90)
+    saved.id = 2
+    frames.append(saved)
+    ResumeLog(tmp_path / "collect" / f"{base}_gap150.jsonl").add(candidate.key, "saved", saved.id)
+    resumed = dry_run("--min-gap", "150")
+    assert "plan: 14 points" in resumed and "already handled 1, open 13" in resumed
 
 
 # ---- the collection loop ----------------------------------------------------

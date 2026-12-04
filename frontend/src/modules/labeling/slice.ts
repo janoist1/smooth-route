@@ -12,9 +12,17 @@ import type {
   PairResult,
   QueueStats,
   RateArgs,
+  SuspectSegmentList,
 } from './types'
 
 export const initialState: LabelingState = {
+  suspects: null,
+  suspectsLoading: false,
+  suspectsError: null,
+  segmentId: null,
+  segment: null,
+  segmentSeen: [],
+  segmentsVisited: [],
   strategy: 'MIXED',
   queue: [],
   history: [],
@@ -50,10 +58,11 @@ const startState = (): LabelingState => ({
 })
 
 /** Route entry: load the rubric and the first batch (sagas.ts). */
-export const enter = createSagaAction<void>('labeling/enter')
+export const enter = createSagaAction<void, string | void>('labeling/enter')
 export const fetchQueue = createSagaAction<LabelQueuePage>('labeling/fetchQueue')
 export const fetchExamples = createSagaAction<LabelExample[]>('labeling/fetchExamples')
 export const fetchPairs = createSagaAction<{ pairs: PairItem[]; judged: number }>('labeling/fetchPairs')
+export const fetchSuspects = createSagaAction<SuspectSegmentList>('labeling/fetchSuspects')
 
 const bumpStats = (state: LabelingState, delta: number, isSprint = false) => {
   if (!state.stats) return
@@ -82,6 +91,8 @@ const slice = createSlice({
       if (!current || current.id !== action.payload.id) return
       const seq = state.nextSeq++
       const isNew = !isRecheckItem(current)
+      const isSprint = !state.segmentId && isSprintStrategy(state.strategy)
+      if (state.segmentId) state.segmentSeen.push(current.id)
       state.queue.shift()
       state.history = pushHistory(state.history, {
         kind: 'rated',
@@ -91,7 +102,7 @@ const slice = createSlice({
         status: 'saving',
         revealed: state.reveal,
         isNew,
-        isSprint: isSprintStrategy(state.strategy),
+        isSprint,
       })
       state.outbox.push({
         seq,
@@ -104,7 +115,7 @@ const slice = createSlice({
         elapsedMs: action.payload.elapsedMs,
       })
       state.sessionRated += 1
-      if (isNew) bumpStats(state, +1, isSprintStrategy(state.strategy)) // server truth arrives with the next queue page
+      if (isNew) bumpStats(state, +1, isSprint) // server truth arrives with the next queue page
       state.lastResult = { item: current, rqi: action.payload.rqi }
       state.error = null
     },
@@ -113,19 +124,21 @@ const slice = createSlice({
       if (!current || current.id !== action.payload.id) return
       state.queue.shift()
       state.history = pushHistory(state.history, { kind: 'skipped', item: current })
-      state.skipped = [...state.skipped.filter(id => id !== current.id), current.id].slice(-SKIP_MEMORY)
+      if (state.segmentId) state.segmentSeen.push(current.id)
+      else state.skipped = [...state.skipped.filter(id => id !== current.id), current.id].slice(-SKIP_MEMORY)
       state.lastResult = null
     },
     /** Undo the last rating or skip: the frame is back on screen at once. */
     undoLast(state) {
       const entry = state.history.pop()
       if (!entry) return
+      state.segmentSeen = state.segmentSeen.filter(id => id !== entry.item.id)
       state.queue.unshift(entry.item)
       if (entry.kind === 'rated') {
         state.outbox.push({ seq: state.nextSeq++, kind: 'undo', id: entry.item.id, saveSeq: entry.seq })
         state.sessionRated = Math.max(0, state.sessionRated - 1)
         if (entry.isNew) bumpStats(state, -1, entry.isSprint)
-      } else {
+      } else if (!state.segmentId) {
         state.skipped = state.skipped.filter(id => id !== entry.item.id)
       }
       state.lastResult = null
@@ -165,6 +178,7 @@ const slice = createSlice({
       const idx = state.history.findIndex(h => h.kind === 'rated' && h.seq === action.payload.seq)
       if (idx >= 0) {
         const [entry] = state.history.splice(idx, 1)
+        state.segmentSeen = state.segmentSeen.filter(id => id !== entry.item.id)
         state.queue.unshift(entry.item)
         state.sessionRated = Math.max(0, state.sessionRated - 1)
         if (entry.kind === 'rated' && entry.isNew) bumpStats(state, -1, entry.isSprint)
@@ -173,6 +187,7 @@ const slice = createSlice({
       state.error = `Mentés sikertelen: ${action.payload.message}`
     },
     setStrategy(state, action: PayloadAction<LabelStrategy>) {
+      if (state.segmentId) return
       if (state.strategy === action.payload) return
       const crossesRecheck = state.strategy === 'RECHECK' || action.payload === 'RECHECK'
       const crossesWeakSpots = state.strategy === 'WEAK_SPOTS' || action.payload === 'WEAK_SPOTS'
@@ -188,6 +203,7 @@ const slice = createSlice({
       state.weakSpotsHintSeen = true
     },
     setMode(state, action: PayloadAction<LabelMode>) {
+      if (state.segmentId) return
       state.mode = action.payload
       state.pairsExhausted = false
     },
@@ -219,16 +235,52 @@ const slice = createSlice({
     },
   },
   extraReducers: builder => {
+    builder.addCase(fetchSuspects.pending, state => {
+      state.suspects = null
+      state.suspectsLoading = true
+      state.suspectsError = null
+    })
+    builder.addCase(fetchSuspects.fulfilled, (state, action) => {
+      state.suspects = action.payload
+      state.suspectsLoading = false
+    })
+    builder.addCase(fetchSuspects.rejected, (state, action) => {
+      state.suspectsLoading = false
+      state.suspectsError = errorMessage(action, 'A szakaszok betöltése sikertelen')
+    })
+    builder.addCase(enter.pending, (state, action) => {
+      const segmentId = action.meta.arg || null
+      // Reopening a segment from the map starts a fresh explicit review.
+      if (state.segmentId === segmentId && !segmentId) return
+      state.segmentId = segmentId
+      if (segmentId && !state.segmentsVisited.includes(segmentId)) state.segmentsVisited.push(segmentId)
+      state.suspects = null
+      state.suspectsError = null
+      state.segment = null
+      state.segmentSeen = []
+      state.queue = []
+      state.history = []
+      state.sessionRated = 0
+      state.stats = null
+      state.loading = false
+      state.exhausted = false
+      state.error = null
+      state.reveal = false
+      state.lastResult = null
+      state.mode = 'rate'
+    })
     builder.addCase(fetchQueue.pending, state => {
       state.loading = true
     })
     builder.addCase(fetchQueue.fulfilled, (state, action: PayloadAction<LabelQueuePage>) => {
-      state.loading = false
       const page = action.payload
+      if ((page.segmentId ?? null) !== state.segmentId) return
+      state.loading = false
       // Server counts are authoritative only when none of our writes is in flight.
       if (state.outbox.length === 0 || !state.stats) state.stats = page.stats as QueueStats
       if (page.strategy !== state.strategy) return // strategy changed meanwhile
-      const blocked = [...state.history.map(h => h.item.id), ...state.skipped]
+      state.segment = page.segment ?? null
+      const blocked = state.segmentId ? state.segmentSeen : [...state.history.map(h => h.item.id), ...state.skipped]
       const before = state.queue.length
       state.queue = mergeQueue(state.queue, page.items, blocked)
       state.exhausted = state.queue.length === before
@@ -289,6 +341,7 @@ export const actions = {
   fetchQueue,
   fetchExamples,
   fetchPairs,
+  fetchSuspects,
 }
 
 export default slice.reducer

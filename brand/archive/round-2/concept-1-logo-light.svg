@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="364" height="80" viewBox="0 0 364 80" role="img" aria-labelledby="title">
+<title id="title">Simaút — Smooth ribbon, logo, for light backgrounds</title>
+<g transform="translate(8 8)">
+<rect width="64" height="64" rx="16" fill="#E4EDE5"/>
+<path d="M47 16H31C23 16 18 20 18 25C18 31 25 32 32 34S46 38 46 44C46 48 42 50 37 50L30 46L24 50H17" fill="none" stroke="#12624D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M47 16H31C23 16 18 20 18 25C18 31 25 32 32 34S46 38 46 44C46 48 42 50 37 50L30 46L24 50H17" fill="none" stroke="#E4EDE5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(88 7)" fill="#142A29" fill-rule="evenodd">
+<path transform="translate(0)" d="M34 16C30 12 25 10 18 10C7 10 1 16 1 24C1 32 7 36 17 38L23 40C27 41 29 43 29 46C29 51 25 54 19 54C12 54 7 51 3 47L0 54C5 59 12 62 19 62C31 62 38 55 38 45C38 37 32 33 23 31L17 29C12 28 10 26 10 23C10 19 13 17 19 17C24 17 28 19 31 22Z"/>
+<path transform="translate(48)" d="M0 25H9V61H0ZM0 10H9V19H0Z"/>
+<path transform="translate(67)" d="M0 25H8V30C11 26 15 24 20 24C26 24 30 27 32 31C35 26 40 24 45 24C54 24 60 30 60 40V61H51V41C51 35 49 32 44 32C39 32 36 36 36 42V61H27V41C27 35 25 32 20 32C14 32 9 36 9 42V61H0Z"/>
+<path transform="translate(138)" d="M0 43C0 31 7 24 18 24C23 24 27 26 30 30V25H38V61H30V57C27 61 23 62 18 62C7 62 0 54 0 43ZM9 43C9 50 13 54 19 54C25 54 30 50 30 43C30 36 25 32 19 32C13 32 9 36 9 43Z"/>
+<path transform="translate(186)" d="M0 25H9V46C9 52 12 55 17 55C23 55 28 51 28 45V25H37V61H29V56C26 60 22 62 16 62C6 62 0 56 0 46Z"/>
+<path transform="translate(234)" d="M8 15H17V25H29V33H17V48C17 53 19 55 23 55C25 55 27 54 29 53V61C26 62 24 63 21 63C12 63 8 58 8 49V33H1V25H8Z"/>
+<path d="M201 17L213 4H224L210 17Z"/>
+</g>
+</svg>

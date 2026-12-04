@@ -1,4 +1,6 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
+import { useViewer } from '../../auth'
 import { RQI_LEVELS, getRQIColor } from '../../ui'
 import { STALE_AFTER_YEARS } from '../captureDate'
 import type { RoadSegment } from '../segments/types'
@@ -33,9 +35,10 @@ const CONFIDENCE_STEPS: Record<string, number> = { low: 1, medium: 2, high: 3 }
 
 /**
  * Detail card of one road segment. Pure presentation (everything comes from
- * the segment), no auth: it is the same for anonymous / read-only visitors.
+ * the segment), with an owner-only shortcut into segment labelling.
  */
 const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose, behind }) => {
+  const { isAdmin, loading } = useViewer()
   const color = getRQIColor(segment.rqi)
   const title = segmentTitle(segment)
   const roadType = highwayLabelHu(segment.highway)
@@ -77,7 +80,19 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           )}
         </div>
 
-        {segment.pBad != null && (
+        {segment.humanChecked && (
+          <div data-testid="segment-human-checked">
+            Ember által ellenőrzött ({segment.nHumanLabels} kép)
+          </div>
+        )}
+        {segment.humanChecked && isAdmin && !loading && segment.modelRqi != null && (
+          <div className="road-card__dim" data-testid="segment-model-estimate">
+            Modell becslése: {rqiLabelHu(segment.modelRqi)}
+            {segment.modelScore != null && ` (${formatScore(segment.modelScore)})`}
+          </div>
+        )}
+
+        {!segment.humanChecked && segment.pBad != null && (
           <div data-testid="segment-pbad">
             <div className="road-card__row road-card__dim">
               <span>Rossz út valószínűsége</span>
@@ -110,7 +125,9 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
             </span>
           </div>
           <div className="road-card__dim" style={{ marginTop: 2 }}>
-            {confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
+            {segment.humanChecked
+              ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
+              : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
           </div>
         </div>
 
@@ -135,6 +152,12 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
             </div>
           )}
         </div>
+
+        {isAdmin && !loading && (
+          <Link className="road-link" to={`/training/quick?segment=${encodeURIComponent(segment.id)}`}>
+            Képek címkézése
+          </Link>
+        )}
 
         {midpoint && (
           <a

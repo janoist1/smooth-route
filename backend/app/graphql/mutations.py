@@ -162,6 +162,9 @@ class Mutation:
                     meta_data=input.meta_data,
                 )
                 db.add(new_entry)
+            from app.services.road_segments import refresh_segments_for_labels
+
+            refresh_segments_for_labels(db, [input.image_filename])
             db.commit()
             return "success"
         except Exception as e:
@@ -180,7 +183,10 @@ class Mutation:
                 .first()
             )
             if existing:
+                from app.services.road_segments import refresh_segments_for_labels
+
                 db.delete(existing)
+                refresh_segments_for_labels(db, [image_filename])
                 db.commit()
                 return True
             return False

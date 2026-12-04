@@ -12,13 +12,18 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
 
 ## TL;DR — where we are
 
-- **Live model:** frozen DINOv2-small (CLS + mean patch token) → SVR-RBF → tuned
-  cut-points + isotonic P(bad) calibrator (`ml/cache/rqi_model.joblib`).
-- **Honest quality** (spatial CV, streets never seen in training): **QWK 0.774,
-  MAE 0.405, exact 61%, ±1 98.5%, bad-road AUC 0.934.** In a new region: QWK 0.66 /
-  AUC 0.87. Budapest is the weak spot (AUC 0.78 within the city).
-- **On the map** the unit is a ~200 m road segment (median frame score): QWK 0.84,
-  MAE 0.29, bad-road AUC 0.97, with a calibrated three-level confidence (Era 7).
+- **Live model (since 2026-12-04, Era 23):** frozen DINOv2-base, two views (CLS +
+  mean patch token at 224, plus block-8 token mean/std over the road half of the whole
+  frame at 588×392) → SVR-RBF → tuned cut-points + isotonic P(bad) calibrator
+  (`ml/cache/rqi_model.joblib`, ~0.19 s/frame on the Mac). Before: DINOv2-small CLS +
+  patch.
+- **Honest quality** (spatial CV, streets never seen in training; 2498 labels,
+  `ml/model_card.json`): **QWK 0.785, MAE 0.372, exact 64%, ±1 99.2%, bad-road AUC
+  0.916.** In a new region: QWK 0.69 / AUC 0.81. Budapest is the weak spot (QWK 0.48,
+  AUC 0.79 within the city). (The 2026-11-18 numbers, QWK 0.774 / AUC 0.934, were on
+  1903 easier labels.)
+- **On the map** the unit is a ~200 m road segment (median frame score): QWK 0.82,
+  MAE 0.32, bad-road AUC 0.94, with a calibrated three-level confidence (Era 7).
 - **Challengers:** many variants land within noise of the champion. Two pass the gate
   as "measurably better" but are **not promoted**: a dinov2-base two-view model
   (+0.021 QWK, 11× inference cost, Era 8) and champion + VLM attributes (+0.031 QWK,
@@ -29,6 +34,13 @@ pipeline and the gate: [ml/README.md](../ml/README.md). Terms: [GLOSSARY.md](GLO
   never seen (+0.05 QWK), not on the official measure and not in Budapest; not
   promoted. Within one road type the model separates classes poorly: it leans on the
   scene.
+- **Era 23 (2026-12-04):** the Era 8 dinov2-base two-view candidate, re-measured on
+  2498 labels, passes the paired gate more clearly than before (ΔQWK +0.016
+  [+0.004, +0.029], ΔMAE −0.026, CI > 0 on 5/6 shifted grids). **Promoted
+  2026-12-04**; all frames rescored on the Mac (~72 min in 15-min chunks).
+- **Defect polygons (YOLO, Era 22/24):** production checkpoint kept. Retraining on
+  our 298 frames ties it; pretraining on RDD2022 (36k public road-damage frames)
+  makes it worse (damage F1 0.49 vs 0.56). The limit is our own labelled frames.
 
 | Component | Status | Role |
 |---|---|---|
@@ -724,6 +736,312 @@ The heavily covered frames are mostly parked cars in Budapest streets
 disagree with their neighbours more than clear ones, and they are rare. The segment
 median already absorbs them. The CSV (`ml/cache/occlusion.csv`) stays available as
 a feature if a later model wants it.
+
+## Era 20 — Claude as a blind labeller (T-125, 2026-12-02)
+
+**Question.** Owner: "why should I label? you or Codex can." A Claude subagent
+(Opus 5.5) rated 92 owner-labelled frames blind, stratified 44 Budapest / 48
+elsewhere and over classes 2–5. It saw only the TrainingGuide scale and contact
+sheets: no labels, no model scores. Half steps were allowed.
+
+| Subset | n | QWK vs owner | MAE | Same class |
+|---|---|---|---|---|
+| All | 92 | 0.371 | 0.74 | 39 % |
+| Budapest | 44 | −0.076 | 0.89 | 34 % |
+| Elsewhere | 48 | 0.678 | 0.60 | 44 % |
+
+The AI compresses everything into 3.5–4.5: of the owner's 5s, 17 of 24 got 4, and
+the owner's 2s spread over 2–4. The live model reaches spatial-CV QWK 0.774
+(Budapest 0.62), so the AI is far worse, and in Budapest no better than chance.
+This matches Codex in Era 15 (Budapest QWK 0.26).
+
+**Decision.** AI labels do not replace the owner's labels and must not enter
+training. On the Károly körút frames the AI said 4.0 on average, agreeing with
+the owner's impression. With this compression, though, that is no evidence.
+
+## Era 21 — AI labellers with anchored references (T-131, 2026-12-03)
+
+**Question.** Owner: can Claude/Codex label if they get helpers? Era 15 and 20
+failed on absolute grades (Budapest: Codex 0.26, Claude −0.08). New helpers:
+the camera-lane crop only, four owner-graded reference frames per target (one per
+level, nearest scenes in DINO space, > 300 m away), and the owner's rules (rate
+the camera's lane; markings, sealed cracks and neat patches are not damage).
+97 owner-labelled Budapest frames (22 Rossz, 36 Közepes, 36 Jó, 3 Kiváló), blind.
+Model = champion recipe, nested spatial-CV out-of-fold. Code: `ml/ai_label_pilot/`.
+
+| Labeller | QWK vs owner | exact | MAE | bias | ΔQWK vs model (95 % CI) |
+|---|---|---|---|---|---|
+| model (OOF) | 0.606 | 61 % | 0.40 | −0.03 | – |
+| Codex gpt-6.2-sol | 0.625 | 58 % | 0.44 | +0.24 | +0.018 [−0.10, +0.14] |
+| Codex gpt-6.2-astra | 0.596 | 56 % | 0.46 | +0.24 | −0.013 [−0.14, +0.11] |
+| Claude (Opus 5.5) | 0.542 | 57 % | 0.45 | +0.12 | −0.067 [−0.20, +0.07] |
+
+Half steps rounded down (toward worse); rounding up is clearly worse (Sol 0.587,
+Claude 0.430). The rule was chosen after seeing both, so treat the numbers as
+slightly optimistic.
+
+- **Anchors work:** in Budapest the AI moved from chance to the model's level.
+- **Too lenient by one step:** Sol called 17 of 36 owner-Közepes frames Jó and 11 of
+  22 Rossz Közepes. The prompt's "patches are not damage" probably over-corrected
+  Era 15's harshness.
+- **Agreement is not a safe filter:** when Sol and the model agree (57 %), the
+  shared grade matches the owner 69 % of the time.
+- AI mean (3 labellers) 0.584, AI + model average 0.534: no gain from averaging.
+
+**Decision.** Not labels yet. Next: calibrate the AI's offset on a second
+owner-labelled set and test on a third; use the AI as a second opinion that puts
+model–AI disagreements first in the owner's queue.
+
+**Round 2 (same day): owner's level definitions + machine helpers.** 92 NEW
+owner-labelled Budapest frames (13 Rossz, 38 Közepes, 38 Jó, 3 Kiváló), two sheet
+variants: plain (round-1 layout, owner's wording of the five levels) and help
+(+ CLAHE lane with the T-132-resolved YOLO defect outlines and lane coverage %,
++ a top-down warp of the camera lane). `make2.py`, `score2.py`, `prompt_help.md`.
+
+| Labeller | plain QWK | help QWK | plain bias |
+|---|---|---|---|
+| model (OOF) | 0.545 | – | −0.07 |
+| Codex gpt-6.2-sol | **0.559** | 0.377 | +0.12 |
+| Codex gpt-6.2-astra | 0.496 | 0.440 | +0.27 |
+| Claude (Opus 5.5) | 0.464 | 0.362 | +0.08 |
+
+- **The helpers hurt** every labeller (Sol −0.18). The YOLO overlay misses most
+  defects and outlines clean asphalt (held-out recall 0.25); the AIs trust it.
+- **The owner's wording halved the leniency** (Sol bias +0.24 → +0.12, Claude
+  +0.12 → +0.08) but did not raise agreement: Sol is again at the model's level
+  (ΔQWK +0.012 [−0.16, +0.19]).
+- Sol + model averages are no better (0.555). When they disagree (44 of 92),
+  the model is right on 19 and Sol on 23: each is a coin flip there. When they
+  agree (48), the shared grade matches the owner 69 % (QWK 0.73).
+
+**Decision.** AI grades stay out of training. Useful role: a second opinion for
+triage, putting model–AI disagreements first in the owner's queue (that is
+where half the model's errors are). No machine overlays in AI prompts until the
+defect model is retrained.
+
+## Era 22 — YOLO retrained on flattened (non-overlapping) labels (T-132, 2026-12-03)
+
+**Question.** The owner's polygons overlap on 42 % of frames (degradation drawn
+around potholes/patches). Does training on one-class-per-pixel labels give a
+better defect model? `ml/yolo_flat_retrain.py` flattens the labels (priority
+manhole > marking > shadow > pothole > alligator > trans > long > patch >
+degradation; rings split into hole-free pieces). Same split as Era 14:
+298 train / 52 val / 50 held-out test (edited after the production checkpoint,
+so no model saw them). Two yolov8m-seg runs with the same recipe (80 epochs,
+patience 20, imgsz 640, batch 16, seed 42): **raw** labels vs **flat** labels.
+Trained on Colab Pro (L4; no T4 was free), ~10 s/epoch; evaluated locally.
+
+| model | mask mAP50, GT raw | mask mAP50, GT flat | damage px P / R / F1 (conf 0.3) | same at conf 0.5 |
+|---|---|---|---|---|
+| production (2026-01-05) | 0.262 | 0.131 | **0.76** / 0.44 / **0.56** | **0.78** / 0.39 / **0.52** |
+| retrained, raw labels | **0.300** | **0.180** | 0.57 / **0.52** / 0.54 | 0.59 / **0.45** / 0.51 |
+| retrained, flat labels | 0.100 | 0.116 | 0.56 / 0.08 / 0.15 | 0.38 / 0.02 / 0.05 |
+
+Pixel metrics are against the flat GT (what the overlay and damage % use);
+"damage" = long/trans/alligator crack, pothole, patch, degradation.
+Per-class pixel IoU at conf 0.3, production → raw-retrained: pothole 0.10 → 0.26,
+shadow 0.12 → 0.40, marking 0.04 → 0.17, alligator 0.24 → 0.28, trans 0.34 →
+0.32, degradation 0.30 → 0.30, patch 0.10 → 0.08, long_crack 0 → 0.
+
+- **Flat labels hurt.** The flat run peaked at epoch 17 and early-stopped at 49;
+  its masks are weak and low-confidence (damage recall 0.08). Splitting
+  degradation rings into hole-free pieces makes many small, odd-shaped
+  instances that YOLO cannot learn from 298 frames. The overlap fix belongs in
+  the app's drawing step (T-132, 938bbd5), not in the training labels.
+- **Raw retrain ≈ production.** Better instance mAP (+0.04) and recall, much
+  better on potholes, shadows and markings, but more false damage pixels
+  (precision 0.57 vs 0.76); damage F1 is a tie. Not a clear upgrade for the
+  card, where false damage is the visible error.
+- Era 14 stands: the limit is data (298 frames, 3–37 held-out polygons per
+  damage class), not the label format or the checkpoint.
+- **Trap found:** the first Colab run symlinked `raw/images` → `flat/images`;
+  ultralytics `resolve()`s dataset paths, so the "raw" run silently read
+  `flat/labels` (identical losses per epoch). The notebook now copies the images.
+  Check that two "different" runs have different loss curves.
+
+**Decision.** Keep the production checkpoint (owner decides). Flat labels are
+dropped for training. A raw retrain is worth it only with more data (Era 14
+plan) or at a higher conf for the card. Weights:
+`data/yolo_flat/runs/{raw,flat}/weights/best.pt`; metrics
+`data/yolo_flat/eval.json`, `eval_pixels_conf{0.3,0.5}.json`.
+
+## Era 23 — the Era 8 dinov2-base two-view candidate on today's labels (2026-12-04)
+
+**Question.** Era 8's only "measurably better" recipe (dinov2-base CLS + patch-mean
+at 224, plus block-8 token mean/std over the road half of the whole frame at
+588×392; SVR C=1) was not promoted: the margin was the smallest the rule
+allows, inference is ~11× slower, and Közepes recall dropped. Since then the
+label set grew 1917 → 2512 (2498 trainable, 667 in Budapest), and Colab Pro is
+available for heavy jobs. Does the candidate still win, and what would a
+switch cost?
+
+**Setup.** `ml/extract_candidate_base2view.py` computes both feature views
+in one dinov2-base pass per frame. Its output is bit-identical to the Era 8
+caches on overlapping frames, and the run took 7 min on the Mac for 2512
+frames. `ml/remeasure_base2view.py` does the paired comparison against the
+champion's recipe (dinov2-small cls+patch, the artifact's SVR) on the same
+folds. It covers the official grid, the same 6 shifted grids as Era 8, the
+areas, the frames labelled after Era 8 chose the recipe, and a 200 m
+segment check. The candidate artifact was built with
+`save_model_v2.py --recipe cls+patch+full_mid --backbone base` under a side
+name and gated with `evaluate_artifact.py --reference-labels` (the
+champion's training manifest). Everything ran in a private cache dir
+(`RQI_ML_CACHE`), so the shared caches were not touched.
+
+| (spatial CV, n = 2498, 128 cells) | champion | candidate | Δ (95% cell-bootstrap CI) |
+|---|---|---|---|
+| QWK | 0.769 | **0.785** | **+0.016 [+0.004, +0.029]** |
+| MAE | 0.399 | **0.372** | **−0.026 [−0.049, −0.005]** |
+| bad-road AUC | 0.910 | 0.916 | +0.006 [+0.000, +0.013] |
+| recall Kiváló / Jó / Közepes / Rossz | 0.92 / 0.44 / 0.63 / 0.59 | 0.92 / 0.50 / 0.60 / 0.66 | |
+| 6 shifted grids, ΔQWK | | | +0.009 … +0.033, mean **+0.019**, CI > 0 in **5/6** |
+| Budapest (n = 667) QWK / AUC | 0.459 / 0.771 | 0.483 / 0.789 | QWK +0.025 [−0.035, +0.085] |
+| labelled after Era 8 (n = 595, 438 Budapest) QWK | 0.413 | 0.445 | +0.032 [−0.030, +0.093] |
+| 200 m segments (median score, 3 cuts, length-weighted) QWK / MAE | 0.803 / 0.348 | 0.819 / 0.309 | QWK +0.016 [−0.004, +0.044], MAE −0.039 [−0.086, −0.001] |
+| Budapest segments QWK | 0.469 | 0.462 | flat |
+
+Per area, the candidate is better or tied in all four regions: Törökbálint
++0.036 [+0.009, +0.139], Tapolca +0.029, Budapest +0.025, and
+Székesfehérvár −0.008, which is noise. ΔMAE and ΔAUC are better on every
+shifted grid.
+
+- **Gate:** PASS, and "measurably better: YES" on the official grid. It
+  is also confirmed on shifted grids (5/6, the rule asks for ≥ 4).
+- **Stronger than in Era 8:** CI > 0 on 5/6 shifted grids (Era 8: 4/6),
+  and the CI on the official grid clears 0 by more (+0.004 vs +0.001).
+  The Közepes recall cost shrank from −0.11 to −0.03, while Jó (+0.06) and
+  Rossz (+0.07) recall improved. The frames labelled after Era 8 are fresh
+  data for the recipe choice, and they point the same way (+0.032, n.s.).
+- **Still not a Budapest fix:** +0.025 per frame (n.s.), flat at segment
+  level. The weak spot stays a data problem (Era 16).
+- **Backend:** parity is exact (`check_backend_parity.py`: max feature
+  diff 1.6e-7, score |Δ| 0.0000). The cost is 181 ms/frame on MPS at
+  batch 1, against 17 ms for the champion.
+- **Rescore cost (~20k frames).** On the Mac, ~60 min of MPS time
+  (176–181 ms/frame); it can run in four 15-minute chunks. On a Colab L4,
+  57 ms/frame (measured on 200 frames; JPEG decode and preprocessing are
+  CPU-bound) is ~20 min, under 1.5 compute units. The catch is uploading the
+  ~900 MB of frames (≈45 KB each), which is slow on the owner's link. So
+  the Mac is the cheaper place for a one-off rescore. New frames cost
+  ~0.18 s each in the backend. The artifact is 52 MB (champion 13 MB), and
+  the backbone download is ~350 MB (champion ~90 MB).
+
+**Decision.** Not promoted here. The owner decides. Candidate:
+`ml/cache/retrain/era23-base2view/rqi_model_candidate_base2view.joblib`
+(gitignored, with its feature caches and logs). Promoting it also needs:
+`cp` it to `ml/cache/rqi_model.joblib` (with a dated backup), a full
+rescore of the DB frames, and the shared caches refreshed to the base
+features. Otherwise the next `make retrain` gate compares against the small
+recipe.
+
+**Promoted 2026-12-04** (owner: "Igen, élesítsd"). The artifact (sha 2f66464bd866)
+is live in both checkouts' `ml/cache/rqi_model.joblib`. Parity is exact through
+the live service. The shared caches gained `feats_v2_base.npz` /
+`feats_hires_base_full.npz` (with `files`). `ml/retrain.py` now fits the live
+champion's own recipe, and `segment_eval.py` / `build_model_card.py` read it as
+well. The model card was rebuilt. 20 853 usable frames (id ≤ 21551) were
+rescored in six chunks (~72 min MPS); 82.3 % kept their class. The map was
+rebuilt with `build_segments.py --cached-only`: 296 of 2407 measured segments
+changed level (141 up, 155 down, 46.6 km). On Budapest main roads (motorway,
+trunk, primary, secondary; 260 km measured), Közepes or worse went from
+37.8 → 44.1 km (14.5 → 16.9 %), and Rossz or worse from 1.9 → 1.4 km. Across
+all segments: Kiváló 54 → 65 km, Jó 296 → 275 km, Közepes 65 → 77 km. The
+segment cut-points (`segment_aggregation.json`, severity [1.577, 2.496, 3.052])
+are **kept**. With the new model's spatial-OOF scores (200 m, median score, three
+cut phases, length-weighted, paired cell bootstrap), re-tuning them inside the
+folds is not better than the current cuts: QWK 0.821 vs 0.828 (Δ −0.007
+[−0.039, +0.022]), MAE 0.321 vs 0.288 (Δ +0.033 [−0.017, +0.087]), exact 0.681
+vs 0.714, bad-AUC 0.938 for both. The re-tuned cuts also over-call bad roads
+(44.5 % of length called Közepes or worse vs 37.8 % true; current cuts 38.1 %).
+The pooled re-tune [1.605, 2.574, 2.997] would move whole-map Közepes from
+77 to 61 km (dry run, not applied). Rollback: restore `ml/cache/rqi_model.20261204-0025.bak.joblib`
+and the DB dump `data/backups/smooth_route_20261204-0025_pre_era23_promote.dump`
+(or rescore with the old artifact), then rebuild the segments.
+
+## Era 24 — defect model pretrained on public road-damage data (RDD2022) (2026-12-04)
+
+**Question.** Era 22 says the YOLO defect model is limited by data (298 training
+frames). Does pretraining on a large public road-damage set, then fine-tuning on
+our polygons, beat the production checkpoint?
+
+**Data.** RDD2022 (CRDDC'2022, Arya et al. 2024, *Geoscience Data Journal*;
+figshare `10.6084/m9.figshare.21431547`). The licence on figshare is
+**CC BY 4.0**, so use is allowed with attribution, and we do not redistribute
+the data. Only the 12.4 GB figshare zip still downloads; the per-country S3
+links in the GitHub README return 403. It was downloaded inside Colab. We used
+the ground-level countries: Czech, Norway, Japan, India, US and China
+MotorBike. China Drone is aerial, so it was dropped. That gives 35,984 frames
+(4 % held out for val) and 51,938 boxes. D00 → long_crack, D10 → trans_crack,
+D20 → alligator_crack, D40 → pothole; every other RDD label is dropped. 14,136
+frames keep no box and serve as background. Norway frames (3650×2044) were
+resized to ≤ 1024 px.
+
+**Recipe (a), not (b).** RDD has boxes only. Recipe (a): pretrain a 9-class
+yolov8m **detector** on RDD (from COCO yolov8m), build a 9-class yolov8m-seg,
+load the COCO seg weights (mask prototypes and coefficient branch), then
+overwrite every tensor the detector shares with it (backbone, neck, box and
+class branches; 397 tensors), and fine-tune on our **raw** polygons with the
+Era 22 recipe (80 epochs, patience 20, 640, batch 16, images copied, not
+symlinked). Recipe (b), SAM pseudo-masks from RDD boxes, was not run:
+SAM masks of thin cracks inside a box are unreliable, it costs an extra GPU
+pass over 36k frames, and the mask head learns from our polygons either way.
+The variant **"backbone only"** transfers just layers 0–9 (195 tensors) and
+keeps the COCO neck and head. Scripts: `ml/colab/yolo_rdd_pretrain.py` and
+`ml/colab/run_rdd.sh`, a nohup driver whose stages resume after a disconnect.
+
+**Run.** Colab Pro gave a T4; the L4 was not available. RDD pretrain: 3.5 h
+time box = 10 epochs, RDD val box mAP50 0.31 → 0.54. Fine-tunes: RDD init
+with seeds 42 and 1, a COCO-init control with seed 1 (same session, same
+GPU), and backbone-only with seeds 42 and 1. About 5.6 h of T4 at
+2.17 units/h ≈ **12 compute units** (balance 585.6). Runtime deleted.
+
+**Results, held-out 50 frames.** Official numbers come from
+`ml/yolo_flat_retrain.py eval/evalpx --extra … --tag _era24` on the Mac.
+Damage pixels are scored against the flat GT, as in Era 22.
+
+| model | mask mAP50 (GT raw) | damage px P / R / F1, conf 0.3 | same, conf 0.5 |
+|---|---|---|---|
+| production (2026-01-05) | 0.262 | **0.76** / 0.44 / **0.56** | **0.78** / 0.39 / **0.52** |
+| raw-retrained (Era 22, COCO init, seed 42) | **0.300** | 0.57 / **0.52** / 0.54 | 0.59 / **0.45** / 0.51 |
+| RDD-pretrained, seed 1 (best RDD run) | 0.207 | 0.55 / 0.43 / 0.49 | 0.63 / 0.31 / 0.41 |
+
+All five Colab fine-tunes, scored the same way on Colab (GT rasterised from the
+package's flat labels; rdd seed 1 matches its Mac numbers within 0.01–0.02):
+
+| Colab run | mask mAP50 | P / R / F1 @0.3 | P / R / F1 @0.5 | pothole IoU @0.3 |
+|---|---|---|---|---|
+| COCO init, seed 1 (control) | 0.219 | 0.64 / 0.47 / **0.54** | 0.62 / 0.41 / **0.50** | **0.32** |
+| RDD init, seed 42 | 0.224 | 0.60 / 0.35 / 0.44 | 0.64 / 0.25 / 0.35 | 0.07 |
+| RDD init, seed 1 | 0.218 | 0.53 / 0.43 / 0.48 | 0.62 / 0.31 / 0.41 | 0.03 |
+| RDD backbone only, seed 42 | 0.202 | 0.46 / 0.49 / 0.47 | 0.51 / 0.37 / 0.43 | 0.08 |
+| RDD backbone only, seed 1 | 0.200 | 0.59 / 0.39 / 0.47 | 0.68 / 0.30 / 0.41 | 0.07 |
+
+Per-class pixel IoU at conf 0.3, production → RDD seed 1 (Mac): pothole
+0.10 → 0.04, alligator 0.24 → 0.09, trans 0.34 → 0.26, degradation 0.30 → 0.25,
+patch 0.10 → 0.05, manhole 0.57 → 0.55; only the distractors gain (shadow
+0.12 → 0.32, marking 0.04 → 0.19).
+
+- **RDD pretraining hurts.** All four RDD-initialised runs score below the
+  COCO-init control from the same session. Damage F1 drops by 0.06–0.10 at
+  conf 0.3 and 0.07–0.15 at conf 0.5. None comes near the bar (production F1
+  0.56 + 0.03, precision ≥ 0.65).
+- **Potholes collapse** (IoU 0.32 → 0.03–0.08), and alligator cracks suffer
+  too. RDD's photos are taken close up from the bumper or a dashcam, with a
+  different idea of a "pothole" box. The features it learns do not carry over
+  to Street View frames shot from car-roof height.
+- **The backbone alone hurts as much as the full transfer**, so the problem is
+  the RDD features, not the class head's semantics.
+- **Seed noise is large for instance mAP** on 50 frames: COCO init gives 0.300
+  with seed 42 (Era 22, L4) and 0.219 with seed 1 (T4). Damage F1 is
+  steadier (0.54 for both). Read the F1 gap, not mAP.
+
+**Decision.** Keep the production checkpoint (not swapped). Do not repeat RDD
+pretraining. Better defect polygons need our own frames (the Era 14 plan:
+~1.2–1.5k polygon-labelled frames, fewer classes); a public set would have to
+match the Street View viewpoint and have pixel masks. Artifacts (gitignored):
+`data/yolo_flat/era24/rdd_det_best.pt` (RDD detector),
+`data/yolo_flat/era24/rdd_s1_best.pt` (best RDD fine-tune); metrics
+`data/yolo_flat/eval_era24.json`, `eval_pixels_conf{0.3,0.5}_era24.json`.
 
 ## Lessons
 

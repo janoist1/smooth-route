@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+<title id="title">Simaút — Smooth ribbon, icon, for light backgrounds</title>
+<rect width="64" height="64" rx="16" fill="#E4EDE5"/>
+<path d="M47 16H31C23 16 18 20 18 25C18 31 25 32 32 34S46 38 46 44C46 48 42 50 37 50L30 46L24 50H17" fill="none" stroke="#12624D" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M47 16H31C23 16 18 20 18 25C18 31 25 32 32 34S46 38 46 44C46 48 42 50 37 50L30 46L24 50H17" fill="none" stroke="#E4EDE5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

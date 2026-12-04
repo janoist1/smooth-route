@@ -307,6 +307,7 @@ def schemas():
 class TestGraphQLPermissions:
     @pytest.mark.parametrize("query", [
         "{ labelQueue { items { id } } }",
+        '{ labelQueue(segmentId: "57403752:2") { items { id } } }',
         "{ labelExamples { id } }",
         "mutation { quickLabel(input: {pointId: 1, rqi: 2}) { rqi } }",
         "mutation { undoQuickLabel(pointId: 1) }",

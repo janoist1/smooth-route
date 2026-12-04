@@ -25,6 +25,13 @@ A frame's score is the continuous DINO estimate
 ``dino_rqi_score``. Frames marked ``analysis_metadata.frame_quality.usable =
 false`` are left out.
 
+When those usable frames have human labels, their mean ``manual_rqi`` takes
+precedence: ``SCALE.nearest`` maps it to a canonical level without model
+cut-points. The model score and grade remain available for admin comparison;
+P(bad) is omitted and confidence is high, including for a single label. Labels
+are ignored when the segment has imagery more than ``HUMAN_LABEL_MAX_LAG_DAYS``
+newer than the newest labelled frame.
+
 Aggregators
 -----------
 - ``median_score`` / ``mean_score`` / ``trimmed_mean_score``: the aggregated
@@ -44,7 +51,8 @@ Confidence
 ``n`` = frames, ``iqr`` = interquartile range of their scores, ``margin`` =
 distance of the aggregated score from the nearest class threshold, age from
 the segment's NEWEST capture date (no age factor when unknown). Segments with
-fewer than ``min_images`` frames keep their class but are always "low".
+fewer than ``min_images`` frames keep their class but are always "low" unless
+human-checked.
 
 Unlabelled areas (``unlabelled_area: {radius_km, cap_level}``): a segment
 with no human-labelled frame within ``radius_km`` has its confidence capped at
@@ -60,6 +68,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 
+from app.core.rqi_scale import SCALE
 from app.services.map_matching import ROUTE_BUFFER_M
 
 CONFIG_PATH = Path(__file__).resolve().parents[2] / "config" / "segment_aggregation.json"
@@ -415,6 +424,7 @@ class FrameObs:
     score: float
     p_bad: Optional[float] = None
     capture_date: Optional[dt.date] = None
+    manual_rqi: Optional[float] = None
 
 
 # --------------------------------------------------------------------------
@@ -601,7 +611,18 @@ class SegmentAggregate:
     confidence: float           # 0–1, after the age factor
     capture_date_min: Optional[dt.date]
     capture_date_max: Optional[dt.date]
+    n_human_labels: int = 0
+    model_score: Optional[float] = None
+    model_rqi: Optional[int] = None
 
+    @property
+    def human_checked(self) -> bool:
+        return self.n_human_labels > 0
+
+
+# Human labels decide a segment only while no frame is more than this much newer
+# than the newest labelled one (a later capture may show a resurfaced road).
+HUMAN_LABEL_MAX_LAG_DAYS = 365
 
 EMPTY_AGGREGATE = SegmentAggregate(0, None, None, None, 0.0, None, None)
 
@@ -633,12 +654,25 @@ def aggregate_frames(
         len(scores), iqr(scores), threshold_margin(score, cfg.thresholds), cfg.confidence
     ) * age_factor(newest, today, cfg.age)
 
+    labelled = [f for f in frames if f.manual_rqi is not None
+                and math.isfinite(f.manual_rqi)
+                and SCALE.min_value <= f.manual_rqi <= SCALE.max_value]
+    label_dates = [f.capture_date for f in labelled if f.capture_date is not None]
+    if newest and label_dates and (newest - max(label_dates)).days > HUMAN_LABEL_MAX_LAG_DAYS:
+        # Newer imagery than the labels: the road may have changed since, so the
+        # model's estimate of the newer frames wins until they are labelled.
+        labelled = []
+    labels = [f.manual_rqi for f in labelled if f.manual_rqi is not None]
+    human_score = mean(labels) if labels else None
     return SegmentAggregate(
         n_images=len(scores),
-        score=score,
-        rqi=rqi,
-        p_bad=p_bad,
-        confidence=max(0.0, min(1.0, conf)),
+        score=human_score if human_score is not None else score,
+        rqi=SCALE.nearest(human_score) if human_score is not None else rqi,
+        p_bad=None if labels else p_bad,
+        confidence=1.0 if labels else max(0.0, min(1.0, conf)),
+        n_human_labels=len(labels),
+        model_score=score,
+        model_rqi=rqi,
         capture_date_min=min(dates) if dates else None,
         capture_date_max=newest,
     )

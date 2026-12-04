@@ -9,10 +9,12 @@ const PAIR_REFILL_AT = 3
 import { selectRoot } from './selectors'
 import {
   ackRetrain,
+  clearError,
   enter,
   fetchExamples,
   fetchPairs,
   fetchQueue,
+  fetchSuspects,
   judgePair,
   setMode,
   undoPair,
@@ -26,9 +28,10 @@ import {
 import type { LabelExample, LabelingState, LabelQueuePage, OutboxWrite, PairItem } from './types'
 
 const LABEL_QUEUE = gql(`
-  query LabelQueue($strategy: LabelQueueStrategy!, $limit: Int!, $excludeIds: [Int!]) {
-    labelQueue(strategy: $strategy, limit: $limit, excludeIds: $excludeIds) {
+  query LabelQueue($strategy: LabelQueueStrategy!, $limit: Int!, $excludeIds: [Int!], $segmentId: ID) {
+    labelQueue(strategy: $strategy, limit: $limit, excludeIds: $excludeIds, segmentId: $segmentId) {
       strategy
+      segment { id roadName totalFrames sampledFrames spacingM }
       items {
         id
         imageUrl
@@ -57,6 +60,15 @@ const LABEL_QUEUE = gql(`
         sprintLabelled
         sprintTarget
       }
+    }
+  }
+`)
+
+const SUSPECT_SEGMENTS = gql(`
+  query SuspectSegments {
+    suspectSegments {
+      items { id roadName highway lengthM nImages rqi score area estimatedFrames }
+      totals { area count estimatedFrames }
     }
   }
 `)
@@ -149,7 +161,7 @@ const errorText = (e: unknown): string => (e instanceof Error ? e.message : Stri
 
 function* enterWorker() {
   const state: LabelingState = yield select(selectRoot)
-  if (state.strategy === 'WEAK_SPOTS') yield call(saveWeakSpotsHintSeen)
+  if (!state.segmentId && state.strategy === 'WEAK_SPOTS') yield call(saveWeakSpotsHintSeen)
   if (state.examples.length === 0) yield put(fetchExamples())
   if (state.queue.length === 0 && !state.loading) yield put(fetchQueue())
   if (state.mode === 'pair' && state.pairs.length === 0 && !state.pairsLoading) yield put(fetchPairs())
@@ -186,16 +198,38 @@ function* fetchQueueWorker() {
     variables: {
       strategy: state.strategy,
       limit: QUEUE_BATCH,
-      excludeIds: excludeIds(state.queue, state.history, state.skipped),
+      excludeIds: state.segmentId
+        ? [...state.queue.map(it => it.id), ...state.segmentSeen]
+        : excludeIds(state.queue, state.history, state.skipped),
+      ...(state.segmentId ? { segmentId: state.segmentId } : {}),
     },
     fetchPolicy: 'network-only',
   })
-  return data.labelQueue as LabelQueuePage
+  return { ...data.labelQueue, segmentId: state.segmentId } as LabelQueuePage
 }
 
 function* fetchExamplesWorker() {
   const data = yield* gqlQuery({ query: LABEL_EXAMPLES, variables: { perClass: 1 } })
   return data.labelExamples as LabelExample[]
+}
+
+function* fetchSuspectsWorker() {
+  // Reads after navigation must include the last label's segment refresh.
+  let state: LabelingState = yield select(selectRoot)
+  while (state.outbox.length > 0) {
+    yield take([writeDone.type, writeFailed.type])
+    state = yield select(selectRoot)
+  }
+  const data = yield* gqlQuery({ query: SUSPECT_SEGMENTS, fetchPolicy: 'network-only' })
+  return data.suspectSegments
+}
+
+function* segmentFinishedWorker(): SagaIterator<void> {
+  const state: LabelingState = yield select(selectRoot)
+  if (state.segmentId && state.exhausted && !state.loading && state.queue.length === 0 &&
+      state.outbox.length === 0 && !state.error) {
+    yield put(fetchSuspects())
+  }
 }
 
 function* sendWrite(write: OutboxWrite): SagaIterator<void> {
@@ -207,7 +241,8 @@ function* sendWrite(write: OutboxWrite): SagaIterator<void> {
           input: {
             pointId: write.id,
             rqi: write.rqi,
-            strategy: write.strategy.toLowerCase(),
+            strategy: write.reason === 'segment' || write.reason === 'recheck_segment'
+              ? 'segment' : write.strategy.toLowerCase(),
             reason: write.reason,
             revealedModel: write.revealed,
             elapsedMs: write.elapsedMs == null ? null : Math.round(write.elapsedMs),
@@ -272,6 +307,8 @@ export default [
   takeLatestAsync(enter, enterWorker),
   takeLatestAsync(fetchQueue, fetchQueueWorker),
   takeLatestAsync(fetchExamples, fetchExamplesWorker),
+  takeLatestAsync(fetchSuspects, fetchSuspectsWorker),
+  takeLatest([skip.type, writeDone.type, clearError.type, fetchQueue.fulfilled.type], segmentFinishedWorker),
   fork(labelWriter),
   takeLatest(
     [rate.type, skip.type, undoLast.type, setStrategy.type, writeFailed.type, fetchQueue.fulfilled.type],

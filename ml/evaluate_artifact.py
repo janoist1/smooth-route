@@ -22,13 +22,27 @@ What it does (no leakage):
      predictions (the artifact's stored thresholds are NOT used — they were
      tuned on all labels, so using them here would leak).
   4. Report MAE / exact / ±1 / QWK / bad-road acc+AUC, fold spread and a
-     per-area breakdown, and PASS/FAIL vs the gate.
+     per-area breakdown.
+  5. Gate = PAIRED comparison on the SAME data and folds (2026-12-03). The
+     reference is the live champion's recipe, trained only on the champion's
+     own training frames (--reference-labels: a CSV with image_filename) or,
+     without that file, on all frames (a pure recipe comparison). The candidate
+     passes when it is not measurably worse (non-inferiority on the cell-
+     bootstrap CI of each delta) and clears a loose absolute floor that only
+     catches a broken pipeline.
+
+     Why paired: the old gate compared against fixed numbers (QWK 0.774 ...)
+     measured on the 2026-11-18 label set. New labels are often the hardest
+     cases (e.g. Budapest boulevards the model gets wrong), so the same model
+     scores lower on the bigger set although it got better. Comparing both
+     models on identical test frames removes that effect.
 
 Exit code 0 = PASS (promotable), 1 = FAIL, 2 = error (missing cache etc.).
 
 Usage:
   .venv/bin/python ml/evaluate_artifact.py                      # default artifact
-  .venv/bin/python ml/evaluate_artifact.py path/to/other.joblib
+  .venv/bin/python ml/evaluate_artifact.py path/to/other.joblib \
+      [--reference-labels path/to/champion_dataset_v2.csv]
 """
 import os
 import sys
@@ -50,16 +64,28 @@ ROOT = S.ROOT
 CACHE = os.environ.get("RQI_ML_CACHE") or os.path.join(ROOT, "ml", "cache")
 DEFAULT_ARTIFACT = os.path.join(CACHE, "rqi_model.joblib")
 
-# Champion gate — v2 (DINOv2-small cls+patch + SVR-RBF) re-measured on the
-# spatial protocol, 2026-11-18. A candidate must not regress beyond TOL on any
-# headline metric. The official folds are deterministic (with km-scale cells
-# StratifiedGroupKFold ignores the seed), so champion and candidate are
-# compared on IDENTICAL folds and TOL only absorbs tiny refit noise. For scale:
-# shifting the grid origin moves the champion by std QWK 0.011 / MAE 0.022 /
-# AUC 0.001, and the cell-bootstrap 95% CI is QWK [0.694, 0.833] — so passing
-# the gate means "not worse"; "measurably better" is the paired Δ check below.
-GATE = {"qwk": 0.774, "mae": 0.405, "bad_auc": 0.934}
-TOL = {"qwk": 0.005, "mae": 0.005, "bad_auc": 0.003}
+# Paired non-inferiority margins on the candidate − reference delta (95%
+# cell-bootstrap CI bound). The worst plausible loss must stay inside these.
+MARGIN = {"qwk": -0.02, "mae": 0.02, "bad_auc": -0.01}
+# Absolute floor: far below the champion (QWK 0.774 / MAE 0.405 / AUC 0.934 on
+# the 2026-11-18 labels); it only catches a broken pipeline or scale mix-up.
+FLOOR = {"qwk": 0.70, "mae": 0.50, "bad_auc": 0.88}
+
+
+def decide(metrics, delta):
+    """Gate checks. metrics: candidate spatial-CV metrics. delta: paired
+    {metric: (d, lo, hi)} candidate − reference, or None (no reference).
+    Returns {check name: bool}; the gate passes when all are True."""
+    checks = {
+        "floor qwk": metrics["qwk"] >= FLOOR["qwk"],
+        "floor mae": metrics["mae"] <= FLOOR["mae"],
+        "floor bad_auc": metrics["bad_auc"] >= FLOOR["bad_auc"],
+    }
+    if delta is not None:
+        checks["paired qwk"] = delta["qwk"][1] >= MARGIN["qwk"]
+        checks["paired mae"] = delta["mae"][2] <= MARGIN["mae"]
+        checks["paired bad_auc"] = delta["bad_auc"][1] >= MARGIN["bad_auc"]
+    return checks
 
 
 def _backbone_key(name: str) -> str:
@@ -79,7 +105,16 @@ def _head_from_artifact(pipe):
 
 
 def main(argv):
-    path = argv[1] if len(argv) > 1 else DEFAULT_ARTIFACT
+    import argparse
+    ap = argparse.ArgumentParser(description="RQI promotion gate (paired spatial CV)")
+    ap.add_argument("artifact", nargs="?", default=DEFAULT_ARTIFACT)
+    ap.add_argument("--reference-labels", default=None,
+                    help="CSV with image_filename: the champion's training frames")
+    args = ap.parse_args(argv[1:])
+    path, ref_labels = args.artifact, args.reference_labels
+    if ref_labels is not None and not os.path.exists(ref_labels):
+        print(f"ERROR: reference labels not found: {ref_labels}")
+        return 2
     if not os.path.exists(path):
         print(f"ERROR: artifact not found: {path}")
         return 2
@@ -145,36 +180,52 @@ def main(argv):
               f"MAE={m['mae']:.3f}  exact={m['exact']:.3f}  AUC={m['bad_auc']:.3f}")
     print()
 
-    # gate: higher-is-better for qwk/auc, lower-is-better for mae
-    checks = {
-        "qwk": metrics["qwk"] >= GATE["qwk"] - TOL["qwk"],
-        "mae": metrics["mae"] <= GATE["mae"] + TOL["mae"],
-        "bad_auc": metrics["bad_auc"] >= GATE["bad_auc"] - TOL["bad_auc"],
-    }
-    for k, ok in checks.items():
-        arrow = "≥" if k != "mae" else "≤"
-        print(f"  [{'PASS' if ok else 'FAIL'}] {k} {metrics[k]:.3f} "
-              f"{arrow} gate {GATE[k]} (±{TOL[k]})")
-
-    passed = all(checks.values())
-    print(f"\n{'✅ PASS — promotable' if passed else '❌ FAIL — do NOT ship'}")
-
-    # Candidate vs champion, paired on the same folds: is it MEASURABLY better?
-    if (os.path.abspath(path) != os.path.abspath(DEFAULT_ARTIFACT)
-            and os.path.exists(DEFAULT_ARTIFACT)):
+    # Reference: the champion recipe on the same folds of the same data.
+    delta = None
+    same = os.path.abspath(path) == os.path.abspath(DEFAULT_ARTIFACT)
+    if ref_labels is None and same:
+        print("  (no reference: this IS the champion and no --reference-labels; floor only)")
+    elif not os.path.exists(DEFAULT_ARTIFACT):
+        print(f"ERROR: champion not found for the paired gate: {DEFAULT_ARTIFACT}")
+        return 2
+    else:
         champ = joblib.load(DEFAULT_ARTIFACT)
         cX = build_features(champ["feature_recipe"]["name"],
                             _backbone_key(champ.get("backbone", "")))[keep]
         chead = _head_from_artifact(champ["pipeline"])
-        cres = S.nested_spatial_cv(cX, y, yc, groups, lambda: clone(chead))
+        if ref_labels is not None:
+            ref_files = set(pd.read_csv(ref_labels)["image_filename"])
+            mask = df["image_filename"].isin(ref_files).values
+            what = f"champion recipe on its own {int(mask.sum())} training frames"
+        else:
+            mask = np.ones(len(df), bool)
+            what = "champion recipe on all frames (recipe comparison)"
+        cres = S.masked_nested_cv(cX, y, yc, groups, lambda: clone(chead), mask)
         delta = S.paired_bootstrap_delta(yc, cres, res, groups)
-        print("\n  vs live champion (candidate − champion, paired cell bootstrap):")
+        print(f"  paired vs reference ({what}); candidate − reference, same folds:")
         for k, (dv, a, b) in delta.items():
             print(f"    Δ{k:8s} {dv:+.3f}  95% CI [{a:+.3f}, {b:+.3f}]")
+        print()
+
+    checks = decide(metrics, delta)
+    for k, ok in checks.items():
+        kind, m = k.split(" ")
+        if kind == "floor":
+            arrow = "≤" if m == "mae" else "≥"
+            print(f"  [{'PASS' if ok else 'FAIL'}] {m} {metrics[m]:.3f} {arrow} floor {FLOOR[m]}")
+        else:
+            bound = delta[m][2] if m == "mae" else delta[m][1]
+            arrow = "≤" if m == "mae" else "≥"
+            side = "CI high" if m == "mae" else "CI low"
+            print(f"  [{'PASS' if ok else 'FAIL'}] Δ{m} {side} {bound:+.3f} {arrow} {MARGIN[m]:+.2f}")
+
+    passed = all(checks.values())
+    print(f"\n{'✅ PASS — promotable' if passed else '❌ FAIL — do NOT ship'}")
+    if delta is not None:
         better = (delta["qwk"][1] > 0 and delta["mae"][2] < 0.02
                   and delta["bad_auc"][1] > -0.01)
         print("  → measurably better (ΔQWK CI > 0): "
-              f"{'YES' if better else 'NO — keep the champion'}")
+              f"{'YES' if better else 'NO (not worse is enough to pass)'}")
     return 0 if passed else 1
 
 
