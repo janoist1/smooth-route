@@ -662,7 +662,7 @@ def aggregate_frames(
         # Newer imagery than the labels: the road may have changed since, so the
         # model's estimate of the newer frames wins until they are labelled.
         labelled = []
-    labels = [f.manual_rqi for f in labelled]
+    labels = [f.manual_rqi for f in labelled if f.manual_rqi is not None]
     human_score = mean(labels) if labels else None
     return SegmentAggregate(
         n_images=len(scores),
