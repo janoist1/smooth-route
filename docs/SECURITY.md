@@ -209,7 +209,11 @@ reach only participants the owner invites by hand:
   (shape check, then a hash lookup cached 60 s per instance; DB errors fail
   closed and are logged as `research-access lookup failed`, e.g. a read-only
   role without `SELECT` on `research_access`) and turns on Közút quality for
-  that request only (a context variable read by `kozut_enabled()`). Every
+  that request only. The verdict travels in the ASGI scope
+  (`request.state`) and the GraphQL layer sets the flag read by
+  `kozut_enabled()` around each execution (`ResearchAccessExtension`): a
+  context variable set in the middleware alone did not reach the resolvers on
+  Vercel's Python runtime (2026-12-11). Every
   response has `Vary: X-Research-Access`; coded responses `Cache-Control:
   private, no-store`, so no shared cache or CDN can serve them to others.
   More than 10 invalid codes per client in 10 minutes → `429` for coded
