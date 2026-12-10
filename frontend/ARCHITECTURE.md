@@ -89,6 +89,13 @@ flips `roads.supported` and the map keeps the legacy split (grid < 14, dots ≥ 
   `VITE_MOCK_SEGMENTS=1`, or in the dev server with `?mockSegments=1`
   (`&mockCoverage=0` shows the "no data" route summary).
 
+Optional overlays (admin Magyar Közút layer, "Régi képek halványítása") sit
+behind one small layers button (`MapLayersControl`, lucide `Layers`): a compact
+popover, closed by default, Escape closes it. The open state and the overlay
+choices are remembered per browser by `modules/map/layerPrefs.ts` (guarded
+`localStorage`, defaults when storage is unavailable). Below zoom 13 the Közút
+layer draws `kozutGrid` cells; at 13+ the measured sections.
+
 Components: `SegmentLayer` (imperative Leaflet layer on the shared canvas),
 `SegmentDetailCard`, `RouteQualityCard` (inside `RoutePlanner`), `MapLegend`.
 Layout that changes on a phone lives in `components/roadCards.css` (breakpoint

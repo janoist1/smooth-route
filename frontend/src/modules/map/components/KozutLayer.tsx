@@ -87,11 +87,11 @@ export function KozutLayerToggle({
         : status === 'ready' && zoom < SEGMENT_MIN_ZOOM ? 'Rácsos áttekintés: nagyíts a szakaszokhoz.' : null
   return (
     <div className="kozut-layer-toggle">
-      <label>
+      <label className="map-layers__item">
         <input type="checkbox" checked={enabled} onChange={event => onChange(event.target.checked)} />
         Közút mérés (IRI)
       </label>
-      {enabled && notice && <div role="status">{notice}</div>}
+      {enabled && notice && <div role="status" className="map-layers__note">{notice}</div>}
     </div>
   )
 }
