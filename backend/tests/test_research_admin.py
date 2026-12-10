@@ -189,3 +189,81 @@ def test_local_admin_user_ids_add_to_the_db_role(monkeypatch):
         assert not auth.resolve_identity("Bearer user_x", session_factory=_Session).is_admin
     finally:
         auth.set_token_verifier(None)
+
+
+# ---- live bug 2026-12-11: issued code not honoured (real lookup, no stub) ------
+
+HEALTH = "{ researchAccessHealth { connection database activeCodes error } }"
+
+
+def _probe_app():
+    from starlette.applications import Starlette
+    from starlette.responses import JSONResponse
+    from starlette.routing import Route
+    from starlette.testclient import TestClient
+
+    from app.core.kozut_access import kozut_enabled
+    from app.core.research_access_middleware import ResearchAccessMiddleware
+
+    async def probe(request):
+        return JSONResponse({"kozut": kozut_enabled()})
+
+    app = Starlette(routes=[Route("/graphql", probe, methods=["POST"])])
+    app.add_middleware(ResearchAccessMiddleware)  # the real shared checker + lookup_active
+    return TestClient(app)
+
+
+@pytest.fixture
+def fresh_checker(monkeypatch):
+    monkeypatch.setattr(research_access, "_shared_checker", None)
+    monkeypatch.setattr(research_access, "_last_miss_log", [float("-inf")])
+    yield
+    research_access._shared_checker = None
+
+
+def test_a_code_issued_on_the_admin_page_unlocks_kozut(db, fresh_checker, monkeypatch):
+    # Public deploy shape: admin writes through its own URL, the site reads
+    # through DATABASE_URL, both reaching the same database.
+    monkeypatch.setattr(settings, "PUBLIC_READ_ONLY", True)
+    monkeypatch.setattr(settings, "RESEARCH_ADMIN_DATABASE_URL", "postgresql://admin-role")
+    code = run(read_schema, CREATE, ADMIN, n="Teszt").data["createResearchParticipant"]["code"]
+    client = _probe_app()
+    assert client.post("/graphql", headers={"X-Research-Access": code}).json() == {"kozut": True}
+    assert client.post("/graphql").json() == {"kozut": False}
+    health = run(read_schema, HEALTH, ADMIN).data["researchAccessHealth"]
+    assert [(h["connection"], h["activeCodes"], h["error"]) for h in health] == [
+        ("web", 1, None), ("admin", 1, None)]
+
+
+def test_split_databases_are_visible_in_health_and_logs(db, fresh_checker, monkeypatch, tmp_path, caplog):
+    # The suspected live failure: the admin page writes one database, the code
+    # check reads another (other Neon branch/database). The code is "not
+    # found"; the log and the admin health check say which database was read.
+    other = create_engine(f"sqlite:///{tmp_path / 'other.db'}")
+    ResearchAccess.__table__.create(other)
+    from app.core import database
+
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=other))
+    monkeypatch.setattr(settings, "PUBLIC_READ_ONLY", True)
+    monkeypatch.setattr(settings, "RESEARCH_ADMIN_DATABASE_URL", "postgresql://admin-role")
+    code = run(read_schema, CREATE, ADMIN, n="Teszt").data["createResearchParticipant"]["code"]
+    with caplog.at_level("WARNING", logger="app.services.research_access"):
+        assert _probe_app().post("/graphql", headers={"X-Research-Access": code}).json() == {"kozut": False}
+    assert "research-access code not found" in caplog.text
+    assert "other.db" in caplog.text and "active_codes=0" in caplog.text
+    assert code not in caplog.text
+    health = {h["connection"]: h for h in run(read_schema, HEALTH, ADMIN).data["researchAccessHealth"]}
+    assert health["web"]["activeCodes"] == 0 and health["admin"]["activeCodes"] == 1
+    assert health["web"]["database"] != health["admin"]["database"]
+    other.dispose()
+
+
+def test_health_reports_an_unreadable_table_instead_of_hiding_it(db, fresh_checker, monkeypatch, tmp_path):
+    empty = create_engine(f"sqlite:///{tmp_path / 'no_table.db'}")
+    from app.core import database
+
+    monkeypatch.setattr(database, "SessionLocal", sessionmaker(bind=empty))
+    (web,) = run(schema, HEALTH, ADMIN).data["researchAccessHealth"]  # local: one connection
+    assert web["activeCodes"] is None and "research_access" in web["error"]
+    assert codes(run(read_schema, HEALTH, None)) == ["FORBIDDEN"]
+    empty.dispose()

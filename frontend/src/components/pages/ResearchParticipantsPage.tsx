@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { useMutation, useQuery } from '@apollo/client/react'
 import { Copy, Check, FlaskConical } from 'lucide-react'
 import { gql } from 'modules/graphql'
-import { copyText, inviteLink } from 'modules/research'
+import { accessProblems, copyText, inviteLink } from 'modules/research'
+import type { AccessDb } from 'modules/research'
 import MainLayout from '../MainLayout'
 import './researchParticipants.css'
 
@@ -19,6 +20,22 @@ const PARTICIPANTS = gql(`
       lastSeenAt
       revokedAt
       active
+    }
+  }
+`)
+
+// Which database the site's code check reads ("web") vs the one this page
+// writes ("admin"). A mismatch means issued codes are never found.
+const HEALTH = gql(`
+  query ResearchAccessHealth {
+    researchAccessHealth {
+      connection
+      host
+      database
+      user
+      branch
+      activeCodes
+      error
     }
   }
 `)
@@ -90,8 +107,40 @@ const InviteBox: React.FC<{ invite: Invite; onClose: () => void }> = ({ invite, 
   )
 }
 
+const AccessHealth: React.FC<{ rows: readonly AccessDb[] }> = ({ rows }) => {
+  const problems = accessProblems(rows)
+  if (rows.length === 0) return null
+  return (
+    <section className={problems.length ? 'rp-health rp-health-bad' : 'rp-health'} aria-label="Kódellenőrzés">
+      {problems.length === 0 ? (
+        <p>Kódellenőrzés rendben: az oldal ugyanazt az adatbázist olvassa ({rows[0].activeCodes ?? 0} aktív kód).</p>
+      ) : (
+        <>
+          <p role="alert"><strong>A kiadott kódok nem fognak működni.</strong></p>
+          <ul>{problems.map(p => <li key={p}>{p}</li>)}</ul>
+        </>
+      )}
+      <details>
+        <summary>Kapcsolatok</summary>
+        <ul>
+          {rows.map(r => (
+            <li key={r.connection}>
+              <strong>{r.connection === 'web' ? 'Kódellenőrzés (web)' : 'Admin írás'}</strong>:{' '}
+              {[r.host, r.database, r.user, r.branch && `branch ${r.branch}`].filter(Boolean).join(' · ') || '—'}
+              {' · '}aktív kódok: {r.activeCodes ?? '—'}
+              {r.error && <> · hiba: {r.error}</>}
+            </li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  )
+}
+
 const ResearchParticipantsPage: React.FC = () => {
-  const { data, loading, error, refetch } = useQuery(PARTICIPANTS, { fetchPolicy: 'no-cache' })
+  const { data, loading, error, refetch: refetchList } = useQuery(PARTICIPANTS, { fetchPolicy: 'no-cache' })
+  const { data: health, refetch: refetchHealth } = useQuery(HEALTH, { fetchPolicy: 'no-cache', errorPolicy: 'all' })
+  const refetch = () => Promise.all([refetchList(), refetchHealth()])
   const [create, { loading: creating }] = useMutation(CREATE)
   const [revoke] = useMutation(REVOKE)
   const [name, setName] = useState('')
@@ -188,6 +237,7 @@ const ResearchParticipantsPage: React.FC = () => {
               </tbody>
             </table>
           )}
+          <AccessHealth rows={health?.researchAccessHealth ?? []} />
           <p className="rp-muted rp-note">
             „Utoljára használta” csak a helyi backenden töltődik; az éles oldal csak olvasó
             adatbázis-kapcsolattal fut, ezért ott üres.

@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { accessProblems } from 'modules/research'
 import ResearchParticipantsPage from './ResearchParticipantsPage'
 
 const CODE = 'Ab3_-xY'.repeat(5)
 const state = vi.hoisted(() => ({
   participants: [] as Array<Record<string, unknown>>,
+  health: [] as Array<Record<string, unknown>>,
   refetch: vi.fn(),
   create: vi.fn(),
   revoke: vi.fn(),
@@ -12,8 +14,11 @@ const state = vi.hoisted(() => ({
 
 vi.mock('../MainLayout', () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }))
 vi.mock('@apollo/client/react', () => ({
-  useQuery: () => ({ data: { researchParticipants: state.participants }, loading: false, error: undefined,
-    refetch: state.refetch }),
+  useQuery: (doc: { definitions: Array<{ name?: { value: string } }> }) => (
+    doc.definitions[0]?.name?.value === 'ResearchAccessHealth'
+      ? { data: { researchAccessHealth: state.health }, refetch: state.refetch }
+      : { data: { researchParticipants: state.participants }, loading: false, error: undefined,
+          refetch: state.refetch }),
   useMutation: (doc: { definitions: Array<{ name?: { value: string } }> }) => {
     const name = doc.definitions[0]?.name?.value
     return [name === 'CreateResearchParticipant' ? state.create : state.revoke, { loading: false }]
@@ -26,6 +31,10 @@ beforeEach(() => {
     { id: 1, name: 'Nagy Béla', createdAt: '2026-12-01T10:00:00', lastSeenAt: null, revokedAt: '2026-12-05T10:00:00', active: false },
   ]
   state.refetch.mockResolvedValue({})
+  state.health = [
+    { connection: 'web', host: 'ep-a', database: 'neondb', user: 'web_ro', branch: 't1', activeCodes: 1, error: null },
+    { connection: 'admin', host: 'ep-a', database: 'neondb', user: 'research_admin', branch: 't1', activeCodes: 1, error: null },
+  ]
   state.create.mockResolvedValue({ data: { createResearchParticipant: { code: CODE, participant: { id: 3, name: 'Szabó Cili' } } } })
   state.revoke.mockResolvedValue({ data: { revokeResearchParticipant: { id: 2, active: false } } })
 })
@@ -71,4 +80,23 @@ it('revokes after confirmation and shows backend errors', async () => {
   fireEvent.change(screen.getByLabelText('Név'), { target: { value: 'X' } })
   fireEvent.click(screen.getByRole('button', { name: 'Meghívó létrehozása' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Too many participant changes')
+})
+
+it('says the code check is healthy when both connections see the same database', () => {
+  render(<ResearchParticipantsPage />)
+  expect(screen.getByText(/Kódellenőrzés rendben/)).toBeInTheDocument()
+})
+
+it('warns loudly when the code check reads another database or cannot read the table', () => {
+  const web = { connection: 'web', host: 'ep-a', database: 'neondb', branch: 't1', activeCodes: 0, error: null }
+  const admin = { connection: 'admin', host: 'ep-b', database: 'neondb', branch: 't2', activeCodes: 1, error: null }
+  expect(accessProblems([web, admin])).toEqual(['A kódellenőrzés más adatbázist olvas, mint amit ez az oldal ír.'])
+  expect(accessProblems([{ ...web, host: 'ep-b', branch: 't2' }, admin])[0]).toMatch(/0 aktív kódot lát/)
+  expect(accessProblems([{ ...web, activeCodes: null, error: 'InsufficientPrivilege: permission denied for table research_access' }, admin]))
+    .toEqual(['web: InsufficientPrivilege: permission denied for table research_access'])
+  expect(accessProblems([{ ...web, activeCodes: 1, host: 'ep-b', branch: 't2' }, admin])).toEqual([])
+
+  state.health = [web, admin]
+  render(<ResearchParticipantsPage />)
+  expect(screen.getByText('A kiadott kódok nem fognak működni.')).toBeInTheDocument()
 })

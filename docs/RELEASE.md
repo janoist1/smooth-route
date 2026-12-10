@@ -121,6 +121,14 @@ into chat or a file.
      2026-12-10: delete, label change and other tables are refused.
 4. **Redeploy** happens with the `master` merge (release order step 7).
 
+**If a valid code shows model data only:** open `/admin/kutatas`; the
+"Kódellenőrzés" box at the bottom compares the two connections. A red box
+means the site's `DATABASE_URL` reads another Neon branch / database than
+`RESEARCH_ADMIN_DATABASE_URL` writes (fix: point both at the production
+branch's `neondb`, redeploy), or the web role cannot read the table (fix:
+`GRANT SELECT ON research_access TO <web role>`). Vercel logs show the same
+as `research-access code not found; lookup db: …`.
+
 Without step 3 the admin page answers "not configured" (`UNAVAILABLE`);
 without steps 1–2 nobody can sign in, and the public site stays exactly as
 anonymous as before (no sign-in button outside `/admin`).

@@ -14,7 +14,7 @@ from app.graphql.schema import FullQuery, PublicQuery, read_schema, schema
 PUBLIC_QUERY_FIELDS = {
     "me", "point", "points", "roadQualityGrid", "roadSegments", "routeQuality",
     "segmentFrames", "job", "activeJob", "routeAlternatives", "routingProvider",
-    "researchParticipants",  # IsAdmin: research-participant admin page
+    "researchParticipants", "researchAccessHealth",  # IsAdmin: research admin page
 }
 PUBLIC_MUTATION_FIELDS = {"createResearchParticipant", "revokeResearchParticipant"}
 ADMIN_QUERY_FIELDS = {

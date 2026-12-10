@@ -35,3 +35,9 @@
   .rp-page { padding: 80px 12px 32px; }
   .rp-table th:nth-child(2), .rp-table td:nth-child(2) { display: none; }
 }
+.rp-health { margin-top: 20px; padding: 12px 14px; border-radius: 10px; font-size: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1); color: #9ca3af; }
+.rp-health p { margin: 0 0 6px; }
+.rp-health ul { margin: 6px 0 0; padding-left: 18px; }
+.rp-health summary { cursor: pointer; }
+.rp-health-bad { border-color: rgba(248, 113, 113, 0.6); background: rgba(248, 113, 113, 0.08); color: #fecaca; }
