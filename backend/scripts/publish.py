@@ -69,8 +69,22 @@ PUBLIC_COLUMNS = [
     "created_at",
 ]
 
-# Publish all segment columns, including the derived Közút measurements.
+# Publish all segment columns. The derived Közút columns travel as NULL unless
+# the publisher opts in (--with-kozut / PUBLISH_KOZUT=1): Közút data is licensed
+# for research, so Neon holds none of it until Közút's written OK.
 SEGMENT_COLUMNS = [c.name for c in RoadSegment.__table__.columns]
+KOZUT_COLUMNS = tuple(c for c in SEGMENT_COLUMNS if c.startswith("kozut_"))
+
+
+def kozut_opt_in(flag: bool) -> bool:
+    return flag or os.environ.get("PUBLISH_KOZUT", "").strip().lower() in {"1", "true", "yes"}
+
+
+def withhold_kozut(segments: list[dict], with_kozut: bool) -> list[dict]:
+    """Segments as published: Közút columns kept only with the explicit opt-in."""
+    if with_kozut:
+        return segments
+    return [{**s, **dict.fromkeys(KOZUT_COLUMNS)} for s in segments]
 
 BATCH = 2000
 
@@ -158,7 +172,11 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true",
                     help="read the source and report what would be published; "
                          "the target (if set) is only read, never written")
+    ap.add_argument("--with-kozut", action="store_true",
+                    help="also publish the derived Magyar Közút segment columns "
+                         "(or PUBLISH_KOZUT=1); default: they are published as NULL")
     args = ap.parse_args()
+    with_kozut = kozut_opt_in(args.with_kozut)
 
     target_url = os.environ.get("PUBLISH_DATABASE_URL")
     if not target_url and not args.dry_run:
@@ -181,9 +199,12 @@ def main() -> None:
     ]
     segments = read_segments(src_engine)
     with_images = sum(1 for s in segments if s["n_images"])
-    with_kozut = sum(1 for s in segments if s["kozut_rqi"] is not None)
+    n_kozut = sum(1 for s in segments if s["kozut_rqi"] is not None)
     print(f"read {len(segments)} road segments from source "
-          f"({with_images} with images, {with_kozut} with Közút measurements)")
+          f"({with_images} with images, {n_kozut} with Közút measurements)")
+    segments = withhold_kozut(segments, with_kozut)
+    print("Közút columns: " + ("PUBLISHED (--with-kozut / PUBLISH_KOZUT=1)" if with_kozut
+                               else "withheld (published as NULL; opt in with --with-kozut)"))
 
     # Never ship a credential (e.g. a Street View Static URL with ?key= in a
     # local image_url). image_url is already dropped; this guards every column.

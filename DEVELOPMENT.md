@@ -78,7 +78,9 @@ transforms EPSG:23700 lines to EPSG:4326 and computes their midpoints.
 
 `apply_kozut.py` recomputes matches on all stored segments, including segments
 without images. A section needs valid IRI, a midpoint within 15 m, and a local
-bearing difference under 30° in either travel direction. IRI is weighted by
+bearing difference under 30° in either travel direction. OSM `service` roads
+are skipped unless their name/ref equals the section's road number (they run
+parallel to measured roads and would borrow their IRI). IRI is weighted by
 the length each section covers along the OSM segment. Rut depth is the mean
 of available values in millimetres. Coverage measures the union of matched
 lengths, and the date is the latest valid date among contributing sections.
@@ -86,7 +88,8 @@ Segment rebuilds (`build_segments.py`, job- and label-triggered refreshes)
 carry the five columns over by segment id, so a refresh never silently drops
 them. Re-run `apply_kozut.py` after a source reload or a full geometry rebuild
 anyway: only the matcher sees new or reshaped pieces. Then run `scripts/publish.py` as part of the
-approved [release flow](docs/RELEASE.md). The raw export stays local.
+approved [release flow](docs/RELEASE.md); it publishes the Közút columns as
+NULL unless run with `--with-kozut` (or `PUBLISH_KOZUT=1`). The raw export stays local.
 
 `KOZUT_PUBLIC=1` selects official quality on segments with a grade and at
 least 50% coverage. The default is off. Both the segment map and route

@@ -34,6 +34,10 @@ MATCHES = text("""
           ON m.geom && ST_Expand(s.geom, 0.0003)
          AND ST_DWithin(CAST(m.mid AS geography), CAST(s.geom AS geography), :distance_m)
         WHERE m.irij >= 0 AND m.irij < 'Infinity'
+          -- Service roads run parallel to measured main roads within 15 m and
+          -- would borrow their IRI; keep one only when its name/ref is the
+          -- section's road number.
+          AND (s.highway IS DISTINCT FROM 'service' OR trim(s.road_name) = trim(m.kszam))
     ), aligned AS MATERIALIZED (
         SELECT c.*
         FROM candidates c

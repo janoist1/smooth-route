@@ -22,8 +22,12 @@ latest source export, then `apply_kozut.py` before the publish. Check the
 match and coverage counts with `apply_kozut.py --dry-run` before applying.
 See the [local workflow](../DEVELOPMENT.md#magyar-közút-pavement-measurements).
 
-`publish.py` upgrades Neon to the release's Alembic head and copies the five
-Közút columns in `road_segments`. The source rows in `kozut.meres` stay local.
+`publish.py` upgrades Neon to the release's Alembic head. By default it
+publishes the five Közút columns in `road_segments` as **NULL**: Közút data is
+licensed for research, so Neon holds none of it until Közút's written OK. Only
+then publish with `--with-kozut` (or `PUBLISH_KOZUT=1`); the run prints
+`Közút columns: PUBLISHED` or `withheld`. The source rows in `kozut.meres`
+always stay local.
 Migration `0012` can create the empty table on Neon as part of the common
 schema. The public API reads the per-segment columns. Keep `KOZUT_PUBLIC`
 off for the model-only rollout. Deploy the API with the new GraphQL fields
