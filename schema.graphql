@@ -348,6 +348,10 @@ type RoadSegment {
   captureDateMin: String
   captureDateMax: String
   confidenceReason: String
+  qualitySource: String!
+  kozutIri: Float
+  kozutRutMm: Float
+  kozutMeasuredOn: Date
   streetViewUrl: String
 }
 

@@ -597,3 +597,43 @@ def test_frame_loader_discards_unusable_and_unscored_human_labels():
     assert [f.id for f in loaded.frames] == [3]
     assert loaded.frames[0].manual_rqi == SCALE.best
     assert loaded.unusable == 1 and loaded.unscored == 1
+
+
+class _RecordingDb:
+    def __init__(self, kept):
+        self.kept, self.calls, self.committed = kept, [], False
+
+    def execute(self, stmt, params=None):
+        sql = str(stmt)
+        self.calls.append((sql, params))
+        rows = self.kept if sql.startswith("SELECT id, kozut_iri") else []
+        return SimpleNamespace(mappings=lambda: SimpleNamespace(fetchall=lambda: rows))
+
+    def commit(self):
+        self.committed = True
+
+    def rollback(self):
+        pass
+
+
+@pytest.mark.parametrize("only_ids", [None, {100}])
+def test_write_rows_keeps_kozut_columns_across_a_rebuild(only_ids):
+    from app.services import road_segments
+    kept = [{"id": "100:0", "kozut_iri": 1.4, "kozut_rut_mm": 3.0, "kozut_rqi": 4,
+             "kozut_measured_on": None, "kozut_coverage": 0.9}]
+    db = _RecordingDb(kept)
+    road_segments.write_rows(db, [], only_ids)
+    sqls = [sql for sql, _ in db.calls]
+    snapshot = next(i for i, s in enumerate(sqls) if s.startswith("SELECT id, kozut_iri"))
+    delete = next(i for i, s in enumerate(sqls) if s.startswith("DELETE FROM road_segments"))
+    restore = next(i for i, s in enumerate(sqls) if s.startswith("UPDATE road_segments SET kozut_iri"))
+    assert snapshot < delete < restore and db.committed
+    assert db.calls[restore][1] == kept
+    assert ("osm_way_id = ANY(:ids)" in sqls[snapshot]) is (only_ids is not None)
+
+
+def test_write_rows_without_lines_skips_the_kozut_snapshot():
+    from app.services import road_segments
+    db = _RecordingDb([])
+    road_segments.write_rows(db, [], set())
+    assert not any("kozut" in sql for sql, _ in db.calls)

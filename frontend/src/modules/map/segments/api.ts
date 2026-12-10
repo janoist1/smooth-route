@@ -30,6 +30,10 @@ export const GET_ROAD_SEGMENTS = gql(`
       path
       rqi
       score
+      qualitySource
+      kozutIri
+      kozutRutMm
+      kozutMeasuredOn
       pBad
       confidence
       confidenceLevel
@@ -70,15 +74,19 @@ export const GET_ROUTE_QUALITY = gql(`
         path
         rqi
         score
+        qualitySource
+        kozutIri
+        kozutRutMm
+        kozutMeasuredOn
         pBad
         confidence
         confidenceLevel
         confidenceReason
         nImages
-      humanChecked
-      nHumanLabels
-      modelScore
-      modelRqi
+        humanChecked
+        nHumanLabels
+        modelScore
+        modelRqi
         lengthM
         roadName
         highway

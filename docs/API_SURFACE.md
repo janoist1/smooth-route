@@ -164,9 +164,9 @@ type RoadSegment {
   id: ID!                   # "<osmWayId>:<pieceIndex>", stable across rebuilds
   path: [[Float!]!]!        # [[lat, lng], ...]
   rqi: Int                  # canonical RQI level, including human-only levels
-  score: Float              # aggregated continuous score, same scale
-  pBad: Float               # 0–1, mean P(bad) of the frames
-  confidence: Float!        # 0–1, after the image-age factor
+  score: Float              # effective score on the canonical scale
+  pBad: Float               # 0–1, mean P(bad) of the frames when applicable
+  confidence: Float!        # 0–1, after the image-age factor for image quality
   confidenceLevel: String!  # "high" | "medium" | "low"
   nImages: Int!
   humanChecked: Boolean!    # displayed grade comes from usable human-labelled frames
@@ -179,6 +179,10 @@ type RoadSegment {
   captureDateMin: String    # "YYYY-MM", oldest / newest frame on the segment
   captureDateMax: String
   confidenceReason: String  # "few_images" | "disagreement" | "near_threshold" | "old_images" | "unlabelled_area"; null when high
+  qualitySource: String!    # "kozut" | "model"
+  kozutIri: Float            # length-weighted IRI in mm/m
+  kozutRutMm: Float          # mean rut depth in millimetres
+  kozutMeasuredOn: Date      # latest valid contributing measurement date (YYYY-MM-DD)
   streetViewUrl: String     # Street View deep link at the piece midpoint
 }
 type RouteQuality {
@@ -199,13 +203,21 @@ segmentId: ID
 ```
 
 **`roadSegments`** — `bbox` = `[minLng, minLat, maxLng, maxLat]` (same order as
-`roadQualityGrid`). Returns only segments that have frames. Below **zoom 13**
+`roadQualityGrid`). Returns only segments with effective quality. Below **zoom 13**
 it returns `[]` (the quality grid is the overview there); at most 5000
 segments per call (best-supported first). Geometry is simplified with
 `ST_Simplify` (Douglas-Peucker, collapsed pieces kept) at half a screen pixel for the zoom, unsimplified
 from zoom 18. Unmeasured geometry is stored for matching but excluded from
 this map query, so returned `rqi` / `score` are in practice never null.
 
+- `qualitySource` is `"kozut"` when `KOZUT_PUBLIC=1`, the segment has an
+  official grade, and coverage is at least 50%. The IRI cut-points give its
+  `rqi`, and the numeric grade is used as `score`. It can appear with
+  `nImages = 0`. These segments have `confidence = 1`,
+  `confidenceLevel = "high"`, `humanChecked = false` and null `pBad` and
+  `confidenceReason`. The card and map credit Magyar Közút Nonprofit Zrt.
+  Otherwise `qualitySource` is `"model"`, the three Közút fields are null,
+  and the existing image-based rules apply. `KOZUT_PUBLIC` defaults to off.
 - `humanChecked` / `nHumanLabels` — human labels override the model only on
   the segment their usable, scored frames snap to (the same frame set as
   `segmentFrames`). `score` is the mean `training_data.manual_rqi`; `rqi` is
@@ -240,10 +252,12 @@ are stored (default/minimum 30 m = twice the 15 m match radius).
 - `coveredLengthM` is by definition `sum(lengthByRqi)` — length that runs
   along a segment without a class is not "covered".
 - `meanScore` is the length-weighted mean of the segments' `score` over the
-  covered part; `null` when `coveredLengthM` is 0.
+  covered part. This includes eligible Közút-only segments when enabled.
+  The same effective scores determine the smoothest alternative via
+  `impactScore`. `meanScore` is null when `coveredLengthM` is 0.
 - `meanRqi` classifies the unrounded mean using the segment cut-points, so
-  the route badge agrees with segment colours; a mean nearest to a human-only
-  level outside the model range uses that canonical level. `null` without coverage.
+  the route badge agrees with segment colours. A mean nearest to a level
+  outside the model range uses that canonical level. `null` without coverage.
 - `worstSegments`: up to 5, **worst first**, **excluding
   `confidenceLevel = "low"`**, only segments the route really runs along
   (≥ 25 m, or half of a shorter segment). Same `id`s as `roadSegments`.
@@ -325,7 +339,9 @@ is an error, not a silent default. Stored values were converted by Alembic
   `piece_index`, `geom` (LineString 4326, GiST), `length_m`, `road_name`,
   `highway`, `n_images`, `score`, `rqi`, `p_bad`, `confidence`,
   `unlabelled_area` (`0007`), `human_checked`, `n_human_labels`, `model_score`,
-  `model_rqi` (`0011`), `capture_date_min/max`, `updated_at`. Derived data —
+  `model_rqi` (`0011`), `capture_date_min/max`, `updated_at`, `kozut_iri`,
+  `kozut_rut_mm`, `kozut_rqi`, `kozut_measured_on`, `kozut_coverage` (`0013`,
+  populated by `scripts/apply_kozut.py`). Derived data —
   safe to rebuild. Measured pieces and unmeasured pieces within the configured
   neighbourhood are stored. `osm_way_id` is the smallest OSM way id of the stitched road.
 - Builder: `cd backend && ../.venv/bin/python scripts/build_segments.py` (writes)
@@ -362,11 +378,10 @@ is an error, not a silent default. Stored values were converted by Alembic
   together with `street_view_images` (`--dry-run` reports without touching
   the target). This includes the bounded null-score neighbours needed by
   public `routeQuality`; dropping them would restore false parallel-road coverage.
-  Run the builder before publishing. `SEGMENT_COLUMNS` derives from the ORM,
-  so all `0011` columns are copied; raw training labels remain local. For the
-  first upgrade, migrate the local source (`alembic upgrade head`) and run
-  `scripts/build_segments.py --offline` to apply existing labels. Then use the
-  normal owner-approved publish flow (target migrations run automatically).
+  Build the segments and apply the loaded Közút measurements before publishing.
+  `SEGMENT_COLUMNS` derives from the ORM and includes the derived measurements.
+  Raw training labels and raw Közút rows stay local. The owner-approved
+  publish runs target migrations automatically.
 
 **Attribution (required).** The geometry is © OpenStreetMap contributors,
 ODbL. Any map that draws `RoadSegment.path` must show

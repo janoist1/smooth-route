@@ -5,6 +5,8 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.core.config import settings
+from app.core.rqi_scale import SCALE
 from app.services import road_segments, segment_read
 from app.services.segment_read import (
     _ENVELOPE_PAD_DEG,
@@ -163,6 +165,36 @@ def test_map_query_excludes_unmeasured_rows(missing):
     sql = db.calls[0][0]
     assert "s.n_images > 0" in sql
     assert "s.score IS NOT NULL" in sql and "s.rqi IS NOT NULL" in sql
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_map_query_includes_kozut_only_segments_when_enabled(monkeypatch, enabled):
+    image_row = row("1:0", 0, 200)
+    official_row = row("2:0", 0, 200, north=10)
+    official_row.n_images, official_row.rqi, official_row.score = 0, None, None
+    for candidate in (image_row, official_row):
+        candidate.kozut_rqi = SCALE.best
+        candidate.kozut_coverage = 0.5
+        candidate.kozut_iri = 1.2
+        candidate.kozut_rut_mm = 3.5
+        candidate.kozut_measured_on = dt.date(2025, 6, 10)
+
+    monkeypatch.setattr(settings, "KOZUT_PUBLIC", enabled)
+    db = FakeDb([image_row, official_row])
+    records = segment_read.fetch_segments_in_bbox(db, [19.0, 47.0, 19.1, 47.6], 15, CFG)
+    sql, params = db.calls[0]
+    assert "s.kozut_rqi IS NOT NULL AND s.kozut_coverage >= :min_coverage" in sql
+    assert params["kozut_public"] is enabled and params["min_coverage"] == 0.5
+    if enabled:
+        assert [r.id for r in records] == [image_row.id, official_row.id]
+        assert all(r.quality_source == "kozut" and r.score == float(SCALE.best) for r in records)
+        assert records[1].n_images == 0 and records[1].kozut_measured_on == official_row.kozut_measured_on
+    else:
+        (model,) = records
+        assert (model.id, model.quality_source, model.rqi, model.score, model.p_bad) == (
+            image_row.id, "model", image_row.rqi, image_row.score, image_row.p_bad,
+        )
+        assert model.kozut_iri is model.kozut_rut_mm is model.kozut_measured_on is None
 
 
 def test_segment_frames_query_rejects_unmeasured_target():

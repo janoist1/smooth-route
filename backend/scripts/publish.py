@@ -21,6 +21,8 @@ them to avoid borrowing a measured parallel road's score. The builder prunes
 distant unmeasured pieces before they enter this table or the upload.
 Run build_segments.py before publishing; if the local table is missing or
 empty the target's segments are emptied too (and a warning is printed).
+After rebuilding, apply_kozut.py fills the five per-segment Közút columns.
+The source measurements in kozut.meres are never copied.
 
 The replace uses DELETE, not TRUNCATE: TRUNCATE holds an ACCESS EXCLUSIVE lock
 until commit, so every live read on the public site would hang for the whole
@@ -67,8 +69,7 @@ PUBLIC_COLUMNS = [
     "created_at",
 ]
 
-# road_segments is derived, public-by-nature data (OSM geometry + aggregates):
-# every column is published as is.
+# Publish all segment columns, including the derived Közút measurements.
 SEGMENT_COLUMNS = [c.name for c in RoadSegment.__table__.columns]
 
 BATCH = 2000
@@ -179,8 +180,10 @@ def main() -> None:
         for row in rows
     ]
     segments = read_segments(src_engine)
-    with_data = sum(1 for s in segments if s["n_images"])
-    print(f"read {len(segments)} road segments from source ({with_data} with data)")
+    with_images = sum(1 for s in segments if s["n_images"])
+    with_kozut = sum(1 for s in segments if s["kozut_rqi"] is not None)
+    print(f"read {len(segments)} road segments from source "
+          f"({with_images} with images, {with_kozut} with Közút measurements)")
 
     # Never ship a credential (e.g. a Street View Static URL with ?key= in a
     # local image_url). image_url is already dropped; this guards every column.

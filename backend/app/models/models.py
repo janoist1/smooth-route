@@ -98,6 +98,7 @@ class RoadSegment(Base):
     __tablename__ = "road_segments"
     __table_args__ = (
         UniqueConstraint("osm_way_id", "piece_index", name="uq_road_segments_way_piece"),
+        CheckConstraint("kozut_coverage BETWEEN 0 AND 1", name="ck_road_segments_kozut_coverage"),
     )
 
     # "<osm_way_id>:<piece_index>" — stable across rebuilds, so client caches
@@ -127,6 +128,11 @@ class RoadSegment(Base):
     unlabelled_area: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     capture_date_min: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
     capture_date_max: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    kozut_iri: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    kozut_rut_mm: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    kozut_rqi: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    kozut_measured_on: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    kozut_coverage: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=func.now())
 
 

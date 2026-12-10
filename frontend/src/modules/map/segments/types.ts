@@ -18,6 +18,11 @@ export interface RoadSegment {
   rqi: number | null
   /** Continuous score on the canonical scale. */
   score: number | null
+  qualitySource?: 'kozut' | 'model'
+  kozutIri?: number | null
+  kozutRutMm?: number | null
+  /** Latest measurement day, "YYYY-MM-DD". */
+  kozutMeasuredOn?: string | null
   /** Calibrated probability that the road is bad (0–1). */
   pBad: number | null
   /** 0–1; how much the estimate can be trusted. */

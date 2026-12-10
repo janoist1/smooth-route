@@ -4,13 +4,12 @@ import L from 'leaflet'
 import type { Feature, LineString, MultiLineString } from 'geojson'
 import { RQI_UNKNOWN, rqiScoreLabelHu } from '../../ui'
 import { useKozutState, useKozutViewport } from '../hooks'
-import { kozutColor } from '../kozutStyle'
+import { KOZUT_ATTRIBUTION, kozutColor } from '../kozutStyle'
 import { SEGMENT_MIN_ZOOM } from '../segments/style'
 import type { KozutSegment } from '../types'
 import './roadCards.css'
 
 const numberFormat = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 })
-const attribution = 'Forrás: Magyar Közút Nonprofit Zrt.'
 
 const measurement = (value: number | null | undefined, unit: string) =>
   value == null ? RQI_UNKNOWN.label_hu : `${numberFormat.format(value)} ${unit}`
@@ -26,7 +25,7 @@ function popup(segment: KozutSegment) {
     `IRI: ${measurement(segment.iri, 'mm/m')}${grade}`,
     `Nyomvályú: ${measurement(segment.rutMm, 'mm')}`,
     `Mérés dátuma: ${date}`,
-    attribution,
+    KOZUT_ATTRIBUTION,
   ]) {
     const line = document.createElement('div')
     line.textContent = text

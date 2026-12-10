@@ -1,8 +1,9 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
 import { useViewer } from '../../auth'
-import { RQI_LEVELS, getRQIColor } from '../../ui'
+import { RQI_LEVELS, RQI_UNKNOWN, getRQIColor } from '../../ui'
 import { STALE_AFTER_YEARS } from '../captureDate'
+import { KOZUT_ATTRIBUTION } from '../kozutStyle'
 import type { RoadSegment } from '../segments/types'
 import { pathMidpoint, streetViewUrl } from '../segments/geometry'
 import {
@@ -32,6 +33,7 @@ interface SegmentDetailCardProps {
 }
 
 const CONFIDENCE_STEPS: Record<string, number> = { low: 1, medium: 2, high: 3 }
+const iriFormat = new Intl.NumberFormat('hu-HU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
 
 /**
  * Detail card of one road segment. Pure presentation (everything comes from
@@ -50,6 +52,8 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
   const steps = CONFIDENCE_STEPS[segment.confidenceLevel] ?? 0
   const staleness = captureStaleness(segment.captureDateMin, segment.captureDateMax)
   const midpoint = pathMidpoint(segment.path)
+  const measured = segment.qualitySource === 'kozut'
+  const iri = segment.kozutIri == null ? RQI_UNKNOWN.label_hu : `${iriFormat.format(segment.kozutIri)} mm/m`
 
   return (
     <section
@@ -72,7 +76,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
         {/* Quality: class label + the continuous score behind it */}
         <div className="road-card__row" data-testid="segment-quality">
           <span className="road-badge">{rqiLabelHu(segment.rqi)}</span>
-          {segment.score != null && (
+          {!measured && segment.score != null && (
             <span className="road-card__dim">
               Pontszám: <span className="road-card__strong">{formatScore(segment.score)}</span>{' '}
               ({SCALE_HINT})
@@ -80,19 +84,26 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           )}
         </div>
 
-        {segment.humanChecked && (
+        {measured && (
+          <div>
+            <div>Mérés: Magyar Közút (IRI {iri}, {segment.kozutMeasuredOn ?? 'ismeretlen dátum'})</div>
+            <div className="road-card__dim">{KOZUT_ATTRIBUTION}</div>
+          </div>
+        )}
+
+        {!measured && segment.humanChecked && (
           <div data-testid="segment-human-checked">
             Ember által ellenőrzött ({segment.nHumanLabels} kép)
           </div>
         )}
-        {segment.humanChecked && isAdmin && !loading && segment.modelRqi != null && (
+        {!measured && segment.humanChecked && isAdmin && !loading && segment.modelRqi != null && (
           <div className="road-card__dim" data-testid="segment-model-estimate">
             Modell becslése: {rqiLabelHu(segment.modelRqi)}
             {segment.modelScore != null && ` (${formatScore(segment.modelScore)})`}
           </div>
         )}
 
-        {!segment.humanChecked && segment.pBad != null && (
+        {!measured && !segment.humanChecked && segment.pBad != null && (
           <div data-testid="segment-pbad">
             <div className="road-card__row road-card__dim">
               <span>Rossz út valószínűsége</span>
@@ -109,7 +120,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           </div>
         )}
 
-        <div data-testid="segment-confidence">
+        {!measured && <div data-testid="segment-confidence">
           <div className="road-card__row">
             <span>
               Megbízhatóság:{' '}
@@ -129,10 +140,10 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
               ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
               : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
           </div>
-        </div>
+        </div>}
 
         {/* The estimate is as current as the Street View images it is based on. */}
-        <div>
+        {!measured && <div>
           <div data-testid="segment-capture">
             Képek készültek:{' '}
             <span
@@ -151,9 +162,9 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
               A képek egy része {STALE_AFTER_YEARS} évnél régebbi.
             </div>
           )}
-        </div>
+        </div>}
 
-        {isAdmin && !loading && (
+        {isAdmin && !loading && (!measured || segment.nImages > 0) && (
           <Link className="road-link" to={`/training/quick?segment=${encodeURIComponent(segment.id)}`}>
             Képek címkézése
           </Link>

@@ -14,6 +14,7 @@ from app.services.segment_read import (
     MAX_PATH_POINTS,
     SEGMENTS_MIN_ZOOM,
     SegmentRecord,
+    effective_quality,
     fetch_segments_in_bbox,
     match_frames_to_segment,
     normalize_path,
@@ -133,6 +134,77 @@ def test_single_long_edge_is_split_into_many_small_boxes():
 
 # ---- route summary --------------------------------------------------------
 
+@pytest.mark.parametrize("enabled, coverage, grade, uses_kozut", [
+    (True, 0.5, SCALE.best, True),
+    (True, 0.4999, SCALE.best, False),
+    (False, 1.0, SCALE.best, False),
+    (True, None, SCALE.best, False),
+    (True, 1.0, None, False),
+])
+def test_effective_quality_prefers_eligible_kozut_measurements(enabled, coverage, grade, uses_kozut):
+    model_rqi = SCALE.value_of("fair")
+    model = record("42:1", 0, 150, model_rqi, float(model_rqi) + 0.1, p_bad=0.6)
+    measured = replace(model, kozut_rqi=grade, kozut_coverage=coverage, kozut_iri=1.5)
+    effective = effective_quality(measured, kozut_public=enabled)
+    if uses_kozut:
+        assert effective.quality_source == "kozut"
+        assert effective.rqi == SCALE.best and effective.score == float(SCALE.best)
+        assert effective.kozut_iri == 1.5
+        assert effective.kozut_rut_mm is None and effective.kozut_measured_on is None
+        assert effective.p_bad is None and effective.confidence_level == "high"
+    else:
+        assert effective == model
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_kozut_only_segments_contribute_to_public_route_quality_and_ranking(monkeypatch, no_db, enabled):
+    from app.core.config import settings
+    from app.graphql import route_alternatives
+    from app.graphql.schema import read_schema
+    from app.services import routing, segment_read
+
+    model_rqi = SCALE.value_of("fair")
+    model = record("1:0", 0, 150, model_rqi, float(model_rqi))
+    measured = replace(
+        record("2:0", 0, 150, None, None, level="low", north=100, n=0),
+        kozut_rqi=SCALE.best, kozut_coverage=0.5, kozut_iri=1.2,
+        kozut_rut_mm=3.0, kozut_measured_on=dt.date(2025, 6, 10),
+    )
+    monkeypatch.setattr(settings, "KOZUT_PUBLIC", enabled)
+    monkeypatch.setattr(segment_read, "fetch_segments_near_path", lambda *args: [model, measured])
+    fields = "id rqi score qualitySource kozutIri kozutRutMm kozutMeasuredOn"
+    result = read_schema.execute_sync(
+        f"query($p: [[Float!]!]!) {{ routeQuality(path: $p) {{ coveredLengthM impactScore meanRqi "
+        f"worstSegments {{ {fields} }} }} }}",
+        variable_values={"p": [list(point) for point in measured.path]},
+        context_value={"identity": None},
+    )
+    assert not result.errors
+    quality = result.data["routeQuality"]
+    if enabled:
+        assert quality["coveredLengthM"] == pytest.approx(150, abs=1)
+        assert quality["impactScore"] == 0
+        assert quality["meanRqi"] == SCALE.best
+        assert quality["worstSegments"] == [{
+            "id": measured.id, "rqi": SCALE.best, "score": float(SCALE.best),
+            "qualitySource": "kozut", "kozutIri": 1.2, "kozutRutMm": 3.0,
+            "kozutMeasuredOn": "2025-06-10",
+        }]
+    else:
+        assert quality == {"coveredLengthM": 0.0, "impactScore": None, "meanRqi": None, "worstSegments": []}
+
+    routes = [
+        {"points": [{"lat": lat, "lng": lng} for lat, lng in segment.path],
+         "duration_s": seconds, "distance_m": segment.length_m, "summary": segment.id}
+        for segment, seconds in [(model, 60), (measured, 65)]
+    ]
+    monkeypatch.setattr(routing.routing_service, "get_routes", lambda *args: routes)
+    monkeypatch.setattr(route_alternatives, "get_db_session", _NoDb)
+    ranked = route_alternatives._route_alternatives("47.5,19.05", "47.48,19.08")
+    assert ranked.fastest_index == 0
+    assert ranked.smoothest_index == (1 if enabled else 0)
+
+
 def test_summarize_route_excludes_low_confidence_from_worst():
     records = [
         record("good", 0, 150, 1, 1.3),
@@ -236,6 +308,10 @@ def test_graphql_contract_matches_what_the_frontend_builds_against():
             "captureDateMin: String",
             "captureDateMax: String",
             "confidenceReason: String",
+            "qualitySource: String!",
+            "kozutIri: Float",
+            "kozutRutMm: Float",
+            "kozutMeasuredOn: Date",
             "streetViewUrl: String",
         ]
         assert _sdl_block(sdl, "type RouteQuality {") == [
@@ -280,7 +356,8 @@ def test_resolvers_are_anonymous_and_map_records(monkeypatch, no_db):
     result = read_schema.execute_sync(
         """{ roadSegments(bbox: [19.0, 47.4, 19.2, 47.6], zoom: 15) {
                id path rqi score pBad confidence confidenceLevel confidenceReason nImages
-               lengthM roadName highway captureDateMin captureDateMax streetViewUrl } }""",
+               lengthM roadName highway captureDateMin captureDateMax streetViewUrl
+               qualitySource kozutIri kozutRutMm kozutMeasuredOn } }""",
         context_value={"identity": None},
     )
     assert result.errors is None
@@ -290,6 +367,8 @@ def test_resolvers_are_anonymous_and_map_records(monkeypatch, no_db):
     assert (seg["rqi"], seg["score"], seg["pBad"], seg["confidence"]) == (3, 2.718, 0.612, 0.704)
     assert (seg["confidenceLevel"], seg["nImages"], seg["lengthM"]) == ("high", 12, 150.0)
     assert seg["confidenceReason"] == "near_threshold"
+    assert seg["qualitySource"] == "model"
+    assert seg["kozutIri"] is seg["kozutRutMm"] is seg["kozutMeasuredOn"] is None
     assert (seg["roadName"], seg["highway"]) == ("Teszt utca", "residential")
     assert (seg["captureDateMin"], seg["captureDateMax"]) == ("2021-05", "2023-08")
     # Street View link: same scheme as Point.streetViewUrl, at the midpoint,

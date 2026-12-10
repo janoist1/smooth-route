@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # mutations), skip the local-only pieces, and let route planning stay
     # anonymous. Local dev keeps this False → full app unchanged.
     PUBLIC_READ_ONLY: bool = False
+    # Prefer official measurements on road segments with sufficient coverage.
+    KOZUT_PUBLIC: bool = False
     # Comma-separated CORS origins used when PUBLIC_READ_ONLY (prod frontend).
     ALLOWED_ORIGINS: str = "https://simaut.hu"
 

@@ -15,6 +15,21 @@ Run steps 4–6 back to back, at a quiet hour, so that window stays a few minute
 Run everything from `backend/` in a checkout of **the exact release commit**
 (the commit that goes to `master`), with the local dev DB up.
 
+## Releases with Közút segment quality (0013 onward)
+
+After the final local segment rebuild, run `load_kozut.py` to import the
+latest source export, then `apply_kozut.py` before the publish. Check the
+match and coverage counts with `apply_kozut.py --dry-run` before applying.
+See the [local workflow](../DEVELOPMENT.md#magyar-közút-pavement-measurements).
+
+`publish.py` upgrades Neon to the release's Alembic head and copies the five
+Közút columns in `road_segments`. The source rows in `kozut.meres` stay local.
+Migration `0012` can create the empty table on Neon as part of the common
+schema. The public API reads the per-segment columns. Keep `KOZUT_PUBLIC`
+off for the model-only rollout. Deploy the API with the new GraphQL fields
+before the frontend that requests them. Set `KOZUT_PUBLIC=1` on the backend
+when ready to serve official measurements.
+
 ## 0. Preconditions (no outside calls)
 
 - [ ] Release commit chosen: `claude/analysis-layer` after the last merge; gates green
@@ -24,7 +39,7 @@ Run everything from `backend/` in a checkout of **the exact release commit**
       (frame_quality → `rescore_dino.py` → `build_segments.py`, see DEVELOPMENT.md), so
       points and segments come from the same state. Publish ships the **whole**
       local table; if the new Budapest frames should wait (T-36 QA), decide that now.
-- [ ] Local DB at head: `../.venv/bin/python -m alembic current` → `0010 (head)`.
+- [ ] Local DB at the release's Alembic head (`../.venv/bin/python -m alembic current`).
 - [ ] Get Neon's **direct (unpooled)** URL from Vercel → backend project → Settings →
       Environment Variables (`DATABASE_URL_UNPOOLED`), or from Neon → Connect with pooling
       off. Keep it out of shell history:
@@ -45,8 +60,8 @@ Run everything from `backend/` in a checkout of **the exact release commit**
 |---|---|---|---|---|
 | 1 | owner | **Done 2026-11-27.** Server key `simaut-prod-server` (Directions + Geocoding only); project quotas Directions and Geocoding v3 300/day + 30/min. The owner pastes it into Vercel → backend → Env → `GOOGLE_MAPS_API_KEY` (Production). **Do not redeploy:** old `master` would expose the new key at `/api/v1/config` too. The step-6 deploy is the first one that reads it. | Vercel env holds the new key; no deploy since. | — (the old key is gone, see step 8). |
 | 2 | owner | **Neon snapshot:** Neon console → Branches → create branch `pre-release-YYYYMMDD` from `main` (instant, copy-on-write). | Branch listed. | — (this *is* the rollback anchor). |
-| 3 | owner/lead | **Dry run:** `../.venv/bin/python scripts/publish.py --dry-run` | Prints `target revision: 0003; pending migrations: 0004, 0005, 0006, 0007, 0008, 0009, 0010`, the target row counts and what would be published. **No `SECRET` lines.** It only reads Neon. | Nothing to roll back. Anything unexpected (other revision, `Refusing`, tables without `alembic_version`) → stop. |
-| 4 | owner/lead | **Publish:** `../.venv/bin/python scripts/publish.py`. Runs Alembic 0004→0010 on Neon (0006 mirrors the round-1 values to 5 = best), then replaces both tables in **one transaction** (DELETE + INSERT: live readers keep the old rows until COMMIT). | Ends with `published N rows … and M road segments`. Re-running the dry run says `target revision: 0010; pending migrations: none`. | Scripted: `DATABASE_URL="$PUBLISH_DATABASE_URL" ../.venv/bin/python -m alembic downgrade 0003`. This flips the data back to 1 = best and drops `road_segments` and `capture_date`, which is exactly what old `master` reads (rehearsed). Or restore `main` from the step-2 branch / to T0 in the Neon console. |
+| 3 | owner/lead | **Dry run:** `../.venv/bin/python scripts/publish.py --dry-run` | Prints the target revision, pending migrations through the release head, row counts and what would be published. **No `SECRET` lines.** It only reads Neon. | Nothing to roll back. Anything unexpected (other revision, `Refusing`, tables without `alembic_version`) → stop. |
+| 4 | owner/lead | **Publish:** `../.venv/bin/python scripts/publish.py`. Upgrades Neon to the release head (0006 mirrors the round-1 values to 5 = best), then replaces both tables in **one transaction** (DELETE + INSERT preserves the old rows for live readers until COMMIT). | Ends with `published N rows … and M road segments`. Re-running the dry run reports the release head and `pending migrations: none`. | Restore `main` from the step-2 branch or to T0 in the Neon console. For the original round-1 rollback to 0003, the rehearsed script was `DATABASE_URL="$PUBLISH_DATABASE_URL" ../.venv/bin/python -m alembic downgrade 0003`. |
 | 5 | owner/lead | **Verify the new code against Neon before pushing:** run the read-only API locally against Neon's pooled URL (`DATABASE_URL` in Vercel; `read -rs NEON_POOLED_URL && export NEON_POOLED_URL`) and smoke it. Reads only, no Google call: `PUBLIC_READ_ONLY=1 RUN_MIGRATIONS_ON_STARTUP=false GOOGLE_MAPS_API_KEY= ALLOWED_ORIGINS=https://simaut.hu DATABASE_URL="$NEON_POOLED_URL" uv run --no-project --with-requirements requirements.txt python -m uvicorn app.main:app --port 8006`, then `python3 scripts/smoke_public_api.py http://127.0.0.1:8006 --origin https://simaut.hu` | `all checks passed` (≈24 checks: points + captureDate, roadSegments, scale direction, routeQuality, grid, introspection/config/mutations refused, no key in any body). | Step 4's rollback, then stop. |
 | 6 | owner | **Deploy:** merge the release commit into `master` and push (owner's approval). Both Vercel projects build from `master`. Watch **both** to *Ready* in the Vercel dashboard. | Both deployments Ready, no build error. | Vercel → each project → Deployments → previous production → **Instant Rollback**, *both* projects. Then do step 4's rollback too: old code + new data = inverted colours. Later pushes are not auto-promoted until you promote again. A `git revert` on `master` is only needed for the next attempt. |
 | 7 | owner/lead | **Post-deploy smoke:** `python3 scripts/smoke_public_api.py https://smooth-route-api.vercel.app --origin https://smooth-route-chi.vercel.app` (about 20 normal reads; never calls `getRoute`). Then by hand in a browser: https://smooth-route-chi.vercel.app shows dots + the segment layer around Budapest; blue = good (5), red = bad (1); a segment card and a point card open; the legend reads 5 = Kiváló. One route plan if you want to see `getRoute` (one Directions call on the new key). `curl -sI https://smooth-route-chi.vercel.app` shows `x-frame-options: DENY`. | All pass. In Google Cloud → Metrics, calls arrive on the **new** key. | Step 6's rollback (both projects + step 4). |

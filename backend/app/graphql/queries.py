@@ -133,6 +133,10 @@ def _road_segment(record) -> RoadSegment:
         capture_date_min=format_capture_date(record.capture_date_min),
         capture_date_max=format_capture_date(record.capture_date_max),
         confidence_reason=record.confidence_reason,
+        quality_source=record.quality_source,
+        kozut_iri=record.kozut_iri,
+        kozut_rut_mm=record.kozut_rut_mm,
+        kozut_measured_on=record.kozut_measured_on,
         mid_lat=record.mid[0] if record.mid else None,
         mid_lng=record.mid[1] if record.mid else None,
         mid_heading=record.mid_heading,
@@ -356,8 +360,8 @@ class Query:
         """Road-segment layer: real road geometry (OSM), quality per ~150 m piece.
 
         `bbox` = `[minLng, minLat, maxLng, maxLat]` like `roadQualityGrid`.
-        Only segments with frames (`nImages > 0`); geometry simplified for the
-        zoom. Returns `[]` below zoom 13 (the quality grid covers the overview)
+        Only segments with effective quality; geometry simplified for the zoom.
+        Returns `[]` below zoom 13 (the quality grid covers the overview)
         and at most 5000 segments per call. Anonymous; served from the
         pre-built `road_segments` table (no Overpass / model at request time).
         """
