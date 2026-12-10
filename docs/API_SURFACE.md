@@ -34,7 +34,7 @@ Request limits (`app/graphql/limits.py`, both schemas): depth ≤ 8, aliases
 are rejected and fragment costs are memoized before other validators run.
 Per operation at most 1 route field (`getRoute` or
 `routeAlternatives`), 1 `routeQuality`, 2 each of `points`, `roadQualityGrid`,
-`roadSegments`, `kozutSegments`, `segmentFrames`; `Point.segmentId` only under `point`. Route
+`roadSegments`, `kozutSegments`, `kozutGrid`, `segmentFrames`; `Point.segmentId` only under `point`. Route
 endpoints given as coordinates must lie in the service area (Hungary + margin).
 Location modifiers (`heading=…:`, `side_of_road:`, `via:`, `place_id:` and any
 `name:value` prefix) are rejected before address fallback. Routing/geocoding HTTP attempts
@@ -52,6 +52,7 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `roadQualityGrid` | anonymous | yes | zoomed-out overview: average RQI per grid cell, JSON `{cell, cells: [[swLat, swLng, avgRqi]]}` |
 | `roadSegments` | anonymous | yes | road segments with quality in a viewport ([segment layer](#road-segment-layer)) |
 | `kozutSegments` | admin | no | Magyar Közút pavement measurements in a viewport ([measurement layer](#magyar-kozút-measurements)) |
+| `kozutGrid` | admin | no | zoomed-out Magyar Közút IRI per grid cell, JSON `{cell, cells: [[swLat, swLng, grade, iri]]}` ([measurement layer](#magyar-kozút-measurements)) |
 | `routeQuality` | anonymous | yes | quality summary of a path from the stored segments |
 | `segmentFrames` | anonymous | yes | the frames a segment was aggregated from |
 | `getRoute` | signed-in* | no | one driving route from the selected provider; full-schema API consumers only |
@@ -119,7 +120,13 @@ missing or the frame is marked unusable; `rqiSource` is `"dino"` or
 `rqi_display_source` setting cannot select it as product RQI. This rule also
 applies to single-frame and review responses. The overview `roadQualityGrid`
 averages only DINO classes from frames not marked unusable, omitting cells
-without any such measurements.
+without any such measurements. With `KOZUT_PUBLIC=1` it is built from the
+road segments instead, with the same effective quality as `roadSegments`
+(Közút where eligible, the model elsewhere): each segment is sampled every
+max(50 m, half a cell), weighted by length, so the overview matches the segment
+layer. The JSON then also carries `kozut: true` when any cell uses Közút
+data (the map shows the Magyar Közút attribution). Flag off: the frame grid
+above, unchanged (no `kozut` key).
 
 `dinoScore` / `dinoPBad` are the raw model estimate and the calibrated
 bad-road probability (from `analysisMetadata`). The labeller fields
@@ -405,6 +412,16 @@ with a simplified WGS84 GeoJSON line geometry (`geojson`).
 `iriGrade` is the canonical palette level for IRI, using the inclusive
 cut-points in `backend/config/kozut_iri_cutpoints.json`. The source is Magyar
 Közút Nonprofit Zrt.
+
+`kozutGrid(bbox: [Float!]!, zoom: Int!): JSON` is the zoomed-out companion
+(admin, full backend only, same viewport limits). Below zoom 13 it returns
+`{cell, cells: [[swLat, swLng, grade, iri]]}` with the `roadQualityGrid` cell
+size for the zoom: `iri` is the section-length-weighted IRI (mm/m) of the
+sections whose midpoint lies in the cell, and `grade` its level by the same
+cut-points. At zoom 13 and above it returns no cells. It reads
+`kozut.meres_cells` (Alembic `0014`): zoom-12 cells precomputed by
+`scripts/load_kozut.py` (or `load_kozut.py --cells-only`). Every coarser
+zoom's cell is an exact union of them, so the query only regroups.
 
 ## Routes (`getRoute`, `routeAlternatives`)
 

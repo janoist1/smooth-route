@@ -8,7 +8,8 @@ import { actions as apiActions } from '../api'
 import { gql, gqlMutate, gqlQuery, gqlQueryResult } from '../graphql'
 import type { RootState } from '../../store'
 import * as selectors from './selectors'
-import type { QualityGrid } from './aggregation'
+import type { QualityCell, QualityGrid } from './aggregation'
+import { SEGMENT_MIN_ZOOM } from './segments/style'
 import { shouldShowGrid } from './aggregation'
 
 // Fragment Colocation: Define what we need
@@ -45,6 +46,12 @@ const GET_KOZUT_SEGMENTS = gql(`
       measuredOn
       geojson
     }
+  }
+`)
+
+const GET_KOZUT_GRID = gql(`
+  query GetKozutGrid($bbox: [Float!]!, $zoom: Int!) {
+    kozutGrid(bbox: $bbox, zoom: $zoom)
   }
 `)
 
@@ -176,8 +183,19 @@ function* fetchKozutSegmentsWorker(
 ) {
   if (actions.clearKozutSegments.match(action)) return
   yield delay(250)
-  const data = yield* gqlQuery({ query: GET_KOZUT_SEGMENTS, variables: action.meta.arg })
-  return data.kozutSegments
+  const { bbox, zoom } = action.meta.arg
+  if (zoom < SEGMENT_MIN_ZOOM) {
+    // Zoomed out: { cell, cells: [[swLat, swLng, grade, iri]] } → grid cells by grade.
+    const data = yield* gqlQuery({ query: GET_KOZUT_GRID, variables: { bbox, zoom } })
+    const raw = (data.kozutGrid ?? { cell: 0, cells: [] }) as { cell: number; cells: number[][] }
+    const grid: QualityGrid = {
+      cell: raw.cell,
+      cells: raw.cells.map(([swLat, swLng, grade]) => [swLat, swLng, grade] as QualityCell),
+    }
+    return { segments: [], grid }
+  }
+  const data = yield* gqlQuery({ query: GET_KOZUT_SEGMENTS, variables: { bbox, zoom } })
+  return { segments: data.kozutSegments, grid: null }
 }
 
 function* fetchPointDetailWorker(action: SagaActionFromCreator<typeof actions.fetchPointDetail>) {

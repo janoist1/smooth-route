@@ -97,6 +97,7 @@ MAX_ROOT_FIELD_COUNT = {
     "routeQuality": 1,  # heaviest PostGIS query
     "roadSegments": 2,
     "kozutSegments": 2,
+    "kozutGrid": 2,
     "points": 2,
     "roadQualityGrid": 2,
     "segmentFrames": 2,  # ~10-35 ms each (frames + nearby segments matched)
@@ -535,6 +536,7 @@ ROOT_FIELD_CHECKS: dict[str, Callable[[dict], None]] = {
     "routeAlternatives": _check_route,
     "roadSegments": _check_segments,
     "kozutSegments": _check_segments,
+    "kozutGrid": _check_segments,
     "routeQuality": _check_route_quality,
 }
 

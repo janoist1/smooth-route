@@ -7,6 +7,7 @@ import { useKozutState, useKozutViewport } from '../hooks'
 import { KOZUT_ATTRIBUTION, kozutColor } from '../kozutStyle'
 import { SEGMENT_MIN_ZOOM } from '../segments/style'
 import type { KozutSegment } from '../types'
+import QualityGridLayer from './QualityGridLayer'
 import './roadCards.css'
 
 const numberFormat = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 })
@@ -37,7 +38,16 @@ function popup(segment: KozutSegment) {
 export function KozutLayer({ interactive }: { interactive: boolean }) {
   const map = useMap()
   useKozutViewport(map)
-  const { segments } = useKozutState()
+  const { segments, grid } = useKozutState()
+
+  // Credit the source while any official data (segments or grid) is drawn.
+  const shown = segments.length > 0 || (grid?.cells.length ?? 0) > 0
+  useEffect(() => {
+    const attribution = map.attributionControl
+    if (!shown || !attribution) return
+    attribution.addAttribution(KOZUT_ATTRIBUTION)
+    return () => { attribution.removeAttribution(KOZUT_ATTRIBUTION) }
+  }, [map, shown])
 
   useEffect(() => {
     if (segments.length === 0) return
@@ -59,7 +69,7 @@ export function KozutLayer({ interactive }: { interactive: boolean }) {
     return () => { layer.remove() }
   }, [interactive, map, segments])
 
-  return null
+  return grid && grid.cells.length > 0 ? <QualityGridLayer grid={grid} /> : null
 }
 
 export function KozutLayerToggle({
@@ -69,11 +79,12 @@ export function KozutLayerToggle({
   onChange: (enabled: boolean) => void
   zoom: number
 }) {
-  const { segments, status } = useKozutState()
-  const notice = zoom < SEGMENT_MIN_ZOOM ? 'Nagyíts a mérések megjelenítéséhez.'
-    : status === 'error' ? 'A mérések betöltése nem sikerült.'
-      : status === 'ready' && segments.length === 0 ? 'Itt nincs elérhető Közút-mérés.'
-        : status === 'loading' ? 'Mérések betöltése…' : null
+  const { segments, grid, status } = useKozutState()
+  const empty = segments.length === 0 && (grid?.cells.length ?? 0) === 0
+  const notice = status === 'error' ? 'A mérések betöltése nem sikerült.'
+    : status === 'ready' && empty ? 'Itt nincs elérhető Közút-mérés.'
+      : status === 'loading' ? 'Mérések betöltése…'
+        : status === 'ready' && zoom < SEGMENT_MIN_ZOOM ? 'Rácsos áttekintés: nagyíts a szakaszokhoz.' : null
   return (
     <div className="kozut-layer-toggle">
       <label>

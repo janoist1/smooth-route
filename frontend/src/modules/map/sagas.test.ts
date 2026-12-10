@@ -237,3 +237,22 @@ describe('alternative quality after analysis', () => {
     } finally { task.cancel() }
   })
 })
+
+describe('Közút layer saga', () => {
+  it('fetches the IRI grid below the segment zoom and segments at it', async () => {
+    const { store, task } = setup()
+    query.mockResolvedValueOnce({ kozutGrid: { cell: 0.04, cells: [[47.5, 19.0, 4, 1.8]] } })
+    store.dispatch(actions.fetchKozutSegments({ bbox: [18, 47, 20, 48], zoom: 9 }))
+    await vi.waitFor(() => expect(store.getState().map.kozut.status).toBe('ready'))
+    expect(query.mock.calls[0][0]).toMatchObject({ variables: { bbox: [18, 47, 20, 48], zoom: 9 } })
+    expect(String((query.mock.calls[0][0] as { query: unknown }).query)).toContain('kozutGrid')
+    expect(store.getState().map.kozut).toMatchObject({ segments: [], grid: { cell: 0.04, cells: [[47.5, 19.0, 4]] } })
+
+    query.mockResolvedValueOnce({ kozutSegments: [{ id: 'r:1' }] })
+    store.dispatch(actions.fetchKozutSegments({ bbox: [19, 47.4, 19.1, 47.5], zoom: 14 }))
+    await vi.waitFor(() => expect(store.getState().map.kozut.segments).toHaveLength(1))
+    expect(String((query.mock.calls[1][0] as { query: unknown }).query)).toContain('kozutSegments')
+    expect(store.getState().map.kozut.grid).toBeNull()
+    task.cancel()
+  })
+})

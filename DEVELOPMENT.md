@@ -91,8 +91,13 @@ anyway: only the matcher sees new or reshaped pieces. Then run `scripts/publish.
 approved [release flow](docs/RELEASE.md); it publishes the Közút columns as
 NULL unless run with `--with-kozut` (or `PUBLISH_KOZUT=1`). The raw export stays local.
 
+`load_kozut.py` also rebuilds `kozut.meres_cells` (Alembic `0014`), the
+precomputed zoom-12 cells behind the zoomed-out admin layer (`kozutGrid`);
+`load_kozut.py --cells-only` rebuilds just those (~1 min).
+
 `KOZUT_PUBLIC=1` selects official quality on segments with a grade and at
-least 50% coverage. The default is off. Both the segment map and route
+least 50% coverage, and builds the public `roadQualityGrid` from the segments'
+effective quality, so the overview matches. The default is off. Both the segment map and route
 quality use the same rule. IRI cut-points are in
 `backend/config/kozut_iri_cutpoints.json`. The full backend also offers a raw
 measurement overlay to admins, including local `AUTH_MODE=disabled` sessions.

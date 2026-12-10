@@ -9,7 +9,6 @@ import type { RouteAlternative } from './alternatives'
 import type { QualityGrid } from './aggregation'
 import type { AppDispatch, RootState } from '../../store'
 import { selectJob } from '../api'
-import { SEGMENT_MIN_ZOOM } from './segments/style'
 
 export const useKozutState = () => useSelector((state: RootState) => state.map.kozut)
 
@@ -18,11 +17,8 @@ export const useKozutViewport = (map: LeafletMap) => {
   const dispatch = useDispatch<AppDispatch>()
   useEffect(() => {
     const updateViewport = () => {
+      // Below SEGMENT_MIN_ZOOM the saga fetches the IRI grid instead.
       const zoom = map.getZoom()
-      if (zoom < SEGMENT_MIN_ZOOM) {
-        dispatch(actions.clearKozutSegments())
-        return
-      }
       const bounds = map.getBounds()
       const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
       dispatch(actions.fetchKozutSegments({ bbox, zoom }))

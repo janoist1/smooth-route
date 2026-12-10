@@ -34,6 +34,8 @@ export interface MapState {
   points: RoadPoint[]
   kozut: {
     segments: KozutSegment[]
+    // Below the segment zoom: official IRI grades per grid cell (null otherwise).
+    grid: QualityGrid | null
     requestId: string | null
     status: 'idle' | 'loading' | 'ready' | 'error'
   }

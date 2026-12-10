@@ -18,7 +18,7 @@ PUBLIC_QUERY_FIELDS = {
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
-    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments", "kozutSegments",
+    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments", "kozutSegments", "kozutGrid",
 }
 
 
@@ -100,12 +100,12 @@ def test_frontend_operations_respect_the_public_schema():
     assert set(operations) == {
         "Viewer", "GetJob", "GetPoints", "GetRoadQualityGrid", "GetPointDetail",
         "RouteAlternatives", "GetActiveJob", "GetRoadSegments", "GetRouteQuality",
-        "GetSegmentFrames", "ViewerKozutAccess", "GetKozutSegments",
+        "GetSegmentFrames", "ViewerKozutAccess", "GetKozutSegments", "GetKozutGrid",
     }
     for name, document in operations.items():
         assert not validate(schema._schema, document), name
         public_errors = validate(read_schema._schema, document)
-        if name == "GetKozutSegments":
-            assert public_errors[0].message.startswith("Cannot query field 'kozutSegments'")
+        if name in {"GetKozutSegments", "GetKozutGrid"}:
+            assert public_errors[0].message.startswith("Cannot query field 'kozut")
         else:
             assert not public_errors, name

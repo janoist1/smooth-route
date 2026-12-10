@@ -10,7 +10,7 @@ type SagaRejectedAction = PayloadAction<unknown, string, never, SerializedError>
 
 export const initialState: MapState = {
   points: [],
-  kozut: { segments: [], requestId: null, status: 'idle' },
+  kozut: { segments: [], grid: null, requestId: null, status: 'idle' },
   grid: null,
   loading: false,
   error: null,
@@ -40,7 +40,13 @@ export const fetchGrid = createSagaAction<QualityGrid, { bbox?: number[]; zoom: 
   'map/fetchGrid',
 )
 export const fetchPointDetail = createSagaAction<RoadPointDetail, number>('map/fetchPointDetail')
-const fetchKozutSegments = createSagaAction<KozutSegment[], { bbox: number[]; zoom: number }>(
+/** Segments at/above the segment zoom, the IRI grid below it. */
+export interface KozutView {
+  segments: KozutSegment[]
+  grid: QualityGrid | null
+}
+
+const fetchKozutSegments = createSagaAction<KozutView, { bbox: number[]; zoom: number }>(
   'map/fetchKozutSegments',
 )
 
@@ -128,12 +134,14 @@ const mapSlice = createSlice({
       })
       .addCase(fetchKozutSegments.fulfilled, (state, action) => {
         if (state.kozut.requestId !== action.meta.requestId) return
-        state.kozut.segments = action.payload
+        state.kozut.segments = action.payload.segments
+        state.kozut.grid = action.payload.grid
         state.kozut.status = 'ready'
       })
       .addCase(fetchKozutSegments.rejected, (state, action) => {
         if (state.kozut.requestId !== action.meta.requestId) return
         state.kozut.segments = []
+        state.kozut.grid = null
         state.kozut.status = 'error'
       })
 

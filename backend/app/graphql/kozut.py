@@ -14,6 +14,7 @@ from app.core.rqi_scale import RqiLevel, SCALE
 from app.graphql.limits import validate_viewport
 from app.graphql.permissions import IsAdmin
 from app.graphql.resolver_helpers import get_db_session
+from app.services.map_aggregation import grid_cell_size_for_zoom
 from app.services.segment_read import (
     MAX_SEGMENTS_PER_REQUEST,
     should_serve_segments,
@@ -67,6 +68,35 @@ class KozutSegment:
 
 @strawberry.type
 class KozutQuery:
+    @strawberry.field(permission_classes=[IsAdmin])
+    def kozut_grid(self, bbox: list[float], zoom: int) -> JSON:
+        """Zoomed-out official measurements: `{cell, cells: [[swLat, swLng, grade, iri]]}`.
+
+        Length-weighted IRI per grid cell (same cell size as roadQualityGrid),
+        graded with the IRI cut-points. Precomputed by load_kozut.py; returns
+        no cells at or above the segment zoom (kozutSegments serves those).
+        """
+        if settings.PUBLIC_READ_ONLY:
+            raise GraphQLError("kozutGrid is unavailable in read-only mode",
+                               extensions={"code": "FORBIDDEN"})
+        from app.services.quality_grids import KOZUT_CELL_BASE_ZOOM, kozut_grid
+
+        zoom, bounds = validate_viewport(zoom, bbox, require_bbox=True)
+        cell = grid_cell_size_for_zoom(zoom)
+        if should_serve_segments(zoom) or zoom > KOZUT_CELL_BASE_ZOOM:
+            return JSON({"cell": cell, "cells": []})
+        db = get_db_session()
+        try:
+            rows = kozut_grid(db, zoom, bounds)
+        finally:
+            db.close()
+        cells = []
+        for sw_lat, sw_lng, iri in rows:
+            level = iri_level(iri)
+            if level is not None:
+                cells.append([round(sw_lat, 6), round(sw_lng, 6), level.value, round(iri, 2)])
+        return JSON({"cell": cell, "cells": cells})
+
     @strawberry.field(permission_classes=[IsAdmin])
     def kozut_segments(self, bbox: list[float], zoom: int) -> list[KozutSegment]:
         """Official pavement measurements in the viewport, full backend only."""

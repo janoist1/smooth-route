@@ -311,9 +311,26 @@ class Query:
         green (a summed heatmap would falsely light it up). Coverage is shown by
         which cells are filled, quality by their colour. Anonymous like
         `points`. Only DINO-scored frames not marked unusable contribute.
-        `swLat/swLng` = the cell's south-west corner.
+        `swLat/swLng` = the cell's south-west corner. With `KOZUT_PUBLIC=1`
+        the cells come from the road segments' effective quality instead.
         """
         cell = grid_cell_size_for_zoom(zoom)
+        if settings.KOZUT_PUBLIC:
+            # Same effective quality as roadSegments (Közút where eligible,
+            # the model elsewhere), so the overview matches the segments.
+            from app.services.quality_grids import effective_grid
+            box = tuple(bbox) if bbox and len(bbox) == 4 else None
+            db = get_db_session()
+            try:
+                cells, kozut = effective_grid(db, cell, cast(Optional[tuple[float, float, float, float]], box))
+            finally:
+                db.close()
+            return cast(strawberry.scalars.JSON, {
+                "cell": cell,
+                "cells": [[round(lat, 6), round(lng, 6), round(value, 2)] for lat, lng, value in cells],
+                # True when Magyar Közút data shaped any cell: the map credits it.
+                "kozut": kozut,
+            })
         params = {"cell": cell}
         where = [
             "dino_rqi_score IS NOT NULL",
