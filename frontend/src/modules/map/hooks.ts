@@ -1,4 +1,5 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
+import type { Map as LeafletMap } from 'leaflet'
 import { useSelector, useDispatch } from 'react-redux'
 import { bindActionCreators } from '@reduxjs/toolkit'
 import { actions } from './slice'
@@ -6,8 +7,31 @@ import * as selectors from './selectors'
 import type { RoadPoint, RoadPointDetail } from './types'
 import type { RouteAlternative } from './alternatives'
 import type { QualityGrid } from './aggregation'
-import type { RootState } from '../../store'
+import type { AppDispatch, RootState } from '../../store'
 import { selectJob } from '../api'
+
+export const useKozutState = () => useSelector((state: RootState) => state.map.kozut)
+
+/** Feed actual Leaflet bounds to the map saga while the overlay is mounted. */
+export const useKozutViewport = (map: LeafletMap) => {
+  const dispatch = useDispatch<AppDispatch>()
+  useEffect(() => {
+    const updateViewport = () => {
+      // Below SEGMENT_MIN_ZOOM the saga fetches the IRI grid instead.
+      const zoom = map.getZoom()
+      const bounds = map.getBounds()
+      const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
+      dispatch(actions.fetchKozutSegments({ bbox, zoom }))
+    }
+
+    updateViewport()
+    map.on('moveend', updateViewport)
+    return () => {
+      map.off('moveend', updateViewport)
+      dispatch(actions.clearKozutSegments())
+    }
+  }, [dispatch, map])
+}
 
 // Power Hook Interface: Combines State + Actions
 export interface UseMap {

@@ -19,10 +19,11 @@ import datetime as dt
 import json
 import math
 from dataclasses import dataclass, replace
-from typing import Optional, Sequence, cast
+from typing import Literal, Optional, Sequence, cast
 
 from sqlalchemy import text
 
+from app.core.kozut_access import kozut_enabled
 from app.core.rqi_scale import SCALE
 from app.graphql.limits import InputLimitError, validate_path_edges
 from app.services.map_matching import (
@@ -40,6 +41,7 @@ from app.services.route_quality import (
     worst_segment_ids,
 )
 from app.services.segment_aggregation import (
+    LEVEL_HIGH,
     LEVEL_LOW,
     SegmentConfig,
     confidence_level,
@@ -54,6 +56,7 @@ from app.services.segment_geometry import LatLon, haversine_m, polyline_length_m
 SEGMENTS_MIN_ZOOM = 13
 # Hard cap per request; when it bites, the best-supported segments win.
 MAX_SEGMENTS_PER_REQUEST = 5000
+KOZUT_MIN_COVERAGE = 0.5
 # At/above this zoom a pixel is < 1 m — simplification would save nothing.
 _NO_SIMPLIFY_ZOOM = 18
 
@@ -103,6 +106,12 @@ class SegmentRecord:
     n_human_labels: int = 0
     model_score: Optional[float] = None
     model_rqi: Optional[int] = None
+    quality_source: Literal["kozut", "model"] = "model"
+    kozut_iri: Optional[float] = None
+    kozut_rut_mm: Optional[float] = None
+    kozut_rqi: Optional[int] = None
+    kozut_measured_on: Optional[dt.date] = None
+    kozut_coverage: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +128,27 @@ class RouteQualityResult:
 # --------------------------------------------------------------------------
 # Pure helpers
 # --------------------------------------------------------------------------
+
+def effective_quality(segment: SegmentRecord, *, kozut_public: bool) -> SegmentRecord:
+    """Choose the quality used on the map and in route scoring."""
+    if (kozut_public and segment.kozut_rqi is not None and segment.kozut_coverage is not None
+            and segment.kozut_coverage >= KOZUT_MIN_COVERAGE):
+        return replace(
+            segment,
+            rqi=segment.kozut_rqi,
+            score=float(segment.kozut_rqi),
+            quality_source="kozut",
+            p_bad=None,
+            confidence=1.0,
+            confidence_level=LEVEL_HIGH,
+            confidence_reason=None,
+            human_checked=False,
+        )
+    return replace(
+        segment, kozut_iri=None, kozut_rut_mm=None, kozut_rqi=None,
+        kozut_measured_on=None, kozut_coverage=None,
+    )
+
 
 def should_serve_segments(zoom: int) -> bool:
     return int(zoom) >= SEGMENTS_MIN_ZOOM
@@ -274,6 +304,11 @@ def _record(row, cfg: SegmentConfig) -> SegmentRecord:
         n_human_labels=getattr(row, "n_human_labels", 0),
         model_score=getattr(row, "model_score", None),
         model_rqi=getattr(row, "model_rqi", None),
+        kozut_iri=getattr(row, "kozut_iri", None),
+        kozut_rut_mm=getattr(row, "kozut_rut_mm", None),
+        kozut_rqi=getattr(row, "kozut_rqi", None),
+        kozut_measured_on=getattr(row, "kozut_measured_on", None),
+        kozut_coverage=getattr(row, "kozut_coverage", None),
     )
 
 
@@ -339,6 +374,7 @@ def match_frames_to_segment(
 _COLUMNS = (
     "s.id, s.rqi, s.score, s.p_bad, s.confidence, s.unlabelled_area, s.n_images, s.length_m, "
     "s.human_checked, s.n_human_labels, s.model_score, s.model_rqi, "
+    "s.kozut_iri, s.kozut_rut_mm, s.kozut_rqi, s.kozut_measured_on, s.kozut_coverage, "
     "s.road_name, s.highway, s.maxspeed_kmh, s.capture_date_min, s.capture_date_max, s.updated_at, "
     "ST_Y(ST_LineInterpolatePoint(s.geom, 0.5)) AS mid_lat, "
     "ST_X(ST_LineInterpolatePoint(s.geom, 0.5)) AS mid_lng, "
@@ -369,8 +405,8 @@ def fetch_segments_in_bbox(
             f"""
             SELECT {_COLUMNS}, ST_AsGeoJSON({geom}, 6) AS geojson
             FROM road_segments s
-            WHERE s.n_images > 0
-              AND s.score IS NOT NULL AND s.rqi IS NOT NULL
+            WHERE ((s.n_images > 0 AND s.score IS NOT NULL AND s.rqi IS NOT NULL)
+                   OR (:kozut_public AND s.kozut_rqi IS NOT NULL AND s.kozut_coverage >= :min_coverage))
               AND s.geom && ST_MakeEnvelope(:min_lng, :min_lat, :max_lng, :max_lat, 4326)
             ORDER BY s.n_images DESC, s.id
             LIMIT :limit
@@ -379,10 +415,12 @@ def fetch_segments_in_bbox(
         {
             "min_lng": min_lng, "min_lat": min_lat, "max_lng": max_lng, "max_lat": max_lat,
             "tol": tolerance, "limit": MAX_SEGMENTS_PER_REQUEST,
+            "kozut_public": kozut_enabled(), "min_coverage": KOZUT_MIN_COVERAGE,
         },
     ).fetchall()
-    records = [_record(r, cfg) for r in rows]
-    return [r for r in records if _is_measured(r)]
+    kozut = kozut_enabled()
+    records = [effective_quality(_record(r, cfg), kozut_public=kozut) for r in rows]
+    return [r for r in records if r.quality_source == "kozut" or _is_measured(r)]
 
 
 def fetch_segments_in_boxes(
@@ -435,7 +473,7 @@ def fetch_segments_near_path(
 def summarize_route(
     path: Sequence[LatLon], records: Sequence[SegmentRecord], cfg: Optional[SegmentConfig] = None
 ) -> RouteQualityResult:
-    """Route stats + the worst driven segments (pure given the records).
+    """Route stats + the worst driven segments, using their effective quality.
 
     ``worst_segments``: up to 5, worst first, skipping segments whose
     confidence level is "low" — a single noisy frame should not headline the
@@ -448,10 +486,12 @@ def summarize_route(
         if samples > MAX_ROUTE_SAMPLES:
             raise InputLimitError("path has too many generated samples")
     cfg = cfg or load_config()
+    kozut = kozut_enabled()
+    effective = [effective_quality(record, kozut_public=kozut) for record in records]
     refs = [
         SegmentRef(id=r.id, coords=r.path, rqi=r.rqi, score=r.score, length_m=r.length_m,
                    speed_kmh=speed_kmh(r.maxspeed_kmh, r.highway))
-        for r in records
+        for r in effective
     ]
     # The canonical layer can now contain human levels outside model_levels.
     # Keep custom/experimental scale configs working with their own classes.
@@ -461,9 +501,9 @@ def summarize_route(
     if stats.mean_score is not None and classes == SCALE.values:
         nearest = SCALE.nearest(stats.mean_score)
         if nearest not in SCALE.model_levels:
-            mean_rqi = nearest  # human-only levels have no model cut-point
-    eligible = {r.id for r in records if r.confidence_level != LEVEL_LOW}
-    by_id = {r.id: r for r in records}
+            mean_rqi = nearest  # Levels outside the model range have no model cut-point.
+    eligible = {r.id for r in effective if r.confidence_level != LEVEL_LOW}
+    by_id = {r.id: r for r in effective}
     return RouteQualityResult(
         total_length_m=stats.total_length_m,
         covered_length_m=stats.covered_length_m,

@@ -12,6 +12,7 @@ import PointDetailCard from './PointDetailCard'
 import { useViewer } from '../../auth'
 import SegmentDetailCard from './SegmentDetailCard'
 import SegmentLayer from './SegmentLayer'
+import { KozutLayer, KozutLayerToggle } from './KozutLayer'
 import MapStyleSwitcher from './MapStyleSwitcher'
 import RoutePlanner from './RoutePlanner'
 import type { MapStyle } from './MapStyleSwitcher'
@@ -20,6 +21,8 @@ import { getRQIColor, resolveRqi } from '../../ui'
 import { useRqiDisplaySource } from '../../settings/hooks'
 import QualityGridLayer from './QualityGridLayer'
 import StaleImageToggle from './StaleImageToggle'
+import MapLayersControl from './MapLayersControl'
+import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../layerPrefs'
 import { BASE_MAPS } from '../baseMaps'
 import { routingAttribution } from '../routingAttribution'
 import { isStaleCapture } from '../captureDate'
@@ -164,13 +167,21 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     segmentFocus,
     selectSegment,
   } = useRoadSegments()
-  const { isAdmin } = useViewer()
+  const { isAdmin, viewer } = useViewer()
+  const canViewKozut = isAdmin && viewer?.canViewKozut === true
+  // Optional overlays + the layers popover, remembered per browser.
+  const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(loadLayerPrefs)
+  const updateLayerPrefs = (patch: Partial<LayerPrefs>) => setLayerPrefs(prev => {
+    const next = { ...prev, ...patch }
+    saveLayerPrefs(next)
+    return next
+  })
+  const showKozut = layerPrefs.kozut
+  const dimStale = layerPrefs.dimStale
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark')
   // One canvas for every vector layer (segments, dots, route). The tolerance
   // widens the hit area so thin road lines can be tapped on a phone.
   const [renderer] = useState(() => L.canvas({ padding: 0.5, tolerance: 6 }))
-  // Optional: dim points whose Street View image is old (quality may be outdated).
-  const [dimStale, setDimStale] = useState(false)
 
   const displaySource = useRqiDisplaySource()
 
@@ -182,6 +193,7 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
   const dots = !isAdmin ? []
     : layers.frames ? points : layers.segments && selectedSegment ? segmentFrames : []
   const pointCardOpen = isAdmin && Boolean(selectedPointDetail || loadingDetail)
+  const showStaleToggle = dots.length > 0 || (layers.segments && segments.length > 0)
 
   // Keyboard: Escape closes the open card (point card first, then segment).
   useEffect(() => {
@@ -313,6 +325,8 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           />
         )}
 
+        {canViewKozut && showKozut && <KozutLayer interactive={!pickingLocationFor} />}
+
         {/* Frame dots: the whole viewport at street level, otherwise only the
             frames of the selected segment. */}
         {dots.map((point) => {
@@ -347,9 +361,21 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
 
       <MapStyleSwitcher currentStyle={mapStyle} onChange={setMapStyle} />
 
-      {/* Capture dates exist for frame dots and road segments (not the grid). */}
-      {(dots.length > 0 || (layers.segments && segments.length > 0)) && (
-        <StaleImageToggle enabled={dimStale} onChange={setDimStale} />
+      {/* Optional overlays behind one small layers button. Capture dates exist
+          for frame dots and road segments (not the grid). */}
+      {(canViewKozut || showStaleToggle) && (
+        <MapLayersControl
+          open={layerPrefs.open}
+          onOpenChange={open => updateLayerPrefs({ open })}
+          activeCount={(canViewKozut && showKozut ? 1 : 0) + (dimStale ? 1 : 0)}
+        >
+          {canViewKozut && (
+            <KozutLayerToggle enabled={showKozut} onChange={kozut => updateLayerPrefs({ kozut })} zoom={viewport.zoom} />
+          )}
+          {showStaleToggle && (
+            <StaleImageToggle enabled={dimStale} onChange={value => updateLayerPrefs({ dimStale: value })} />
+          )}
+        </MapLayersControl>
       )}
 
       {/* Segment detail. A frame's own card (below) can open next to it; on a

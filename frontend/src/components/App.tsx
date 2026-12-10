@@ -2,6 +2,7 @@ import React from 'react'
 import { BrowserRouter } from 'react-router-dom'
 import { LocationListener } from 'modules/routing'
 import { useAppStart, useApp } from 'modules/app'
+import { ResearchModeBadge } from 'modules/research'
 import Routes from './Routes'
 import GlobalLoader from './GlobalLoader'
 
@@ -18,6 +19,7 @@ const AppContent: React.FC = () => {
       <LocationListener />
       <GlobalLoader />
       <Routes />
+      <ResearchModeBadge />
     </div>
   )
 }

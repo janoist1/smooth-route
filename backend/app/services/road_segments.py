@@ -605,6 +605,32 @@ _INSERT = text(
 )
 
 
+_KOZUT_COLUMNS = ("kozut_iri", "kozut_rut_mm", "kozut_rqi", "kozut_measured_on", "kozut_coverage")
+_KOZUT_RESTORE = text(
+    "UPDATE road_segments SET "
+    + ", ".join(f"{c} = :{c}" for c in _KOZUT_COLUMNS)
+    + " WHERE id = :id"
+)
+
+
+def _kozut_snapshot(db, only_ids: Optional[set[int]]) -> list[dict]:
+    """The Közút columns (filled by scripts/apply_kozut.py) of the rows about
+    to be replaced. Segment ids are stable across rebuilds, so a rebuild or a
+    label refresh keeps them instead of silently dropping official data until
+    the next apply_kozut run (which recomputes them exactly)."""
+    if only_ids is not None and not only_ids:
+        return []
+    where = "kozut_coverage IS NOT NULL"
+    params: dict = {}
+    if only_ids is not None:
+        where += " AND osm_way_id = ANY(:ids)"
+        params["ids"] = sorted(only_ids)
+    rows = db.execute(
+        text(f"SELECT id, {', '.join(_KOZUT_COLUMNS)} FROM road_segments WHERE {where}"), params
+    ).mappings().fetchall()
+    return [dict(r) for r in rows]
+
+
 def write_rows(
     db,
     rows: Sequence[dict],
@@ -617,6 +643,7 @@ def write_rows(
     """
     try:
         db.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": REBUILD_LOCK_KEY})
+        kept = _kozut_snapshot(db, only_ids)
         if only_ids is None:
             db.execute(text("DELETE FROM road_segments"))
         elif only_ids:
@@ -632,6 +659,8 @@ def write_rows(
         ]
         for start in range(0, len(payload), 1000):
             db.execute(_INSERT, payload[start:start + 1000])
+        if kept:
+            db.execute(_KOZUT_RESTORE, kept)
         if only_ids is None and fingerprint is not None:
             if not _FINGERPRINT_RE.match(fingerprint):
                 raise ValueError("fingerprint must be a sha1 hex digest")

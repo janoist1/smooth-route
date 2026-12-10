@@ -10,6 +10,8 @@ export type QualityCell = [number, number, number]
 export interface QualityGrid {
   cell: number
   cells: QualityCell[]
+  /** KOZUT_PUBLIC only: some cell uses Magyar Közút data (credit the source). */
+  kozut?: boolean
 }
 
 export const GRID_MAX_ZOOM = 14

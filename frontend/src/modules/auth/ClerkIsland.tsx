@@ -11,6 +11,7 @@ import { client } from '../graphql/client'
 import { CLERK_PUBLISHABLE_KEY } from './config'
 import { cancelAuthFallback, expectSession, setAuthSettled, setAuthTokenGetter } from './tokenBridge'
 import { useUserMenuSlot } from './userMenuSlot'
+import { useInAdminArea } from './clerkGate'
 import { actions as routingActions } from '../routing'
 
 /** Registers Clerk's getToken for the Apollo auth link; once the sign-in state
@@ -61,9 +62,16 @@ const TokenBridge: React.FC = () => {
   return null
 }
 
+const SignedOutAdminOnly: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const inAdminArea = useInAdminArea()
+  return inAdminArea ? <SignedOut>{children}</SignedOut> : null
+}
+
+// The sign-in button exists only in the admin area: anonymous visitors of
+// the map never see a login UI.
 const ClerkUserMenu: React.FC = () => (
   <>
-    <SignedOut>
+    <SignedOutAdminOnly>
       <SignInButton mode="modal">
         <button
           className="fnav-btn"
@@ -87,7 +95,7 @@ const ClerkUserMenu: React.FC = () => (
           <span className="fnav-label">Sign in</span>
         </button>
       </SignInButton>
-    </SignedOut>
+    </SignedOutAdminOnly>
     <SignedIn>
       <UserButton />
     </SignedIn>

@@ -289,7 +289,7 @@ class RoadSegment:
     # [[lat, lng], ...]
     path: List[List[float]]
     # RQI level on the canonical scale (shared/rqi_scale.json, 5 = Kiváló); null
-    # if the piece has no frames. backend/config/segment_aggregation.json's
+    # if the piece has no effective quality. backend/config/segment_aggregation.json's
     # "scale" block mirrors that file (a test keeps them equal).
     rqi: Optional[int]
     # Aggregated continuous score on the same scale.
@@ -317,6 +317,10 @@ class RoadSegment:
     # "unlabelled_area" (no human label within the configured radius).
     # Null for a high-confidence segment.
     confidence_reason: Optional[str] = None
+    quality_source: str = "model"
+    kozut_iri: Optional[float] = None
+    kozut_rut_mm: Optional[float] = None
+    kozut_measured_on: Optional[datetime.date] = None
     # Midpoint of the piece + the road's bearing there (for streetViewUrl).
     mid_lat: strawberry.Private[Optional[float]] = None
     mid_lng: strawberry.Private[Optional[float]] = None

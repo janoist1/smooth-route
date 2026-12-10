@@ -2,7 +2,7 @@ import { createSlice, createAction } from '@reduxjs/toolkit'
 import type { RouteAlternative } from './alternatives'
 import type { PayloadAction } from '@reduxjs/toolkit'
 import { createSagaAction } from 'saga-toolkit'
-import type { MapState, RoadPoint, RoadPointDetail } from './types'
+import type { KozutSegment, MapState, RoadPoint, RoadPointDetail } from './types'
 import type { QualityGrid } from './aggregation'
 import type { SerializedError } from '@reduxjs/toolkit'
 
@@ -10,6 +10,7 @@ type SagaRejectedAction = PayloadAction<unknown, string, never, SerializedError>
 
 export const initialState: MapState = {
   points: [],
+  kozut: { segments: [], grid: null, requestId: null, status: 'idle' },
   grid: null,
   loading: false,
   error: null,
@@ -39,6 +40,15 @@ export const fetchGrid = createSagaAction<QualityGrid, { bbox?: number[]; zoom: 
   'map/fetchGrid',
 )
 export const fetchPointDetail = createSagaAction<RoadPointDetail, number>('map/fetchPointDetail')
+/** Segments at/above the segment zoom, the IRI grid below it. */
+export interface KozutView {
+  segments: KozutSegment[]
+  grid: QualityGrid | null
+}
+
+const fetchKozutSegments = createSagaAction<KozutView, { bbox: number[]; zoom: number }>(
+  'map/fetchKozutSegments',
+)
 
 export const planRoute = createSagaAction<[number, number][], { origin: string; destination: string }>('map/planRoute')
 export const analyzeRoute = createSagaAction<string, { origin: string; destination: string }>('map/analyzeRoute')
@@ -50,6 +60,9 @@ const mapSlice = createSlice({
   name: 'map',
   initialState,
   reducers: {
+    clearKozutSegments(state) {
+      state.kozut = initialState.kozut
+    },
     selectPoint(state, action: PayloadAction<number | null>) {
       state.selectedPointId = action.payload
       if (action.payload === null) {
@@ -115,6 +128,23 @@ const mapSlice = createSlice({
   },
   extraReducers: builder => {
     builder
+      .addCase(fetchKozutSegments.pending, (state, action) => {
+        state.kozut.requestId = action.meta.requestId
+        state.kozut.status = 'loading'
+      })
+      .addCase(fetchKozutSegments.fulfilled, (state, action) => {
+        if (state.kozut.requestId !== action.meta.requestId) return
+        state.kozut.segments = action.payload.segments
+        state.kozut.grid = action.payload.grid
+        state.kozut.status = 'ready'
+      })
+      .addCase(fetchKozutSegments.rejected, (state, action) => {
+        if (state.kozut.requestId !== action.meta.requestId) return
+        state.kozut.segments = []
+        state.kozut.grid = null
+        state.kozut.status = 'error'
+      })
+
       .addCase(fetchPoints.pending, state => {
         state.loading = true
         state.error = null
@@ -199,5 +229,5 @@ const mapSlice = createSlice({
   },
 })
 
-export const actions = { ...mapSlice.actions, fetchPoints, fetchGrid, fetchPointDetail, planRoute, analyzeRoute, reconnectRouteJob }
+export const actions = { ...mapSlice.actions, fetchPoints, fetchGrid, fetchPointDetail, fetchKozutSegments, planRoute, analyzeRoute, reconnectRouteJob }
 export default mapSlice.reducer

@@ -44,7 +44,7 @@ linked below are the source of truth for their area.
 - `jobs` — background job state (progress, message, result) shown live in the UI.
 - `users` — Clerk-linked users with a `user`/`admin` role.
 - `road_segments` — derived ~200 m road pieces with aggregated quality (Alembic
-  `0005`, `0007`); rebuilt by `backend/scripts/build_segments.py`. Contract:
+  `0005`, `0007`, `0013`); rebuilt by `backend/scripts/build_segments.py`. Contract:
   [docs/API_SURFACE.md](docs/API_SURFACE.md).
 
 `street_view_images.analysis_metadata` carries the DINO outputs (`dino_score`,
@@ -56,6 +56,63 @@ Schema changes go through **Alembic** (`backend/alembic/versions/`); the app
 migrates on startup unless `RUN_MIGRATIONS_ON_STARTUP=false`. `init-db` /
 `create_all` is for tests and throwaway DBs only.
 
+### Magyar Közút pavement measurements
+
+Alembic revision `0012` creates `kozut.meres` and its spatial index on fresh
+databases and preserves pre-existing imports. Revision `0013` adds five
+nullable measurement columns to `road_segments`. With the local segment
+layer built, run these steps from `backend/`:
+
+```bash
+../.venv/bin/python -m alembic upgrade head
+../.venv/bin/python scripts/load_kozut.py
+../.venv/bin/python scripts/apply_kozut.py --dry-run
+../.venv/bin/python scripts/apply_kozut.py
+```
+
+In a worktree use the main checkout's virtualenv interpreter. The loader
+defaults to `$DATA_DIR/kozut/kozut_segments.csv`; pass a CSV path as its
+positional argument when the file is in another checkout. It streams the
+export with PostgreSQL COPY, replaces the table in a single transaction,
+transforms EPSG:23700 lines to EPSG:4326 and computes their midpoints.
+
+`apply_kozut.py` recomputes matches on all stored segments, including segments
+without images. A section needs valid IRI, a midpoint within 15 m, and a local
+bearing difference under 30° in either travel direction. OSM `service` roads
+are skipped unless their name/ref equals the section's road number (they run
+parallel to measured roads and would borrow their IRI). IRI is weighted by
+the length each section covers along the OSM segment. Rut depth is the mean
+of available values in millimetres. Coverage measures the union of matched
+lengths, and the date is the latest valid date among contributing sections.
+Segment rebuilds (`build_segments.py`, job- and label-triggered refreshes)
+carry the five columns over by segment id, so a refresh never silently drops
+them. Re-run `apply_kozut.py` after a source reload or a full geometry rebuild
+anyway: only the matcher sees new or reshaped pieces. Then run `scripts/publish.py` as part of the
+approved [release flow](docs/RELEASE.md); it publishes the Közút columns as
+NULL unless run with `--with-kozut` (or `PUBLISH_KOZUT=1`). The raw export stays local.
+
+`load_kozut.py` also rebuilds `kozut.meres_cells` (Alembic `0014`), the
+precomputed zoom-12 cells behind the zoomed-out admin layer (`kozutGrid`);
+`load_kozut.py --cells-only` rebuilds just those (~1 min).
+
+Közút quality reaches a request only with **research access**: a personal
+invite code in the `X-Research-Access` header (the site sends it after
+`/#kutatas=<code>`), or the global `KOZUT_PUBLIC=1`. Codes:
+the admin page `/admin/kutatas` (works locally and live; each environment
+keeps its own codes), or `scripts/research_access.py add "<name>" | list |
+revoke <name|id>` against `DATABASE_URL`. `publish.py` never copies codes. Details:
+[docs/SECURITY.md](docs/SECURITY.md#research-access-codes).
+Local dev runs with `AUTH_MODE=disabled` (every caller is admin, raw Közút
+data included), so `make dev` / `make backend` bind to `127.0.0.1` only
+(`DEV_HOST`); never expose such a server to the LAN.
+
+With access, official quality applies to segments with a grade and at
+least 50% coverage, and builds the public `roadQualityGrid` from the segments'
+effective quality, so the overview matches. The default is off. Both the segment map and route
+quality use the same rule. IRI cut-points are in
+`backend/config/kozut_iri_cutpoints.json`. The full backend also offers a raw
+measurement overlay to admins, including local `AUTH_MODE=disabled` sessions.
+
 ## Configuration
 
 Settings live in `backend/app/core/config.py` (pydantic-settings) and are read from
@@ -66,7 +123,12 @@ the root `.env` — copy `.env.example`. The important ones:
 | `GOOGLE_MAPS_API_KEY` | — | Directions + Street View Static; needed for route → image download |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5433/smooth_route` | psycopg2 driver (keep SQLAlchemy `<2.1`, see below) |
 | `AUTH_MODE` | `clerk` | `disabled` = everyone is admin; local development only |
+| `KOZUT_PUBLIC` | `false` | Global override: Közút quality for everyone (normally off; research access codes unlock it per request) |
+| `RESEARCH_INVITE_BASE_URL` | `https://simaut.hu/` | Site the `research_access.py add` invite link opens |
 | `CLERK_SECRET_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | — | Clerk instance; frontend needs `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` |
+| `ADMIN_USER_IDS` | — | Comma-separated Clerk user ids that are admins; the only admin source on the public read-only deploy |
+| `RESEARCH_ADMIN_DATABASE_URL` | — | Least-privilege connection for the research-participant admin (`/admin/kutatas`); required live, unset locally ([RELEASE.md](docs/RELEASE.md#research-admin-one-time-setup)) |
+| `READONLY_DB_ROLES` | `web_ro` | `publish.py` / migration `0015`: the public site's read-only DB role(s), granted and checked `SELECT` on `research_access` |
 | `RUN_MIGRATIONS_ON_STARTUP` | `true` | `false` on Vercel (Neon schema is managed by `publish.py`) |
 | `PUBLIC_READ_ONLY` | `false` | `1` on the public API: query schema only, no mutations, no local-only routes |
 | `ALLOWED_ORIGINS` | `https://simaut.hu` | CORS origins in read-only mode |

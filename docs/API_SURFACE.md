@@ -1,6 +1,6 @@
 # API surface inventory
 
-*Updated 2026-12-03.* GraphQL (`/graphql`) is the product API; REST is only
+*Updated 2026-12-10.* GraphQL (`/graphql`) is the product API; REST is only
 the job stream. The tables below are checked against the schema objects by
 `backend/scripts/check_api_docs.py` (fields, access, read-only flag, and
 `schema.graphql` freshness) — change a resolver, then update its row.
@@ -13,12 +13,15 @@ the job stream. The tables below are checked against the schema objects by
 - **Read-only schema** — the public deploy (`PUBLIC_READ_ONLY=1`): the
   explicit `PublicQuery` allow-list: `me`, `point`, `points`, `roadQualityGrid`,
   `roadSegments`, `routeQuality`, `segmentFrames`, `job`, `activeJob`,
-  `routeAlternatives`, `routingProvider` (the "RO" = yes rows only). Existing resolvers and
-  permissions are reused except `job` / `activeJob`, which return a sanitized
-  `PublicJob` status instead of the full schema's `Job`. No mutation root;
-  admin, training, settings and `getRoute` root fields are absent from the
-  schema and fail validation for every caller. Introspection off, unexpected
-  errors masked, POST only.
+  `routeAlternatives`, `routingProvider`, `researchParticipants` (the "RO" =
+  yes rows only). Existing resolvers and permissions are reused except `job` /
+  `activeJob`, which return a sanitized `PublicJob` status instead of the full
+  schema's `Job`. The only mutations are the two research-participant admin
+  ones (`createResearchParticipant`, `revokeResearchParticipant`, admin only,
+  [research participants](#research-participants)); every other admin,
+  training, settings and `getRoute` root field is absent from the schema and
+  fails validation for every caller. Introspection off, unexpected errors
+  masked, POST only.
 
 Access (`app/graphql/permissions.py`):
 
@@ -27,14 +30,14 @@ Access (`app/graphql/permissions.py`):
 | `anonymous` | no permission class |
 | `signed-in` | `IsAuthenticated` — any identity |
 | `signed-in*` | `IsAuthenticatedUnlessPublicRead` — signed in on the full backend, anonymous on the read-only deploy |
-| `admin` | `IsAdmin` — admin identity required; full schema only |
+| `admin` | `IsAdmin` — admin identity required; full schema only, except the research-participant rows (RO = yes) |
 
 Request limits (`app/graphql/limits.py`, both schemas): depth ≤ 8, aliases
 ≤ 10, ≤ 2000 tokens, ≤ 10 000 expanded selections across operations; cycles
 are rejected and fragment costs are memoized before other validators run.
 Per operation at most 1 route field (`getRoute` or
 `routeAlternatives`), 1 `routeQuality`, 2 each of `points`, `roadQualityGrid`,
-`roadSegments`, `segmentFrames`; `Point.segmentId` only under `point`. Route
+`roadSegments`, `kozutSegments`, `kozutGrid`, `segmentFrames`; `Point.segmentId` only under `point`. Route
 endpoints given as coordinates must lie in the service area (Hungary + margin).
 Location modifiers (`heading=…:`, `side_of_road:`, `via:`, `place_id:` and any
 `name:value` prefix) are rejected before address fallback. Routing/geocoding HTTP attempts
@@ -46,11 +49,13 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 
 | Field | Access | RO | Purpose |
 |---|---|---|---|
-| `me` | anonymous | yes | caller identity (`clerkId`, `email`, `role`); `null` when not signed in |
+| `me` | anonymous | yes | caller identity (`clerkId`, `email`, `role`, `canViewKozut`), or `null` when not signed in |
 | `point` | anonymous | yes | one frame by id |
 | `points` | anonymous | yes | frames for the map; `bbox` + `limit` ≤ 20 000, without `bbox` ≤ 1 000 |
 | `roadQualityGrid` | anonymous | yes | zoomed-out overview: average RQI per grid cell, JSON `{cell, cells: [[swLat, swLng, avgRqi]]}` |
 | `roadSegments` | anonymous | yes | road segments with quality in a viewport ([segment layer](#road-segment-layer)) |
+| `kozutSegments` | admin | no | Magyar Közút pavement measurements in a viewport ([measurement layer](#magyar-kozút-measurements)) |
+| `kozutGrid` | admin | no | zoomed-out Magyar Közút IRI per grid cell, JSON `{cell, cells: [[swLat, swLng, grade, iri]]}` ([measurement layer](#magyar-kozút-measurements)) |
 | `routeQuality` | anonymous | yes | quality summary of a path from the stored segments |
 | `segmentFrames` | anonymous | yes | the frames a segment was aggregated from |
 | `getRoute` | signed-in* | no | one driving route from the selected provider; full-schema API consumers only |
@@ -71,8 +76,9 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `labelExamples` | admin | no | rubric thumbnails per scale level |
 | `pairQueue` | admin | no | frame pairs for pairwise judgment |
 | `modelAdmin` | admin | no | unseen labels, sprint progress, latest retrain report |
+| `researchParticipants` | admin | yes | invited research participants, active first; never the codes ([research participants](#research-participants)) |
 
-## Mutations (full schema only)
+## Mutations (full schema; RO = yes rows also on the public deploy)
 
 | Field | Access | RO | Purpose |
 |---|---|---|---|
@@ -94,6 +100,8 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `startRetrain` | admin | no | start `ml/retrain.py` as a job |
 | `promoteCandidate` | admin | no | make the retrained candidate the live model |
 | `startRescoreAndRebuild` | admin | no | re-score stored frames, then rebuild the segments |
+| `createResearchParticipant` | admin | yes | issue a personal research-access code; the code is returned only here ([research participants](#research-participants)) |
+| `revokeResearchParticipant` | admin | yes | revoke a participant's code (idempotent) |
 
 With the segmentation model, `auto_detect` returns non-overlapping polygons in
 original image coordinates. At most one class owns each pixel.
@@ -118,7 +126,13 @@ missing or the frame is marked unusable; `rqiSource` is `"dino"` or
 `rqi_display_source` setting cannot select it as product RQI. This rule also
 applies to single-frame and review responses. The overview `roadQualityGrid`
 averages only DINO classes from frames not marked unusable, omitting cells
-without any such measurements.
+without any such measurements. With Közút access (a valid `X-Research-Access` code, or the global `KOZUT_PUBLIC=1`) it is built from the
+road segments instead, with the same effective quality as `roadSegments`
+(Közút where eligible, the model elsewhere): each segment is sampled every
+max(50 m, half a cell), weighted by length, so the overview matches the segment
+layer. The JSON then also carries `kozut: true` when any cell uses Közút
+data (the map shows the Magyar Közút attribution). Flag off: the frame grid
+above, unchanged (no `kozut` key).
 
 `dinoScore` / `dinoPBad` are the raw model estimate and the calibrated
 bad-road probability (from `analysisMetadata`). The labeller fields
@@ -163,9 +177,9 @@ type RoadSegment {
   id: ID!                   # "<osmWayId>:<pieceIndex>", stable across rebuilds
   path: [[Float!]!]!        # [[lat, lng], ...]
   rqi: Int                  # canonical RQI level, including human-only levels
-  score: Float              # aggregated continuous score, same scale
-  pBad: Float               # 0–1, mean P(bad) of the frames
-  confidence: Float!        # 0–1, after the image-age factor
+  score: Float              # effective score on the canonical scale
+  pBad: Float               # 0–1, mean P(bad) of the frames when applicable
+  confidence: Float!        # 0–1, after the image-age factor for image quality
   confidenceLevel: String!  # "high" | "medium" | "low"
   nImages: Int!
   humanChecked: Boolean!    # displayed grade comes from usable human-labelled frames
@@ -178,6 +192,10 @@ type RoadSegment {
   captureDateMin: String    # "YYYY-MM", oldest / newest frame on the segment
   captureDateMax: String
   confidenceReason: String  # "few_images" | "disagreement" | "near_threshold" | "old_images" | "unlabelled_area"; null when high
+  qualitySource: String!    # "kozut" | "model"
+  kozutIri: Float            # length-weighted IRI in mm/m
+  kozutRutMm: Float          # mean rut depth in millimetres
+  kozutMeasuredOn: Date      # latest valid contributing measurement date (YYYY-MM-DD)
   streetViewUrl: String     # Street View deep link at the piece midpoint
 }
 type RouteQuality {
@@ -198,13 +216,30 @@ segmentId: ID
 ```
 
 **`roadSegments`** — `bbox` = `[minLng, minLat, maxLng, maxLat]` (same order as
-`roadQualityGrid`). Returns only segments that have frames. Below **zoom 13**
+`roadQualityGrid`). Returns only segments with effective quality. Below **zoom 13**
 it returns `[]` (the quality grid is the overview there); at most 5000
 segments per call (best-supported first). Geometry is simplified with
 `ST_Simplify` (Douglas-Peucker, collapsed pieces kept) at half a screen pixel for the zoom, unsimplified
 from zoom 18. Unmeasured geometry is stored for matching but excluded from
 this map query, so returned `rqi` / `score` are in practice never null.
 
+- `qualitySource` is `"kozut"` with Közút access (a valid `X-Research-Access` code, or the global `KOZUT_PUBLIC=1`), the segment has an
+  official grade, and coverage is at least 50%. The IRI cut-points give its
+  `rqi`, and the numeric grade is used as `score`. It can appear with
+  `nImages = 0`. These segments have `confidence = 1`,
+  `confidenceLevel = "high"`, `humanChecked = false` and null `pBad` and
+  `confidenceReason`. The card and map credit Magyar Közút Nonprofit Zrt.
+  Otherwise `qualitySource` is `"model"`, the three Közút fields are null,
+  and the existing image-based rules apply. `KOZUT_PUBLIC` defaults to off.
+- **Research access** (`X-Research-Access: <code>` request header, any
+  operation): a valid, non-revoked personal code unlocks the Közút effective
+  quality for that request only. The same applies to `roadSegments`,
+  `routeQuality`, `routeAlternatives` (smoothest-route ranking) and
+  `roadQualityGrid`. Without a header (or with an invalid one) the answer is
+  the model-only one. Every response carries `Vary: X-Research-Access`;
+  coded requests get `Cache-Control: private, no-store`. Too many invalid
+  codes from one client gets `429` (`RATE_LIMITED`) on further coded requests.
+  Codes and their handling: [SECURITY.md](SECURITY.md#research-access-codes).
 - `humanChecked` / `nHumanLabels` — human labels override the model only on
   the segment their usable, scored frames snap to (the same frame set as
   `segmentFrames`). `score` is the mean `training_data.manual_rqi`; `rqi` is
@@ -239,10 +274,12 @@ are stored (default/minimum 30 m = twice the 15 m match radius).
 - `coveredLengthM` is by definition `sum(lengthByRqi)` — length that runs
   along a segment without a class is not "covered".
 - `meanScore` is the length-weighted mean of the segments' `score` over the
-  covered part; `null` when `coveredLengthM` is 0.
+  covered part. This includes eligible Közút-only segments when enabled.
+  The same effective scores determine the smoothest alternative via
+  `impactScore`. `meanScore` is null when `coveredLengthM` is 0.
 - `meanRqi` classifies the unrounded mean using the segment cut-points, so
-  the route badge agrees with segment colours; a mean nearest to a human-only
-  level outside the model range uses that canonical level. `null` without coverage.
+  the route badge agrees with segment colours. A mean nearest to a level
+  outside the model range uses that canonical level. `null` without coverage.
 - `worstSegments`: up to 5, **worst first**, **excluding
   `confidenceLevel = "low"`**, only segments the route really runs along
   (≥ 25 m, or half of a shorter segment). Same `id`s as `roadSegments`.
@@ -324,7 +361,9 @@ is an error, not a silent default. Stored values were converted by Alembic
   `piece_index`, `geom` (LineString 4326, GiST), `length_m`, `road_name`,
   `highway`, `n_images`, `score`, `rqi`, `p_bad`, `confidence`,
   `unlabelled_area` (`0007`), `human_checked`, `n_human_labels`, `model_score`,
-  `model_rqi` (`0011`), `capture_date_min/max`, `updated_at`. Derived data —
+  `model_rqi` (`0011`), `capture_date_min/max`, `updated_at`, `kozut_iri`,
+  `kozut_rut_mm`, `kozut_rqi`, `kozut_measured_on`, `kozut_coverage` (`0013`,
+  populated by `scripts/apply_kozut.py`). Derived data —
   safe to rebuild. Measured pieces and unmeasured pieces within the configured
   neighbourhood are stored. `osm_way_id` is the smallest OSM way id of the stitched road.
 - Builder: `cd backend && ../.venv/bin/python scripts/build_segments.py` (writes)
@@ -361,18 +400,71 @@ is an error, not a silent default. Stored values were converted by Alembic
   together with `street_view_images` (`--dry-run` reports without touching
   the target). This includes the bounded null-score neighbours needed by
   public `routeQuality`; dropping them would restore false parallel-road coverage.
-  Run the builder before publishing. `SEGMENT_COLUMNS` derives from the ORM,
-  so all `0011` columns are copied; raw training labels remain local. For the
-  first upgrade, migrate the local source (`alembic upgrade head`) and run
-  `scripts/build_segments.py --offline` to apply existing labels. Then use the
-  normal owner-approved publish flow (target migrations run automatically).
+  Build the segments and apply the loaded Közút measurements before publishing.
+  `SEGMENT_COLUMNS` derives from the ORM and includes the derived measurements.
+  Raw training labels and raw Közút rows stay local. The owner-approved
+  publish runs target migrations automatically.
 
 **Attribution (required).** The geometry is © OpenStreetMap contributors,
 ODbL. Any map that draws `RoadSegment.path` must show
 "© OpenStreetMap contributors" (link: `https://www.openstreetmap.org/copyright`),
 whichever base map is selected.
 
+<a id="research-participants"></a>
+## Research participants (admin)
+
+Personal codes that unlock the Magyar Közút quality for invited participants
+([SECURITY.md](SECURITY.md#research-access-codes)). Each environment manages
+its own `research_access` table (live = Neon, local = the local DB);
+`publish.py` never copies or clears it. UI: `/admin/kutatas`.
+
+- `researchParticipants: [ResearchParticipant!]!` — `id`, `name`,
+  `createdAt`, `lastSeenAt` (local backend only; always null live, the public
+  API connects read-only), `revokedAt`, `active`, `createdBy` / `revokedBy`
+  (Clerk user id, `local-dev` or `cli`). At most 500, active first.
+- `createResearchParticipant(name: String!): ResearchInvite!` — `{participant,
+  code}`. The code is shown once (only its SHA-256 is stored); the client
+  builds the link `<origin>/#kutatas=<code>`. Names: 1–120 characters, no
+  control characters, one active code per name (`BAD_USER_INPUT`).
+- `revokeResearchParticipant(id: Int!): ResearchParticipant!` — idempotent;
+  `NOT_FOUND` for an unknown id. Clears this instance's lookup cache at once;
+  other instances stop honouring the code within 60 s.
+
+All three are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
+public deploy the admin is a Clerk user listed in `ADMIN_USER_IDS` (bearer
+token, no cookies), and writes go through `RESEARCH_ADMIN_DATABASE_URL`
+(`UNAVAILABLE` when unset). Changes: at most 30 per admin per 10 minutes
+(`RATE_LIMITED`), each audit-logged (`research_access.audit`: actor,
+participant id and name, never the code).
+
 <a id="routes"></a>
+## Magyar Közút measurements
+
+`kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!` reads the
+local `kozut.meres` table for admins. It is absent from the public schema, and
+`me.canViewKozut` is false in read-only mode even for admins. Local single-user
+mode (`AUTH_MODE=disabled`) uses the same admin access.
+
+The viewport uses `roadSegments` limits and bbox order. Below zoom 13 the
+query returns `[]`. It returns up to 5,000 sections in region and record order
+with a simplified WGS84 GeoJSON line geometry (`geojson`).
+`id` is `<region>:<rid>`. `roadNumber` is text, `iri` is in mm/m, and
+`rutMm` is in millimetres. Missing measurements are null.
+`measuredOn` is the latest valid Roadmaster or RST date (ISO day, or null).
+`iriGrade` is the canonical palette level for IRI, using the inclusive
+cut-points in `backend/config/kozut_iri_cutpoints.json`. The source is Magyar
+Közút Nonprofit Zrt.
+
+`kozutGrid(bbox: [Float!]!, zoom: Int!): JSON` is the zoomed-out companion
+(admin, full backend only, same viewport limits). Below zoom 13 it returns
+`{cell, cells: [[swLat, swLng, grade, iri]]}` with the `roadQualityGrid` cell
+size for the zoom: `iri` is the section-length-weighted IRI (mm/m) of the
+sections whose midpoint lies in the cell, and `grade` its level by the same
+cut-points. At zoom 13 and above it returns no cells. It reads
+`kozut.meres_cells` (Alembic `0014`): zoom-12 cells precomputed by
+`scripts/load_kozut.py` (or `load_kozut.py --cells-only`). Every coarser
+zoom's cell is an exact union of them, so the query only regroups.
+
 ## Routes (`getRoute`, `routeAlternatives`)
 
 `routeAlternatives(origin, destination)`: up to 3 driving routes from ONE

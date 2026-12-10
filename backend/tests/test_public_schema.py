@@ -14,11 +14,13 @@ from app.graphql.schema import FullQuery, PublicQuery, read_schema, schema
 PUBLIC_QUERY_FIELDS = {
     "me", "point", "points", "roadQualityGrid", "roadSegments", "routeQuality",
     "segmentFrames", "job", "activeJob", "routeAlternatives", "routingProvider",
+    "researchParticipants",  # IsAdmin: research-participant admin page
 }
+PUBLIC_MUTATION_FIELDS = {"createResearchParticipant", "revokeResearchParticipant"}
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
-    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments",
+    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments", "kozutSegments", "kozutGrid",
 }
 
 
@@ -35,9 +37,10 @@ def test_public_query_fields_equal_allow_list(public_introspection):
     assert {field["name"] for field in query["fields"]} == PUBLIC_QUERY_FIELDS
 
 
-def test_public_schema_has_no_mutation_type(public_introspection):
-    assert public_introspection["mutationType"] is None
-    assert "Mutation" not in {t["name"] for t in public_introspection["types"]}
+def test_public_mutations_are_only_research_participant_admin(public_introspection):
+    assert public_introspection["mutationType"]["name"] == "Mutation"
+    mutation = next(t for t in public_introspection["types"] if t["name"] == "Mutation")
+    assert {field["name"] for field in mutation["fields"]} == PUBLIC_MUTATION_FIELDS
 
 
 def test_full_schema_keeps_admin_and_feature_roots():
@@ -82,7 +85,7 @@ def test_public_fields_reuse_resolvers_arguments_and_permissions():
         assert public[name].extensions == full[name].extensions, name
 
 
-def test_anonymous_frontend_operations_validate_against_public_schema():
+def test_frontend_operations_respect_the_public_schema():
     src = Path(__file__).resolve().parents[2] / "frontend/src"
     if not src.is_dir():
         pytest.skip("frontend sources not present")
@@ -100,7 +103,12 @@ def test_anonymous_frontend_operations_validate_against_public_schema():
     assert set(operations) == {
         "Viewer", "GetJob", "GetPoints", "GetRoadQualityGrid", "GetPointDetail",
         "RouteAlternatives", "GetActiveJob", "GetRoadSegments", "GetRouteQuality",
-        "GetSegmentFrames",
+        "GetSegmentFrames", "ViewerKozutAccess", "GetKozutSegments", "GetKozutGrid",
     }
     for name, document in operations.items():
-        assert not validate(read_schema._schema, document), name
+        assert not validate(schema._schema, document), name
+        public_errors = validate(read_schema._schema, document)
+        if name in {"GetKozutSegments", "GetKozutGrid"}:
+            assert public_errors[0].message.startswith("Cannot query field 'kozut")
+        else:
+            assert not public_errors, name

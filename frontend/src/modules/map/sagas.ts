@@ -1,4 +1,4 @@
-import { put, takeLatest, select, takeEvery } from 'redux-saga/effects'
+import { delay, put, takeLatest, select, takeEvery } from 'redux-saga/effects'
 import { defaultRouteIndex, routePlanErrorMessage, type RouteAlternative } from './alternatives'
 import type { SagaIterator } from 'redux-saga'
 import { takeLatestAsync } from 'saga-toolkit'
@@ -8,7 +8,8 @@ import { actions as apiActions } from '../api'
 import { gql, gqlMutate, gqlQuery, gqlQueryResult } from '../graphql'
 import type { RootState } from '../../store'
 import * as selectors from './selectors'
-import type { QualityGrid } from './aggregation'
+import type { QualityCell, QualityGrid } from './aggregation'
+import { SEGMENT_MIN_ZOOM } from './segments/style'
 import { shouldShowGrid } from './aggregation'
 
 // Fragment Colocation: Define what we need
@@ -31,6 +32,26 @@ const GET_POINTS = gql(`
 const GET_ROAD_QUALITY_GRID = gql(`
   query GetRoadQualityGrid($zoom: Int!, $bbox: [Float!]) {
     roadQualityGrid(zoom: $zoom, bbox: $bbox)
+  }
+`)
+
+const GET_KOZUT_SEGMENTS = gql(`
+  query GetKozutSegments($bbox: [Float!]!, $zoom: Int!) {
+    kozutSegments(bbox: $bbox, zoom: $zoom) {
+      id
+      roadNumber
+      iri
+      iriGrade
+      rutMm
+      measuredOn
+      geojson
+    }
+  }
+`)
+
+const GET_KOZUT_GRID = gql(`
+  query GetKozutGrid($bbox: [Float!]!, $zoom: Int!) {
+    kozutGrid(bbox: $bbox, zoom: $zoom)
   }
 `)
 
@@ -155,6 +176,26 @@ function* fetchGridWorker(action: SagaActionFromCreator<typeof actions.fetchGrid
   })
 
   return (data.roadQualityGrid ?? { cell: 0, cells: [] }) as QualityGrid
+}
+
+function* fetchKozutSegmentsWorker(
+  action: SagaActionFromCreator<typeof actions.fetchKozutSegments> | ReturnType<typeof actions.clearKozutSegments>,
+) {
+  if (actions.clearKozutSegments.match(action)) return
+  yield delay(250)
+  const { bbox, zoom } = action.meta.arg
+  if (zoom < SEGMENT_MIN_ZOOM) {
+    // Zoomed out: { cell, cells: [[swLat, swLng, grade, iri]] } → grid cells by grade.
+    const data = yield* gqlQuery({ query: GET_KOZUT_GRID, variables: { bbox, zoom } })
+    const raw = (data.kozutGrid ?? { cell: 0, cells: [] }) as { cell: number; cells: number[][] }
+    const grid: QualityGrid = {
+      cell: raw.cell,
+      cells: raw.cells.map(([swLat, swLng, grade]) => [swLat, swLng, grade] as QualityCell),
+    }
+    return { segments: [], grid }
+  }
+  const data = yield* gqlQuery({ query: GET_KOZUT_SEGMENTS, variables: { bbox, zoom } })
+  return { segments: data.kozutSegments, grid: null }
 }
 
 function* fetchPointDetailWorker(action: SagaActionFromCreator<typeof actions.fetchPointDetail>) {
@@ -324,6 +365,10 @@ export default [
   // (createSagaAction only exposes `.type` at runtime, not in the types).
   takeLatestAsync(actions.fetchPoints.pending.type, fetchPointsWorker),
   takeLatestAsync(actions.fetchGrid.pending.type, fetchGridWorker),
+  takeLatestAsync(
+    [actions.fetchKozutSegments.pending.type, actions.clearKozutSegments.type],
+    fetchKozutSegmentsWorker,
+  ),
   takeLatestAsync(actions.fetchPointDetail.pending.type, fetchPointDetailWorker),
   takeLatest(actions.selectPoint.type, handleSelectionSaga),
   takeLatestAsync(

@@ -86,6 +86,21 @@ describe('SegmentDetailCard', () => {
       `Pontszám: ${formatScore(sv(2.34))} (${best.value} = kiváló, ${worst.value} = nagyon rossz)`,
     )
     expect(screen.getByTestId('segment-pbad')).toHaveTextContent('Rossz út valószínűsége13%')
+    expect(screen.queryByText(/Magyar Közút/)).not.toBeInTheDocument()
+  })
+
+  it('shows the official IRI, date and attribution for a segment without images', () => {
+    renderCard({ qualitySource: 'kozut', kozutIri: 2.45, kozutMeasuredOn: '2025-06-10', nImages: 0 })
+    expect(screen.getByText('Mérés: Magyar Közút (IRI 2,5 mm/m, 2025-06-10)')).toBeInTheDocument()
+    expect(screen.getByText('Forrás: Magyar Közút Nonprofit Zrt.')).toBeInTheDocument()
+    expect(screen.queryByTestId('segment-capture')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('segment-confidence')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('segment-pbad')).not.toBeInTheDocument()
+  })
+
+  it('handles a missing official measurement date', () => {
+    renderCard({ qualitySource: 'kozut', kozutIri: 2, kozutMeasuredOn: null })
+    expect(screen.getByText('Mérés: Magyar Közút (IRI 2,0 mm/m, ismeretlen dátum)')).toBeInTheDocument()
   })
 
   it('shows human verification publicly and hides the model probability', () => {

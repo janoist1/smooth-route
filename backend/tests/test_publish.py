@@ -82,8 +82,14 @@ def test_smoke_key_pattern():
     assert not smoke.KEY_PATTERN.search('{"streetViewUrl": "https://www.google.com/maps/@?api=1"}')
 
 
-def test_smoke_unreachable_is_a_failure():
-    smoke = _load_smoke().Smoke("http://127.0.0.1:9", None, timeout=1)
+def test_smoke_unreachable_is_a_failure(monkeypatch):
+    module = _load_smoke()
+
+    def unreachable(*args, **kwargs):
+        raise module.urllib.error.URLError("connection refused")
+
+    monkeypatch.setattr(module.urllib.request, "urlopen", unreachable)
+    smoke = module.Smoke("https://example.invalid", None, timeout=1)
     status, headers, text = smoke.request("GET", "/health")
     assert (status, headers, text) == (0, {}, "")
     assert smoke.failures
@@ -134,3 +140,32 @@ def test_publish_keeps_bounded_unmeasured_rivals_for_public_route_quality(publis
 
 def test_publish_includes_human_override_and_model_backup_columns(publish):
     assert {"human_checked", "n_human_labels", "model_score", "model_rqi"} <= set(publish.SEGMENT_COLUMNS)
+
+
+def test_publish_includes_only_derived_kozut_measurements(publish):
+    assert {name for name in publish.SEGMENT_COLUMNS if name.startswith("kozut_")} == {
+        "kozut_iri", "kozut_rut_mm", "kozut_rqi", "kozut_measured_on", "kozut_coverage",
+    }
+    assert publish.REPLACED_TABLES == ("street_view_images", "road_segments")
+
+
+def test_publish_withholds_kozut_columns_without_opt_in(publish, monkeypatch):
+    segment = {"id": "1:0", "n_images": 0, "rqi": None, "kozut_iri": 1.2, "kozut_rut_mm": 3.0,
+               "kozut_rqi": 5, "kozut_measured_on": None, "kozut_coverage": 0.9}
+    monkeypatch.delenv("PUBLISH_KOZUT", raising=False)
+    assert not publish.kozut_opt_in(False)
+    (withheld,) = publish.withhold_kozut([segment], publish.kozut_opt_in(False))
+    assert all(withheld[c] is None for c in publish.KOZUT_COLUMNS)
+    assert withheld["id"] == "1:0" and segment["kozut_iri"] == 1.2  # source untouched
+    assert set(publish.KOZUT_COLUMNS) == {c for c in segment if c.startswith("kozut_")}
+
+
+@pytest.mark.parametrize("flag, env", [(True, None), (False, "1")])
+def test_publish_keeps_kozut_columns_with_explicit_opt_in(publish, monkeypatch, flag, env):
+    if env is None:
+        monkeypatch.delenv("PUBLISH_KOZUT", raising=False)
+    else:
+        monkeypatch.setenv("PUBLISH_KOZUT", env)
+    segment = {"id": "1:0", "kozut_iri": 1.2, "kozut_rqi": 5}
+    assert publish.kozut_opt_in(flag)
+    assert publish.withhold_kozut([segment], True) == [segment]

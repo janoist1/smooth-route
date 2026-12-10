@@ -3,6 +3,7 @@ import { useMap } from 'react-leaflet'
 import L from 'leaflet'
 import type { RoadSegment } from '../segments/types'
 import { confidenceLabelHu, rqiLabelHu, segmentTitle } from '../segments/labels'
+import { KOZUT_ATTRIBUTION } from '../kozutStyle'
 import {
   isStaleSegment,
   segmentCasingStyle,
@@ -39,7 +40,8 @@ const paint = (entry: Entry, look: Look, hovered = false) => {
   const selected = entry.segment.id === look.selectedId
   const style = segmentStyle(entry.segment, look.zoom, {
     hovered: hovered && !selected,
-    dimmed: !selected && look.dimStale && isStaleSegment(entry.segment),
+    dimmed: !selected && look.dimStale && entry.segment.qualitySource !== 'kozut'
+      && isStaleSegment(entry.segment),
   })
   if (selected) style.opacity = 1
   // Leaflet keeps a previous dashArray unless it is explicitly cleared.
@@ -98,7 +100,8 @@ const SegmentLayer: React.FC<SegmentLayerProps> = ({
       // Mouse users get the gist on hover; on a phone a tap opens the card.
       if (!L.Browser.mobile) {
         line.bindTooltip(
-          `${segmentTitle(segment)} · ${rqiLabelHu(segment.rqi)} · megbízhatóság: ${confidenceLabelHu(segment.confidenceLevel)}`,
+          `${segmentTitle(segment)} · ${rqiLabelHu(segment.rqi)}` +
+            (segment.qualitySource === 'kozut' ? '' : ` · megbízhatóság: ${confidenceLabelHu(segment.confidenceLevel)}`),
           { sticky: true, direction: 'top', opacity: 0.9 },
         )
       }
@@ -158,6 +161,33 @@ const SegmentLayer: React.FC<SegmentLayerProps> = ({
       if (entry) paint(entry, liveRef.current)
     }
   }, [map, segments, selected, zoom, dimStale])
+
+  useEffect(() => {
+    const attribution = map.attributionControl
+    const official = segments.filter(segment => segment.qualitySource === 'kozut')
+    if (selected?.qualitySource === 'kozut' && !segments.some(segment => segment.id === selected.id)) {
+      official.push(selected)
+    }
+    if (!attribution || official.length === 0) return
+
+    let active = false
+    const updateAttribution = () => {
+      const bounds = map.getPixelBounds()
+      const visible = official.some(({ path }) => path.some((point, index) =>
+        index > 0 && L.LineUtil.clipSegment(map.project(path[index - 1]), map.project(point), bounds),
+      ))
+      if (visible === active) return
+      if (visible) attribution.addAttribution(KOZUT_ATTRIBUTION)
+      else attribution.removeAttribution(KOZUT_ATTRIBUTION)
+      active = visible
+    }
+    updateAttribution()
+    map.on('moveend resize', updateAttribution)
+    return () => {
+      map.off('moveend resize', updateAttribution)
+      if (active) attribution.removeAttribution(KOZUT_ATTRIBUTION)
+    }
+  }, [map, segments, selected])
 
   return null
 }

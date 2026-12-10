@@ -8,6 +8,7 @@ from app.core.rqi_scale import SCALE
 
 from app.models.models import StreetViewImage, TrainingData as TrainingDataModel, Job as JobModel, User
 from app.core.config import settings
+from app.core.kozut_access import kozut_enabled
 from app.services.job_service import get_job
 from app.services.map_aggregation import grid_cell_size_for_zoom
 from app.services.segment_aggregation import frame_usable
@@ -34,6 +35,7 @@ class Viewer:
     clerk_id: str
     email: Optional[str]
     role: str
+    can_view_kozut: bool
 
 
 @strawberry.type
@@ -132,6 +134,10 @@ def _road_segment(record) -> RoadSegment:
         capture_date_min=format_capture_date(record.capture_date_min),
         capture_date_max=format_capture_date(record.capture_date_max),
         confidence_reason=record.confidence_reason,
+        quality_source=record.quality_source,
+        kozut_iri=record.kozut_iri,
+        kozut_rut_mm=record.kozut_rut_mm,
+        kozut_measured_on=record.kozut_measured_on,
         mid_lat=record.mid[0] if record.mid else None,
         mid_lng=record.mid[1] if record.mid else None,
         mid_heading=record.mid_heading,
@@ -200,7 +206,10 @@ class Query:
         identity = info.context.get("identity")
         if identity is None:
             return None
-        return Viewer(clerk_id=identity.clerk_id, email=identity.email, role=identity.role)
+        return Viewer(
+            clerk_id=identity.clerk_id, email=identity.email, role=identity.role,
+            can_view_kozut=identity.is_admin and not settings.PUBLIC_READ_ONLY,
+        )
 
     @strawberry.field
     def routing_provider(self) -> str:
@@ -303,9 +312,27 @@ class Query:
         green (a summed heatmap would falsely light it up). Coverage is shown by
         which cells are filled, quality by their colour. Anonymous like
         `points`. Only DINO-scored frames not marked unusable contribute.
-        `swLat/swLng` = the cell's south-west corner.
+        `swLat/swLng` = the cell's south-west corner. With Közút access
+        (`KOZUT_PUBLIC=1` or a valid X-Research-Access code) the cells come
+        from the road segments' effective quality instead.
         """
         cell = grid_cell_size_for_zoom(zoom)
+        if kozut_enabled():
+            # Same effective quality as roadSegments (Közút where eligible,
+            # the model elsewhere), so the overview matches the segments.
+            from app.services.quality_grids import effective_grid
+            box = tuple(bbox) if bbox and len(bbox) == 4 else None
+            db = get_db_session()
+            try:
+                cells, kozut = effective_grid(db, cell, cast(Optional[tuple[float, float, float, float]], box))
+            finally:
+                db.close()
+            return cast(strawberry.scalars.JSON, {
+                "cell": cell,
+                "cells": [[round(lat, 6), round(lng, 6), round(value, 2)] for lat, lng, value in cells],
+                # True when Magyar Közút data shaped any cell: the map credits it.
+                "kozut": kozut,
+            })
         params = {"cell": cell}
         where = [
             "dino_rqi_score IS NOT NULL",
@@ -352,8 +379,8 @@ class Query:
         """Road-segment layer: real road geometry (OSM), quality per ~150 m piece.
 
         `bbox` = `[minLng, minLat, maxLng, maxLat]` like `roadQualityGrid`.
-        Only segments with frames (`nImages > 0`); geometry simplified for the
-        zoom. Returns `[]` below zoom 13 (the quality grid covers the overview)
+        Only segments with effective quality; geometry simplified for the zoom.
+        Returns `[]` below zoom 13 (the quality grid covers the overview)
         and at most 5000 segments per call. Anonymous; served from the
         pre-built `road_segments` table (no Overpass / model at request time).
         """

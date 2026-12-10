@@ -35,6 +35,7 @@ POINT_DETAIL = """query($id: Int!) {
 SEGMENTS = """query($bbox: [Float!]!, $zoom: Int!) {
   roadSegments(bbox: $bbox, zoom: $zoom) {
     id path rqi score pBad confidence confidenceLevel nImages lengthM
+    qualitySource kozutIri kozutRutMm kozutMeasuredOn
   }
 }"""
 ROUTE_QUALITY = """query($path: [[Float!]!]!) {
@@ -135,6 +136,12 @@ class Smoke:
         res = self.gql('mutation { deletePoint(id: 1) }')
         self.check(bool(res.get("errors")) and not res.get("data"),
                    "mutations are refused")
+        res = self.gql('mutation { createResearchParticipant(name: "smoke") { code } }')
+        self.check(bool(res.get("errors")) and not res.get("data"),
+                   "research admin refused without an admin token")
+        res = self.gql("{ researchParticipants { id } }")
+        self.check(bool(res.get("errors")) and not (res.get("data") or {}).get("researchParticipants"),
+                   "participant list refused without an admin token")
 
         if self.origin:
             status, headers, _ = self.request("OPTIONS", "/graphql", headers={
@@ -174,14 +181,19 @@ class Smoke:
         bad = [s["id"] for s in rated if not 1 <= s["rqi"] <= 5]
         self.check(bool(rated) and not bad, "segment RQI values are on the 1-5 scale",
                    f"{len(rated)} rated")
+        # Közút data reaches only research-access requests (none here).
+        leaked = [s["id"] for s in segments if s.get("qualitySource") != "model"
+                  or any(s.get(k) is not None for k in ("kozutIri", "kozutRutMm", "kozutMeasuredOn"))]
+        self.check(not leaked, "no Közút data without a research-access code", str(leaked[:5]))
         direction = scale_direction(rated)
         self.check(direction != "lower_is_better",
                    "scale direction: 5 = best (bad roads have the higher pBad)",
                    direction)
 
         res = self.gql(GRID, {"zoom": zoom, "bbox": bbox})
-        self.check(not res.get("errors") and (res.get("data") or {}).get("roadQualityGrid")
-                   is not None, "roadQualityGrid")
+        grid = (res.get("data") or {}).get("roadQualityGrid")
+        self.check(not res.get("errors") and grid is not None, "roadQualityGrid")
+        self.check(not (grid or {}).get("kozut"), "grid without Közút data (no code sent)")
 
         if rated:
             # Follow one rated segment: the route must be (almost) fully covered.

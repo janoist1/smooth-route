@@ -4,6 +4,7 @@ import L from 'leaflet'
 import { getRQIColor } from '../../ui'
 import type { QualityGrid } from '../aggregation'
 import { GRID_FILL_OPACITY } from '../aggregation'
+import { KOZUT_ATTRIBUTION } from '../kozutStyle'
 
 /**
  * Road-quality grid, drawn on a single canvas over the overlay pane.
@@ -62,6 +63,15 @@ export const QualityGridLayer: React.FC<{ grid: QualityGrid }> = ({ grid }) => {
       canvasRef.current = null
     }
   }, [map, grid])
+
+  // Credit Magyar Közút while a grid built partly from its data is shown.
+  const kozut = grid.kozut === true
+  useEffect(() => {
+    const attribution = map.attributionControl
+    if (!kozut || !attribution) return
+    attribution.addAttribution(KOZUT_ATTRIBUTION)
+    return () => { attribution.removeAttribution(KOZUT_ATTRIBUTION) }
+  }, [map, kozut])
 
   return null
 }

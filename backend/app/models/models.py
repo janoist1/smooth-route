@@ -2,7 +2,7 @@ import datetime as dt
 import uuid
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, Integer, String, Float, DateTime, JSON, UniqueConstraint, Uuid, false, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, Integer, String, Float, DateTime, JSON, Text, UniqueConstraint, Uuid, false, func
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column
 from geoalchemy2 import Geometry, WKTElement
 
@@ -98,6 +98,7 @@ class RoadSegment(Base):
     __tablename__ = "road_segments"
     __table_args__ = (
         UniqueConstraint("osm_way_id", "piece_index", name="uq_road_segments_way_piece"),
+        CheckConstraint("kozut_coverage BETWEEN 0 AND 1", name="ck_road_segments_kozut_coverage"),
     )
 
     # "<osm_way_id>:<piece_index>" — stable across rebuilds, so client caches
@@ -127,6 +128,11 @@ class RoadSegment(Base):
     unlabelled_area: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=false())
     capture_date_min: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
     capture_date_max: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    kozut_iri: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    kozut_rut_mm: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    kozut_rqi: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    kozut_measured_on: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    kozut_coverage: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     updated_at: Mapped[dt.datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=func.now())
 
 
@@ -199,3 +205,24 @@ class TrainingData(Base):
     
     created_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class ResearchAccess(Base):
+    """A personal invite code that unlocks the Magyar Közút data (research use).
+
+    Only the SHA-256 of the code is stored. Each environment's own DB is the
+    source of truth (live = Neon, local = local DB); publish.py never copies
+    it. Managed in the admin UI (/admin/kutatas) or scripts/research_access.py.
+    """
+    __tablename__ = "research_access"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    label: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=func.now())
+    revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    last_seen_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    # Audit: who issued / revoked it (Clerk user id, "local-dev" or "cli").
+    created_by: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    revoked_by: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+

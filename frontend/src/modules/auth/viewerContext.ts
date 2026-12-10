@@ -4,6 +4,7 @@ export interface Viewer {
   clerkId: string
   email: string | null
   role: string
+  canViewKozut?: boolean
 }
 
 export interface ViewerState {

@@ -4,6 +4,9 @@
 PYTHON_VENV = .venv
 PYTHON = $(PYTHON_VENV)/bin/python
 UVICORN = $(PYTHON_VENV)/bin/uvicorn
+# Loopback only: local dev runs with AUTH_MODE=disabled (everyone is admin, raw
+# Közút data included), so never expose it to the LAN.
+DEV_HOST ?= 127.0.0.1
 
 .PHONY: setup backend frontend dev lint clean retrain postprocess test-ml
 
@@ -18,7 +21,7 @@ setup:
 backend:
 	@echo "🚀 Starting Backend (FastAPI)..."
 	cd backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/smooth_route \
-	../$(UVICORN) app.main:app --host 0.0.0.0 --port 8000 --reload
+	../$(UVICORN) app.main:app --host $(DEV_HOST) --port 8000 --reload
 
 frontend:
 	@echo "🎨 Starting Frontend (Vite)..."
@@ -29,7 +32,7 @@ dev:
 	@cd frontend && npx concurrently \
 		-n "BACKEND,FRONTEND" \
 		-c "blue,magenta" \
-		"cd ../backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/smooth_route ../$(UVICORN) app.main:app --host 0.0.0.0 --port 8000 --reload" \
+		"cd ../backend && DATABASE_URL=postgresql://postgres:postgres@localhost:5433/smooth_route ../$(UVICORN) app.main:app --host $(DEV_HOST) --port 8000 --reload" \
 		"npm run dev"
 
 # Data & Training Management

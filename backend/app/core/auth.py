@@ -2,7 +2,9 @@
 
 Flow: the frontend sends the Clerk session JWT as `Authorization: Bearer <t>`;
 we verify it against the instance JWKS (RS256), then provision a local `users`
-row just-in-time keyed on `clerk_id`. Role lives in our DB, not in Clerk.
+row just-in-time keyed on `clerk_id`. Role lives in our DB, not in Clerk;
+ADMIN_USER_IDS (Clerk user ids) also grants admin. The public read-only deploy
+skips the users table entirely: there ADMIN_USER_IDS is the only admin source.
 
 The verifier is injectable (`set_token_verifier`) so tests can supply a fake
 without any network or Clerk instance. AUTH_MODE=disabled short-circuits the
@@ -17,7 +19,7 @@ from typing import Any, Callable, Optional, Protocol
 from fastapi import Depends, HTTPException, Request
 
 from app.core.config import settings
-from app.models.models import ROLE_ADMIN, User
+from app.models.models import ROLE_ADMIN, ROLE_USER, User
 
 logger = logging.getLogger(__name__)
 
@@ -206,6 +208,15 @@ def resolve_identity(
     clerk_id = claims.get("sub")
     if not clerk_id:
         raise TokenVerificationError("Token has no sub claim")
+    env_admin = clerk_id in settings.admin_user_ids()
+
+    if settings.PUBLIC_READ_ONLY:
+        # The public deploy's DB role is read-only: no users row is written
+        # (or read). Admin comes from ADMIN_USER_IDS alone.
+        return Identity(
+            user_id=clerk_id, clerk_id=clerk_id, email=claims.get("email"),
+            role=ROLE_ADMIN if env_admin else ROLE_USER,
+        )
 
     if session_factory is None:
         from app.core.database import SessionLocal
@@ -218,7 +229,7 @@ def resolve_identity(
             user_id=str(user.id),
             clerk_id=user.clerk_id,
             email=user.email,
-            role=user.role,
+            role=ROLE_ADMIN if env_admin else user.role,
         )
     finally:
         session.close()

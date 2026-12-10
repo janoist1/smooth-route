@@ -6,6 +6,7 @@ export const ROUTES = {
   TRAINING_REVIEW: { path: '/training/:id/review', exact: true },
   SETTINGS: { path: '/settings', exact: true },
   ADMIN: { path: '/admin', exact: true },
+  RESEARCH_PARTICIPANTS: { path: '/admin/kutatas', exact: true },
   SURVEY: { path: '/survey', exact: true },
 } as const
 
