@@ -302,6 +302,7 @@ type Query {
   kozutGrid(bbox: [Float!]!, zoom: Int!): JSON!
   kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!
   researchParticipants: [ResearchParticipant!]!
+  researchAccessHealth: [ResearchAccessDb!]!
 }
 
 input QuickLabelInput {
@@ -319,6 +320,16 @@ type QuickLabelResult {
   rqi: Int!
   totalLabelled: Int!
   labelledToday: Int!
+}
+
+type ResearchAccessDb {
+  connection: String!
+  host: String
+  database: String
+  user: String
+  branch: String
+  activeCodes: Int
+  error: String
 }
 
 type ResearchInvite {

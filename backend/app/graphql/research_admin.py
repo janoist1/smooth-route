@@ -37,6 +37,20 @@ class ResearchInvite:
     code: str
 
 
+@strawberry.type
+class ResearchAccessDb:
+    """Which database one connection reaches (no credentials)."""
+    # "web" = the code check (DATABASE_URL), "admin" = this page's writes.
+    connection: str
+    host: Optional[str]
+    database: Optional[str]
+    user: Optional[str]
+    # Neon timeline id: equal on both rows = the same branch.
+    branch: Optional[str]
+    active_codes: Optional[int]
+    error: Optional[str]
+
+
 def _out(p: svc.Participant) -> ResearchParticipant:
     return ResearchParticipant(
         id=p.id, name=p.name, created_at=p.created_at, last_seen_at=p.last_seen_at,
@@ -63,6 +77,17 @@ class ResearchAdminQuery:
     async def research_participants(self) -> list[ResearchParticipant]:
         """Invited research participants, active first (admin only)."""
         return [_out(p) for p in await _call(svc.list_participants)]
+
+    @strawberry.field(permission_classes=[IsAdmin])
+    async def research_access_health(self) -> list[ResearchAccessDb]:
+        """Admin check: the database the site's code check reads vs the one
+        this page writes. If they differ, issued codes are never found."""
+        rows = await _call(svc.access_health)
+        return [ResearchAccessDb(
+            connection=name, host=i.get("host"), database=i.get("database"),
+            user=i.get("user"), branch=i.get("branch"), active_codes=i.get("active_codes"),
+            error=i.get("error"),
+        ) for name, i in rows]
 
 
 @strawberry.type

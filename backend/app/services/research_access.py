@@ -196,6 +196,78 @@ def shared_checker() -> AccessChecker:
             from app.core.config import settings
 
             # The public deploy connects read-only: last_seen is local only.
-            _shared_checker = AccessChecker(
-                lambda h: lookup_active(h, touch=not settings.PUBLIC_READ_ONLY))
+            def lookup(code_hash: str) -> bool:
+                found = lookup_active(code_hash, touch=not settings.PUBLIC_READ_ONLY)
+                if not found:
+                    _log_miss()
+                return found
+
+            _shared_checker = AccessChecker(lookup)
         return _shared_checker
+
+
+# --- diagnostics ---------------------------------------------------------------
+# A well-formed code that is not found is either a wrong/revoked code or a
+# deploy that reads a different database than the one the admin page writes
+# (another Neon branch / database, a role without SELECT). Log, at most once a
+# minute per instance, WHICH database the lookup saw: host, database, role,
+# Neon branch (timeline) and the number of active codes. Never the code or
+# the URL. The admin page shows the same for both connections.
+
+MISS_LOG_INTERVAL_S = 60.0
+_last_miss_log = [float("-inf")]
+_miss_lock = threading.Lock()
+
+
+def _short_error(exc: BaseException) -> str:
+    orig = getattr(exc, "orig", None) or exc
+    first = (str(orig).strip().splitlines() or [""])[0]
+    return f"{type(orig).__name__}: {first}"[:300]
+
+
+def describe_access_db(session_factory) -> dict:
+    """Which database a connection reaches and what it sees in research_access.
+    Safe to log and to show admins: no credentials, no codes."""
+    info: dict = {"host": None, "database": None, "user": None, "branch": None,
+                  "active_codes": None, "error": None}
+    bind = getattr(session_factory, "kw", {}).get("bind")
+    url = getattr(bind, "url", None)
+    if url is not None:
+        info["host"] = url.host
+        info["database"] = url.database
+    db = session_factory()
+    try:
+        try:
+            row = db.execute(text(
+                "SELECT current_database() AS d, current_user AS u, "
+                "current_setting('neon.timeline_id', true) AS b")).one()
+            info.update(database=row.d, user=row.u, branch=row.b)
+        except Exception:
+            db.rollback()  # not Postgres / no Neon GUC: keep what the URL says
+        try:
+            info["active_codes"] = db.execute(text(
+                "SELECT count(*) FROM research_access WHERE revoked_at IS NULL")).scalar()
+        except Exception as exc:
+            db.rollback()
+            info["error"] = _short_error(exc)
+    except Exception as exc:  # cannot even connect
+        info["error"] = _short_error(exc)
+    finally:
+        db.close()
+    return info
+
+
+def _log_miss() -> None:
+    now = time.monotonic()
+    with _miss_lock:
+        if now - _last_miss_log[0] < MISS_LOG_INTERVAL_S:
+            return
+        _last_miss_log[0] = now
+    try:
+        from app.core.database import SessionLocal
+
+        info = describe_access_db(SessionLocal)
+    except Exception as exc:  # diagnostics must never break a request
+        info = {"error": _short_error(exc)}
+    log.warning("research-access code not found; lookup db: %s",
+                " ".join(f"{k}={v}" for k, v in info.items()))

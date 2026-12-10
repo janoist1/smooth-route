@@ -29,7 +29,12 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
-from app.services.research_access import generate_code, hash_code, shared_checker
+from app.services.research_access import (
+    describe_access_db,
+    generate_code,
+    hash_code,
+    shared_checker,
+)
 
 audit_log = logging.getLogger("research_access.audit")
 
@@ -210,3 +215,20 @@ def revoke_participant(participant_id: int, actor: str) -> Participant:
     audit_log.info("research_access revoke actor=%s participant_id=%s name=%r",
                    actor, participant.id, participant.name)
     return participant
+
+
+def access_health() -> list[tuple[str, dict]]:
+    """Both connections side by side: "web" (the code check, DATABASE_URL) and
+    "admin" (this page's writes). Different host/branch/database or active
+    counts mean the codes you issue are not the ones the site checks."""
+    from app.core.database import SessionLocal
+
+    out = [("web", describe_access_db(SessionLocal))]
+    try:
+        factory = _session_factory()
+    except ResearchAdminError as exc:
+        out.append(("admin", {"error": str(exc)}))
+    else:
+        if settings.RESEARCH_ADMIN_DATABASE_URL:  # locally both are the same DB
+            out.append(("admin", describe_access_db(factory)))
+    return out

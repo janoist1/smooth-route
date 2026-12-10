@@ -190,6 +190,12 @@ reach only participants the owner invites by hand:
   user id, participant id and name; never the code) and stores the actor in
   `created_by` / `revoked_by`. At most 30 changes per admin per 10 minutes
   (per instance; `RATE_LIMITED`).
+- **Diagnostics:** the admin page's "Kódellenőrzés" box compares the
+  database the code check reads (`DATABASE_URL`) with the one the page writes
+  (`RESEARCH_ADMIN_DATABASE_URL`): host, database, role, Neon branch, active
+  codes, read error. A well-formed code that is not found logs (at most once
+  a minute per instance) `research-access code not found; lookup db: …` with
+  the same fields — never the code or a URL.
 - **Participant names** are stored in that environment's DB (live: Neon). The
   web role can read the table server-side, but no anonymous field returns it.
 - **`last_seen_at`** is recorded by the local backend only; live it stays

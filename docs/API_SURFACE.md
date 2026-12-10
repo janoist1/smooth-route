@@ -13,7 +13,8 @@ the job stream. The tables below are checked against the schema objects by
 - **Read-only schema** — the public deploy (`PUBLIC_READ_ONLY=1`): the
   explicit `PublicQuery` allow-list: `me`, `point`, `points`, `roadQualityGrid`,
   `roadSegments`, `routeQuality`, `segmentFrames`, `job`, `activeJob`,
-  `routeAlternatives`, `routingProvider`, `researchParticipants` (the "RO" =
+  `routeAlternatives`, `routingProvider`, `researchParticipants`,
+  `researchAccessHealth` (the "RO" =
   yes rows only). Existing resolvers and permissions are reused except `job` /
   `activeJob`, which return a sanitized `PublicJob` status instead of the full
   schema's `Job`. The only mutations are the two research-participant admin
@@ -77,6 +78,7 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `pairQueue` | admin | no | frame pairs for pairwise judgment |
 | `modelAdmin` | admin | no | unseen labels, sprint progress, latest retrain report |
 | `researchParticipants` | admin | yes | invited research participants, active first; never the codes ([research participants](#research-participants)) |
+| `researchAccessHealth` | admin | yes | which database the code check reads vs the admin writes (host, database, role, Neon branch, active codes, error) |
 
 ## Mutations (full schema; RO = yes rows also on the public deploy)
 
@@ -430,7 +432,15 @@ its own `research_access` table (live = Neon, local = the local DB);
   `NOT_FOUND` for an unknown id. Clears this instance's lookup cache at once;
   other instances stop honouring the code within 60 s.
 
-All three are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
+- `researchAccessHealth: [ResearchAccessDb!]!` — one row per connection:
+  `web` (the code check, `DATABASE_URL`) and, when
+  `RESEARCH_ADMIN_DATABASE_URL` is set, `admin` (this page's writes), each
+  with `host`, `database`, `user`, `branch` (Neon timeline id, null off Neon),
+  `activeCodes` and `error` (e.g. a missing `SELECT` grant). No credentials.
+  Different host / branch / database or active counts mean issued codes are
+  never found; the admin page shows a red warning.
+
+All four are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
 public deploy the admin is a Clerk user listed in `ADMIN_USER_IDS` (bearer
 token, no cookies), and writes go through `RESEARCH_ADMIN_DATABASE_URL`
 (`UNAVAILABLE` when unset). Changes: at most 30 per admin per 10 minutes

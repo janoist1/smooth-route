@@ -45,7 +45,7 @@ PublicQuery = create_type("Query", [
     _query_fields[name] for name in (
         "me", "point", "points", "roadQualityGrid", "roadSegments",
         "routeQuality", "segmentFrames", "routeAlternatives", "routingProvider",
-        "researchParticipants",
+        "researchParticipants", "researchAccessHealth",
     )
 ] + get_object_definition(PublicJobQuery, strict=True).fields)
 # The public deploy is read-only except for one admin feature: managing
