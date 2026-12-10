@@ -98,8 +98,9 @@ precomputed zoom-12 cells behind the zoomed-out admin layer (`kozutGrid`);
 Közút quality reaches a request only with **research access**: a personal
 invite code in the `X-Research-Access` header (the site sends it after
 `/#kutatas=<code>`), or the global `KOZUT_PUBLIC=1`. Codes:
-`scripts/research_access.py add "<name>" | list | revoke <name|id>` (local
-DB; then `scripts/publish.py --access-only` for the live site). Details:
+the admin page `/admin/kutatas` (works locally and live; each environment
+keeps its own codes), or `scripts/research_access.py add "<name>" | list |
+revoke <name|id>` against `DATABASE_URL`. `publish.py` never copies codes. Details:
 [docs/SECURITY.md](docs/SECURITY.md#research-access-codes).
 Local dev runs with `AUTH_MODE=disabled` (every caller is admin, raw Közút
 data included), so `make dev` / `make backend` bind to `127.0.0.1` only
@@ -125,6 +126,9 @@ the root `.env` — copy `.env.example`. The important ones:
 | `KOZUT_PUBLIC` | `false` | Global override: Közút quality for everyone (normally off; research access codes unlock it per request) |
 | `RESEARCH_INVITE_BASE_URL` | `https://simaut.hu/` | Site the `research_access.py add` invite link opens |
 | `CLERK_SECRET_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | — | Clerk instance; frontend needs `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` |
+| `ADMIN_USER_IDS` | — | Comma-separated Clerk user ids that are admins; the only admin source on the public read-only deploy |
+| `RESEARCH_ADMIN_DATABASE_URL` | — | Least-privilege connection for the research-participant admin (`/admin/kutatas`); required live, unset locally ([RELEASE.md](docs/RELEASE.md#research-admin-one-time-setup)) |
+| `READONLY_DB_ROLES` | `web_ro` | `publish.py` / migration `0015`: the public site's read-only DB role(s), granted and checked `SELECT` on `research_access` |
 | `RUN_MIGRATIONS_ON_STARTUP` | `true` | `false` on Vercel (Neon schema is managed by `publish.py`) |
 | `PUBLIC_READ_ONLY` | `false` | `1` on the public API: query schema only, no mutations, no local-only routes |
 | `ALLOWED_ORIGINS` | `https://simaut.hu` | CORS origins in read-only mode |

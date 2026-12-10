@@ -63,4 +63,7 @@ def test_collection_requires_an_admin(identity, dispatch_job):
 
 
 def test_collection_mutation_is_absent_from_public_schema():
-    assert read_schema.get_type_by_name("Mutation") is None
+    mutation = read_schema.get_type_by_name("Mutation")
+    # Only the research-participant admin mutations exist there.
+    assert {f.python_name for f in mutation.fields} == {
+        "create_research_participant", "revoke_research_participant"}

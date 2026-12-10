@@ -14,7 +14,9 @@ from app.graphql.schema import FullQuery, PublicQuery, read_schema, schema
 PUBLIC_QUERY_FIELDS = {
     "me", "point", "points", "roadQualityGrid", "roadSegments", "routeQuality",
     "segmentFrames", "job", "activeJob", "routeAlternatives", "routingProvider",
+    "researchParticipants",  # IsAdmin: research-participant admin page
 }
+PUBLIC_MUTATION_FIELDS = {"createResearchParticipant", "revokeResearchParticipant"}
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
@@ -35,9 +37,10 @@ def test_public_query_fields_equal_allow_list(public_introspection):
     assert {field["name"] for field in query["fields"]} == PUBLIC_QUERY_FIELDS
 
 
-def test_public_schema_has_no_mutation_type(public_introspection):
-    assert public_introspection["mutationType"] is None
-    assert "Mutation" not in {t["name"] for t in public_introspection["types"]}
+def test_public_mutations_are_only_research_participant_admin(public_introspection):
+    assert public_introspection["mutationType"]["name"] == "Mutation"
+    mutation = next(t for t in public_introspection["types"] if t["name"] == "Mutation")
+    assert {field["name"] for field in mutation["fields"]} == PUBLIC_MUTATION_FIELDS
 
 
 def test_full_schema_keeps_admin_and_feature_roots():

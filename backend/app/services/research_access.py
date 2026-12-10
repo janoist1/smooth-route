@@ -181,3 +181,21 @@ class InvalidAttemptLimiter:
         with self._lock:
             self._hits.clear()
             self._pending.clear()
+
+
+_shared_checker: Optional[AccessChecker] = None
+_shared_lock = threading.Lock()
+
+
+def shared_checker() -> AccessChecker:
+    """The process-wide checker the middleware uses; the admin API clears it
+    on revoke so this instance stops honouring the code at once."""
+    global _shared_checker
+    with _shared_lock:
+        if _shared_checker is None:
+            from app.core.config import settings
+
+            # The public deploy connects read-only: last_seen is local only.
+            _shared_checker = AccessChecker(
+                lambda h: lookup_active(h, touch=not settings.PUBLIC_READ_ONLY))
+        return _shared_checker

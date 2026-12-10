@@ -1,6 +1,6 @@
 import React from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { Map as MapIcon, Database, Settings, BarChart3, Tags, List } from 'lucide-react'
+import { Map as MapIcon, Database, Settings, BarChart3, Tags, List, FlaskConical } from 'lucide-react'
 import { FloatingNavBar } from 'modules/ui'
 import { UserMenu, useViewer } from 'modules/auth'
 
@@ -16,6 +16,7 @@ const FloatingNav: React.FC = () => {
     ...(isAdmin
       ? [
           { path: '/admin', label: 'Admin', icon: <BarChart3 size={20} /> },
+          { path: '/admin/kutatas', label: 'Kutatás', icon: <FlaskConical size={20} /> },
           { path: '/training', label: 'Training', icon: <Database size={20} /> },
           { path: '/training/quick', label: 'Címkézés', icon: <Tags size={20} /> },
           { path: '/training/segments', label: 'Szakaszok', icon: <List size={20} /> },

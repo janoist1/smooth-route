@@ -60,6 +60,13 @@ A new module can start as a single `index.ts`; add folders only when needed.
 - **DevTools:** the action/state sanitizers in `store.ts` truncate big point
   payloads; they only speed up DevTools.
 - **RQI display logic** lives in one place: `modules/ui/utils/rqi.ts`.
+- **Research access** (`modules/research`): `/#kutatas=<code>` is captured
+  before render (`captureResearchCodeFromUrl`), kept in `localStorage` and sent
+  as `X-Research-Access` by the Apollo auth link; `ResearchModeBadge` shows
+  "Kutatási mód". The admin page `/admin/kutatas`
+  (`components/pages/ResearchParticipantsPage.tsx`, Apollo hooks like the other
+  admin pages) lists, adds and revokes participants; the invite link is built
+  client-side (`inviteLink`) and shown once.
 
 ## Map layers and road segments
 
@@ -126,7 +133,11 @@ Anonymous phone visitors on slow links download only the map. Keep it that way:
   barrel that also exports page components — that would pull the page back in.
 - **Clerk** lives only in `modules/auth/ClerkIsland.tsx`, a lazy chunk mounted
   *beside* the app (not around it) that portals the sign-in / user button into the
-  nav slot (`UserMenu`). Nothing else may import `@clerk/*`. Until the island knows
+  nav slot (`UserMenu`). Nothing else may import `@clerk/*`. `modules/auth/clerkGate.ts`
+  mounts the island only in the admin area (`/admin…`) or when a Clerk session
+  cookie exists, and the sign-in button shows only in the admin area: anonymous map
+  visitors download no Clerk code and see no login UI. Under `/admin…` a non-admin
+  gets `RequireAdmin`'s "Admin belépés" prompt instead of a redirect. Until the island knows
   the sign-in state, `useViewer().loading` is true; requests from a visitor with a
   Clerk session cookie wait (≤ 10 s) for the token.
 - **Vendors:** React, state/router, Leaflet and Apollo/GraphQL are separate long-cacheable chunks

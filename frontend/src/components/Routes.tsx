@@ -14,6 +14,7 @@ const adminPages = [
   [ROUTES.TRAINING_REVIEW, lazy(() => import('./pages/TrainingPage'))],
   [ROUTES.SETTINGS, lazy(() => import('./pages/SettingsPage'))],
   [ROUTES.ADMIN, lazy(() => import('./pages/AdminStatsPage'))],
+  [ROUTES.RESEARCH_PARTICIPANTS, lazy(() => import('./pages/ResearchParticipantsPage'))],
   [ROUTES.SURVEY, lazy(() => import('./pages/SurveyPage'))],
 ] as const
 

@@ -136,6 +136,12 @@ class Smoke:
         res = self.gql('mutation { deletePoint(id: 1) }')
         self.check(bool(res.get("errors")) and not res.get("data"),
                    "mutations are refused")
+        res = self.gql('mutation { createResearchParticipant(name: "smoke") { code } }')
+        self.check(bool(res.get("errors")) and not res.get("data"),
+                   "research admin refused without an admin token")
+        res = self.gql("{ researchParticipants { id } }")
+        self.check(bool(res.get("errors")) and not (res.get("data") or {}).get("researchParticipants"),
+                   "participant list refused without an admin token")
 
         if self.origin:
             status, headers, _ = self.request("OPTIONS", "/graphql", headers={

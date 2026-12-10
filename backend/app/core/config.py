@@ -39,6 +39,15 @@ class Settings(BaseSettings):
     CLERK_JWKS_URL: Optional[str] = None
     # Comma-separated list of origins accepted in the token's azp claim.
     CLERK_AUTHORIZED_PARTIES: str = "http://localhost:5173"
+    # Comma-separated Clerk user ids (user_...) that are admins. Needed on the
+    # public read-only deploy, which never writes a users row and so cannot
+    # read a DB role; locally it adds to the users.role promotion.
+    ADMIN_USER_IDS: str = ""
+    # Research-participant admin (create/revoke invite codes) writes through
+    # this least-privilege connection: SELECT/INSERT/UPDATE on research_access
+    # only. Unset locally (the normal DB is used); required on the public
+    # deploy, whose DATABASE_URL is read-only.
+    RESEARCH_ADMIN_DATABASE_URL: Optional[str] = None
 
     # Run Alembic migrations at app startup (disable when migrating explicitly).
     RUN_MIGRATIONS_ON_STARTUP: bool = True
@@ -78,6 +87,9 @@ class Settings(BaseSettings):
         if configured.is_absolute():
             return str(configured.resolve())
         return str((PROJECT_ROOT / configured).resolve())
+
+    def admin_user_ids(self) -> frozenset[str]:
+        return frozenset(i.strip() for i in self.ADMIN_USER_IDS.split(",") if i.strip())
 
     def check_public_auth(self) -> None:
         """Refuse to start the public read-only deploy with auth disabled.

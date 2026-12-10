@@ -210,8 +210,9 @@ class TrainingData(Base):
 class ResearchAccess(Base):
     """A personal invite code that unlocks the Magyar Közút data (research use).
 
-    Only the SHA-256 of the code is stored. ``label`` (the participant) stays
-    local: publish.py sends NULL to Neon. Managed by scripts/research_access.py.
+    Only the SHA-256 of the code is stored. Each environment's own DB is the
+    source of truth (live = Neon, local = local DB); publish.py never copies
+    it. Managed in the admin UI (/admin/kutatas) or scripts/research_access.py.
     """
     __tablename__ = "research_access"
 
@@ -221,4 +222,7 @@ class ResearchAccess(Base):
     created_at: Mapped[dt.datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=func.now())
     revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
     last_seen_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    # Audit: who issued / revoked it (Clerk user id, "local-dev" or "cli").
+    created_by: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    revoked_by: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 

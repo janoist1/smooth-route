@@ -23,17 +23,12 @@ from app.services.research_access import (
     AccessChecker,
     InvalidAttemptLimiter,
     hash_code,
-    lookup_active,
+    shared_checker,
 )
 
 _HEADER = RESEARCH_ACCESS_HEADER.encode()
 _VARY_VALUE = "X-Research-Access"
 _NO_STORE = b"private, no-store"
-
-
-def _default_checker() -> AccessChecker:
-    # The public deploy connects with a read-only role: never write last_seen.
-    return AccessChecker(lambda h: lookup_active(h, touch=not settings.PUBLIC_READ_ONLY))
 
 
 def _header(scope: Scope, name: bytes) -> Optional[str]:
@@ -80,7 +75,7 @@ class ResearchAccessMiddleware:
     def __init__(self, app: ASGIApp, checker: Optional[AccessChecker] = None,
                  limiter: Optional[InvalidAttemptLimiter] = None) -> None:
         self.app = app
-        self.checker = checker or _default_checker()
+        self.checker = checker or shared_checker()
         self.limiter = limiter or InvalidAttemptLimiter()
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:

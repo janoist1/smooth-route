@@ -1,0 +1,37 @@
+.rp-page { background: #111; min-height: 100vh; color: #e5e7eb; padding: 88px 24px 40px; overflow-y: auto; }
+.rp-inner { max-width: 900px; margin: 0 auto; }
+.rp-page h1 { display: flex; align-items: center; gap: 10px; font-size: 1.6rem; font-weight: 700; margin: 0 0 6px; }
+.rp-lead { color: #9ca3af; margin: 0 0 24px; line-height: 1.5; }
+.rp-form { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 20px; }
+.rp-form label { font-weight: 600; }
+.rp-input {
+  flex: 1 1 260px; min-width: 0; padding: 9px 12px; border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06); color: inherit; font-size: 0.95rem;
+}
+.rp-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 9999px;
+  border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(255, 255, 255, 0.06); color: inherit;
+  cursor: pointer; font-size: 0.9rem; font-weight: 500;
+}
+.rp-btn:disabled { opacity: 0.5; cursor: default; }
+.rp-btn:focus-visible, .rp-input:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.rp-btn-primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+.rp-btn-danger { border-color: rgba(248, 113, 113, 0.5); color: #fca5a5; }
+.rp-invite {
+  border: 1px solid rgba(52, 211, 153, 0.4); background: rgba(52, 211, 153, 0.08); border-radius: 12px;
+  padding: 16px; margin-bottom: 20px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start;
+}
+.rp-invite-title { margin: 0; }
+.rp-invite-row { display: flex; gap: 8px; width: 100%; flex-wrap: wrap; }
+.rp-error { color: #f87171; }
+.rp-muted { color: #9ca3af; }
+.rp-note { font-size: 0.8rem; margin-top: 16px; }
+.rp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.rp-table th, .rp-table td { text-align: left; padding: 10px 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
+.rp-table th { color: #9ca3af; font-weight: 600; }
+.rp-revoked td { color: #6b7280; }
+.rp-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+@media (max-width: 600px) {
+  .rp-page { padding: 80px 12px 32px; }
+  .rp-table th:nth-child(2), .rp-table td:nth-child(2) { display: none; }
+}

@@ -5,9 +5,9 @@
     research_access.py revoke "Kovács Anna"  # or: revoke 7  (the id)
 
 Only a SHA-256 of each code is stored; a lost link cannot be recovered, only
-revoked and replaced. Changes take effect on the public site after
-`scripts/publish.py --access-only` (needs PUBLISH_DATABASE_URL), within
-about a minute (per-instance lookup cache). See docs/SECURITY.md.
+revoked and replaced. This CLI only touches the DB in DATABASE_URL (the local
+one); codes are never copied between environments. For the live site use the
+admin page /admin/kutatas (same operations). See docs/SECURITY.md.
 """
 import argparse
 import os
@@ -42,7 +42,8 @@ def add(db, name: str) -> tuple[int, str]:
         raise SystemExit(f"An active code for {name!r} exists (id {clash.id}); revoke it first.")
     code = generate_code()
     row_id = db.execute(text(
-        "INSERT INTO research_access (code_hash, label) VALUES (:h, :n) RETURNING id"),
+        "INSERT INTO research_access (code_hash, label, created_by) VALUES (:h, :n, 'cli') "
+        "RETURNING id"),
         {"h": hash_code(code), "n": name}).scalar_one()
     db.commit()
     return row_id, code
@@ -57,11 +58,11 @@ def list_rows(db) -> list:
 def revoke(db, who: str) -> list[int]:
     if who.isdigit():
         rows = db.execute(text(
-            "UPDATE research_access SET revoked_at = now() WHERE id = :id AND revoked_at IS NULL "
+            "UPDATE research_access SET revoked_at = now(), revoked_by = 'cli' WHERE id = :id AND revoked_at IS NULL "
             "RETURNING id"), {"id": int(who)}).fetchall()
     else:
         rows = db.execute(text(
-            "UPDATE research_access SET revoked_at = now() WHERE label = :n AND revoked_at IS NULL "
+            "UPDATE research_access SET revoked_at = now(), revoked_by = 'cli' WHERE label = :n AND revoked_at IS NULL "
             "RETURNING id"), {"n": who}).fetchall()
     db.commit()
     return [r.id for r in rows]
@@ -96,7 +97,6 @@ def main(argv=None) -> None:
             print(f"Created research access #{row_id} for {args.name.strip()}.")
             print("Invite link (shown only now; send it privately):")
             print(f"  {invite_link(code, args.base_url)}")
-            print("Live after: scripts/publish.py --access-only (PUBLISH_DATABASE_URL set).")
         elif args.cmd == "list":
             rows = list_rows(db)
             if not rows:
@@ -109,8 +109,7 @@ def main(argv=None) -> None:
             ids = revoke(db, args.who)
             if not ids:
                 raise SystemExit(f"No active code matches {args.who!r}.")
-            print(f"Revoked #{', #'.join(map(str, ids))}. "
-                  "Live after: scripts/publish.py --access-only.")
+            print(f"Revoked #{', #'.join(map(str, ids))}.")
     finally:
         db.close()
 

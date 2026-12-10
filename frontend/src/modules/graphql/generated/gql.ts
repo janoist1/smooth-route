@@ -19,6 +19,9 @@ type Documents = {
     "\n  mutation StartRetrain {\n    startRetrain\n  }\n": typeof types.StartRetrainDocument,
     "\n  mutation PromoteCandidate($confirm: String!) {\n    promoteCandidate(confirm: $confirm)\n  }\n": typeof types.PromoteCandidateDocument,
     "\n  mutation StartRescoreAndRebuild {\n    startRescoreAndRebuild\n  }\n": typeof types.StartRescoreAndRebuildDocument,
+    "\n  query ResearchParticipants {\n    researchParticipants {\n      id\n      name\n      createdAt\n      lastSeenAt\n      revokedAt\n      active\n    }\n  }\n": typeof types.ResearchParticipantsDocument,
+    "\n  mutation CreateResearchParticipant($name: String!) {\n    createResearchParticipant(name: $name) {\n      code\n      participant {\n        id\n        name\n      }\n    }\n  }\n": typeof types.CreateResearchParticipantDocument,
+    "\n  mutation RevokeResearchParticipant($id: Int!) {\n    revokeResearchParticipant(id: $id) {\n      id\n      active\n    }\n  }\n": typeof types.RevokeResearchParticipantDocument,
     "\n  query GetJob($id: String!) {\n    job(id: $id) {\n      id\n      status\n      progress\n      total\n      message\n      createdAt\n      completedAt\n    }\n  }\n": typeof types.GetJobDocument,
     "\n  query Viewer {\n    me {\n      clerkId\n      email\n      role\n    }\n  }\n": typeof types.ViewerDocument,
     "\n  query ViewerKozutAccess {\n    me {\n      canViewKozut\n    }\n  }\n": typeof types.ViewerKozutAccessDocument,
@@ -61,6 +64,9 @@ const documents: Documents = {
     "\n  mutation StartRetrain {\n    startRetrain\n  }\n": types.StartRetrainDocument,
     "\n  mutation PromoteCandidate($confirm: String!) {\n    promoteCandidate(confirm: $confirm)\n  }\n": types.PromoteCandidateDocument,
     "\n  mutation StartRescoreAndRebuild {\n    startRescoreAndRebuild\n  }\n": types.StartRescoreAndRebuildDocument,
+    "\n  query ResearchParticipants {\n    researchParticipants {\n      id\n      name\n      createdAt\n      lastSeenAt\n      revokedAt\n      active\n    }\n  }\n": types.ResearchParticipantsDocument,
+    "\n  mutation CreateResearchParticipant($name: String!) {\n    createResearchParticipant(name: $name) {\n      code\n      participant {\n        id\n        name\n      }\n    }\n  }\n": types.CreateResearchParticipantDocument,
+    "\n  mutation RevokeResearchParticipant($id: Int!) {\n    revokeResearchParticipant(id: $id) {\n      id\n      active\n    }\n  }\n": types.RevokeResearchParticipantDocument,
     "\n  query GetJob($id: String!) {\n    job(id: $id) {\n      id\n      status\n      progress\n      total\n      message\n      createdAt\n      completedAt\n    }\n  }\n": types.GetJobDocument,
     "\n  query Viewer {\n    me {\n      clerkId\n      email\n      role\n    }\n  }\n": types.ViewerDocument,
     "\n  query ViewerKozutAccess {\n    me {\n      canViewKozut\n    }\n  }\n": types.ViewerKozutAccessDocument,
@@ -132,6 +138,18 @@ export function gql(source: "\n  mutation PromoteCandidate($confirm: String!) {\
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function gql(source: "\n  mutation StartRescoreAndRebuild {\n    startRescoreAndRebuild\n  }\n"): (typeof documents)["\n  mutation StartRescoreAndRebuild {\n    startRescoreAndRebuild\n  }\n"];
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  query ResearchParticipants {\n    researchParticipants {\n      id\n      name\n      createdAt\n      lastSeenAt\n      revokedAt\n      active\n    }\n  }\n"): (typeof documents)["\n  query ResearchParticipants {\n    researchParticipants {\n      id\n      name\n      createdAt\n      lastSeenAt\n      revokedAt\n      active\n    }\n  }\n"];
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation CreateResearchParticipant($name: String!) {\n    createResearchParticipant(name: $name) {\n      code\n      participant {\n        id\n        name\n      }\n    }\n  }\n"): (typeof documents)["\n  mutation CreateResearchParticipant($name: String!) {\n    createResearchParticipant(name: $name) {\n      code\n      participant {\n        id\n        name\n      }\n    }\n  }\n"];
+/**
+ * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function gql(source: "\n  mutation RevokeResearchParticipant($id: Int!) {\n    revokeResearchParticipant(id: $id) {\n      id\n      active\n    }\n  }\n"): (typeof documents)["\n  mutation RevokeResearchParticipant($id: Int!) {\n    revokeResearchParticipant(id: $id) {\n      id\n      active\n    }\n  }\n"];
 /**
  * The gql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

@@ -1,6 +1,7 @@
 """Personal research-access codes gate the Magyar Közút data per request."""
 import datetime as dt
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, event, text
@@ -304,57 +305,22 @@ def test_cli_add_list_revoke_stores_only_the_hash(local_db, monkeypatch, capsys)
     assert "Kovács Anna" in listing and "active" in listing and code not in listing
 
     cli.main(["revoke", "Kovács Anna"])
-    assert "publish.py --access-only" in capsys.readouterr().out
+    assert "Revoked #" in capsys.readouterr().out
     with local_db.connect() as conn:
-        assert conn.execute(text("SELECT revoked_at FROM research_access")).scalar() is not None
+        row = conn.execute(text("SELECT revoked_at, created_by, revoked_by FROM research_access")).one()
+    assert row.revoked_at is not None and row.created_by == row.revoked_by == "cli"
     with pytest.raises(SystemExit):
         cli.main(["revoke", "Kovács Anna"])
     assert cli.invite_link("a-b_c", "https://x.hu/?lang=hu#old") == "https://x.hu/?lang=hu#kutatas=a-b_c"
 
 
-def test_publish_ships_only_active_hashes_without_names(local_db, tmp_path, monkeypatch):
+def test_publish_never_copies_or_clears_codes():
     publish = _load_script("publish")
-    calls = []
-    # sqlite has neither advisory locks nor pg_roles: record the order instead.
-    monkeypatch.setattr(publish, "lock_target", lambda conn: calls.append("lock"))
-    monkeypatch.setattr(publish, "check_reader_grants", lambda conn: calls.append("grants"))
-    real_read = publish.read_access
-    monkeypatch.setattr(publish, "read_access", lambda src: calls.append("read") or real_read(src))
-    with local_db.begin() as conn:
-        conn.execute(text("INSERT INTO research_access (code_hash, label, last_seen_at) "
-                          "VALUES ('a' || hex(randomblob(31)), 'Anna', now())"))
-        conn.execute(text("INSERT INTO research_access (code_hash, label, revoked_at) "
-                          "VALUES ('b', 'Béla', now())"))
-    rows = real_read(local_db)
-    assert len(rows) == 1
-    assert rows[0]["label"] is None and rows[0]["last_seen_at"] is None and rows[0]["revoked_at"] is None
-    assert set(publish.ACCESS_PUBLISHED_COLUMNS) == {"id", "code_hash", "created_at"}
-
-    target = tmp_path / "target.db"
-    with pytest.raises(SystemExit, match="migration 0015"):
-        publish.sync_access_only(f"sqlite:///{target}", local_db, dry_run=False)
-    engine = create_engine(f"sqlite:///{target}")
-    ResearchAccess.__table__.create(engine)
-    with engine.begin() as conn:
-        conn.execute(text("INSERT INTO research_access (code_hash, created_at) VALUES ('old', '2026-01-01')"))
-    publish.sync_access_only(f"sqlite:///{target}", local_db, dry_run=True)
-    with engine.connect() as conn:
-        assert conn.execute(text("SELECT code_hash FROM research_access")).scalars().all() == ["old"]
-    calls.clear()
-    publish.sync_access_only(f"sqlite:///{target}", local_db, dry_run=False)
-    assert calls == ["lock", "read", "grants"]  # the source is read only under the lock
-    with engine.connect() as conn:
-        published = conn.execute(text("SELECT code_hash, label FROM research_access")).all()
-    assert [(r.code_hash, r.label) for r in published] == [(rows[0]["code_hash"], None)]
-    engine.dispose()
-
-
-def test_access_sync_refuses_a_source_without_the_table(tmp_path):
-    publish = _load_script("publish")
-    empty = create_engine(f"sqlite:///{tmp_path / 'old_local.db'}")
-    with pytest.raises(SystemExit, match="refusing to sync"):
-        publish.read_access(empty)
-    empty.dispose()
+    source = Path(publish.__file__).read_text(encoding="utf-8")
+    assert "--access-only" not in source.split('"""', 2)[2]  # flag removed
+    assert "replace_access" not in source and "read_access" not in source
+    assert "DELETE FROM research_access" not in source
+    assert publish.ACCESS_TABLE not in publish.REPLACED_TABLES
 
 
 class _FakeConn:

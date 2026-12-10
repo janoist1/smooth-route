@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import { authEnabled } from './config'
-import { cancelAuthFallback, expectSession, hasClerkSessionCookie, setAuthSettled, startAuthFallback } from './tokenBridge'
+import { cancelAuthFallback, expectSession, setAuthSettled } from './tokenBridge'
+import { initClerkGate, useClerkWanted } from './clerkGate'
 
 // Clerk (~90 kB) is not in the first download: the island loads in its own
 // chunk right after the app starts, beside the app rather than around it.
@@ -17,21 +18,20 @@ const ClerkIsland = lazy(() =>
 )
 
 if (authEnabled && typeof document !== 'undefined') {
-  // Until the island knows the sign-in state, the viewer is "loading"; a
-  // likely-signed-in visitor's early requests wait for the token.
-  setAuthSettled(false)
-  expectSession(hasClerkSessionCookie(document.cookie))
-  // If Clerk never loads (blocked CDN, offline), stop waiting: anonymous.
-  startAuthFallback()
+  // Clerk only for the admin area or a signed-in browser (clerkGate.ts).
+  initClerkGate(document.cookie, window.location.pathname)
 }
 
-export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <>
-    {children}
-    {authEnabled && (
-      <Suspense fallback={null}>
-        <ClerkIsland />
-      </Suspense>
-    )}
-  </>
-)
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const wanted = useClerkWanted()
+  return (
+    <>
+      {children}
+      {authEnabled && wanted && (
+        <Suspense fallback={null}>
+          <ClerkIsland />
+        </Suspense>
+      )}
+    </>
+  )
+}

@@ -1,6 +1,6 @@
 # API surface inventory
 
-*Updated 2026-12-03.* GraphQL (`/graphql`) is the product API; REST is only
+*Updated 2026-12-10.* GraphQL (`/graphql`) is the product API; REST is only
 the job stream. The tables below are checked against the schema objects by
 `backend/scripts/check_api_docs.py` (fields, access, read-only flag, and
 `schema.graphql` freshness) — change a resolver, then update its row.
@@ -13,12 +13,15 @@ the job stream. The tables below are checked against the schema objects by
 - **Read-only schema** — the public deploy (`PUBLIC_READ_ONLY=1`): the
   explicit `PublicQuery` allow-list: `me`, `point`, `points`, `roadQualityGrid`,
   `roadSegments`, `routeQuality`, `segmentFrames`, `job`, `activeJob`,
-  `routeAlternatives`, `routingProvider` (the "RO" = yes rows only). Existing resolvers and
-  permissions are reused except `job` / `activeJob`, which return a sanitized
-  `PublicJob` status instead of the full schema's `Job`. No mutation root;
-  admin, training, settings and `getRoute` root fields are absent from the
-  schema and fail validation for every caller. Introspection off, unexpected
-  errors masked, POST only.
+  `routeAlternatives`, `routingProvider`, `researchParticipants` (the "RO" =
+  yes rows only). Existing resolvers and permissions are reused except `job` /
+  `activeJob`, which return a sanitized `PublicJob` status instead of the full
+  schema's `Job`. The only mutations are the two research-participant admin
+  ones (`createResearchParticipant`, `revokeResearchParticipant`, admin only,
+  [research participants](#research-participants)); every other admin,
+  training, settings and `getRoute` root field is absent from the schema and
+  fails validation for every caller. Introspection off, unexpected errors
+  masked, POST only.
 
 Access (`app/graphql/permissions.py`):
 
@@ -27,7 +30,7 @@ Access (`app/graphql/permissions.py`):
 | `anonymous` | no permission class |
 | `signed-in` | `IsAuthenticated` — any identity |
 | `signed-in*` | `IsAuthenticatedUnlessPublicRead` — signed in on the full backend, anonymous on the read-only deploy |
-| `admin` | `IsAdmin` — admin identity required; full schema only |
+| `admin` | `IsAdmin` — admin identity required; full schema only, except the research-participant rows (RO = yes) |
 
 Request limits (`app/graphql/limits.py`, both schemas): depth ≤ 8, aliases
 ≤ 10, ≤ 2000 tokens, ≤ 10 000 expanded selections across operations; cycles
@@ -73,8 +76,9 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `labelExamples` | admin | no | rubric thumbnails per scale level |
 | `pairQueue` | admin | no | frame pairs for pairwise judgment |
 | `modelAdmin` | admin | no | unseen labels, sprint progress, latest retrain report |
+| `researchParticipants` | admin | yes | invited research participants, active first; never the codes ([research participants](#research-participants)) |
 
-## Mutations (full schema only)
+## Mutations (full schema; RO = yes rows also on the public deploy)
 
 | Field | Access | RO | Purpose |
 |---|---|---|---|
@@ -96,6 +100,8 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `startRetrain` | admin | no | start `ml/retrain.py` as a job |
 | `promoteCandidate` | admin | no | make the retrained candidate the live model |
 | `startRescoreAndRebuild` | admin | no | re-score stored frames, then rebuild the segments |
+| `createResearchParticipant` | admin | yes | issue a personal research-access code; the code is returned only here ([research participants](#research-participants)) |
+| `revokeResearchParticipant` | admin | yes | revoke a participant's code (idempotent) |
 
 With the segmentation model, `auto_detect` returns non-overlapping polygons in
 original image coordinates. At most one class owns each pixel.
@@ -403,6 +409,33 @@ is an error, not a silent default. Stored values were converted by Alembic
 ODbL. Any map that draws `RoadSegment.path` must show
 "© OpenStreetMap contributors" (link: `https://www.openstreetmap.org/copyright`),
 whichever base map is selected.
+
+<a id="research-participants"></a>
+## Research participants (admin)
+
+Personal codes that unlock the Magyar Közút quality for invited participants
+([SECURITY.md](SECURITY.md#research-access-codes)). Each environment manages
+its own `research_access` table (live = Neon, local = the local DB);
+`publish.py` never copies or clears it. UI: `/admin/kutatas`.
+
+- `researchParticipants: [ResearchParticipant!]!` — `id`, `name`,
+  `createdAt`, `lastSeenAt` (local backend only; always null live, the public
+  API connects read-only), `revokedAt`, `active`, `createdBy` / `revokedBy`
+  (Clerk user id, `local-dev` or `cli`). At most 500, active first.
+- `createResearchParticipant(name: String!): ResearchInvite!` — `{participant,
+  code}`. The code is shown once (only its SHA-256 is stored); the client
+  builds the link `<origin>/#kutatas=<code>`. Names: 1–120 characters, no
+  control characters, one active code per name (`BAD_USER_INPUT`).
+- `revokeResearchParticipant(id: Int!): ResearchParticipant!` — idempotent;
+  `NOT_FOUND` for an unknown id. Clears this instance's lookup cache at once;
+  other instances stop honouring the code within 60 s.
+
+All three are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
+public deploy the admin is a Clerk user listed in `ADMIN_USER_IDS` (bearer
+token, no cookies), and writes go through `RESEARCH_ADMIN_DATABASE_URL`
+(`UNAVAILABLE` when unset). Changes: at most 30 per admin per 10 minutes
+(`RATE_LIMITED`), each audit-logged (`research_access.audit`: actor,
+participant id and name, never the code).
 
 <a id="routes"></a>
 ## Magyar Közút measurements
