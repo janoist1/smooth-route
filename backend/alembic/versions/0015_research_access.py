@@ -3,6 +3,9 @@
 Revision ID: 0015
 Revises: 0014
 """
+import os
+import re
+
 import sqlalchemy as sa
 from alembic import op
 
@@ -25,6 +28,25 @@ def upgrade() -> None:
         sa.Column("revoked_at", sa.DateTime(), nullable=True),
         sa.Column("last_seen_at", sa.DateTime(), nullable=True),
     )
+    # The public site's read-only role must read this table, or every invite
+    # is refused. Default privileges usually cover new tables, but only for
+    # the role that ran ALTER DEFAULT PRIVILEGES; grant explicitly to each
+    # existing read-only role (READONLY_DB_ROLES, comma-separated, default
+    # web_ro). publish.py then verifies the grant and aborts if it is missing.
+    for role in readonly_roles():
+        exists = op.get_bind().execute(
+            sa.text("SELECT 1 FROM pg_roles WHERE rolname = :r"), {"r": role}).scalar()
+        if exists:
+            op.execute(f'GRANT SELECT ON research_access TO "{role}"')
+
+
+def readonly_roles() -> list[str]:
+    raw = os.environ.get("READONLY_DB_ROLES", "web_ro")
+    roles = [r.strip() for r in raw.split(",") if r.strip()]
+    bad = [r for r in roles if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", r)]
+    if bad:
+        raise ValueError(f"READONLY_DB_ROLES: invalid role name(s) {bad}")
+    return roles
 
 
 def downgrade() -> None:

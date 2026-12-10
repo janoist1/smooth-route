@@ -6,6 +6,12 @@ Usage (from backend/):
     ... scripts/publish.py --with-kozut   # + Közút columns + research-access hashes
     ... scripts/publish.py --access-only  # only sync research-access hashes (fast)
 
+WARNING: a bare publish (no --with-kozut) nulls the Közút columns and EMPTIES
+research_access on the target: every invite stops working. Once research
+access is live, always publish with --with-kozut (docs/RELEASE.md).
+READONLY_DB_ROLES (default web_ro) names the public site's DB role(s); a
+research-enabled publish aborts unless they can read research_access.
+
 Release order and rollback: docs/RELEASE.md. Run it from the commit you are
 about to deploy: the migrations and the column list must match that code.
 
@@ -98,9 +104,25 @@ ACCESS_TABLE = ResearchAccess.__tablename__
 ACCESS_PUBLISHED_COLUMNS = ("id", "code_hash", "created_at")
 
 
+# One advisory-lock key for every publish that writes the target: a full
+# publish and --access-only must not interleave, or a full publish holding an
+# older snapshot could re-activate a code a concurrent --access-only revoked.
+# Taken inside the write transaction, held until COMMIT; the source codes are
+# read only after it is granted.
+PUBLISH_LOCK_KEY = 0x5A_4B_50_42  # "ZKPB"
+
+
+def lock_target(conn) -> None:
+    conn.execute(text("SELECT pg_advisory_xact_lock(:k)"), {"k": PUBLISH_LOCK_KEY})
+
+
 def read_access(src_engine) -> list[dict]:
+    """Active code hashes from the source. A source without the table is an
+    error, never "zero codes": syncing [] would erase every live invite."""
     if not inspect(src_engine).has_table(ACCESS_TABLE):
-        return []
+        raise SystemExit(f"Source has no {ACCESS_TABLE} table (local DB not at "
+                         "migration 0015?): refusing to sync research access. Run "
+                         "`alembic upgrade head` locally first.")
     with Session(src_engine) as src:
         rows = src.execute(
             select(ResearchAccess.id, ResearchAccess.code_hash, ResearchAccess.created_at)
@@ -125,17 +147,48 @@ def replace_access(conn, rows: list[dict]) -> None:
         conn.execute(ResearchAccess.__table__.insert(), rows)
 
 
-def sync_access_only(target_url: str, rows: list[dict], dry_run: bool) -> None:
-    """--access-only: replace just research_access (no migrations, no data)."""
+def readonly_roles() -> list[str]:
+    """The public site's DB role(s); same env var as migration 0015."""
+    raw = os.environ.get("READONLY_DB_ROLES", "web_ro")
+    return [r.strip() for r in raw.split(",") if r.strip()]
+
+
+def check_reader_grants(conn) -> None:
+    """Fail loudly unless every read-only role can SELECT research_access.
+    Without it each invite silently degrades to model-only results."""
+    problems = []
+    for role in readonly_roles():
+        exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = :r"),
+                              {"r": role}).scalar()
+        if not exists:
+            problems.append(f"role {role!r} does not exist")
+        elif not conn.execute(
+                text("SELECT has_table_privilege(:r, :t, 'SELECT')"),
+                {"r": role, "t": f"public.{ACCESS_TABLE}"}).scalar():
+            problems.append(f"role {role!r} cannot SELECT {ACCESS_TABLE}")
+    if problems:
+        raise SystemExit(
+            "Research access would not work on the public site: " + "; ".join(problems)
+            + f". Set READONLY_DB_ROLES to the Vercel DATABASE_URL role(s) and/or run "
+            f"GRANT SELECT ON {ACCESS_TABLE} TO <role>; nothing was written.")
+
+
+def sync_access_only(target_url: str, src_engine, dry_run: bool) -> None:
+    """--access-only: replace just research_access (no migrations, no data),
+    under the publish lock; the source is read once the lock is held."""
     engine = create_engine(target_url)
     try:
         if not inspect(engine).has_table(ACCESS_TABLE):
             raise SystemExit(f"Target has no {ACCESS_TABLE} table: run a full "
                              "publish.py --with-kozut first (it applies migration 0015).")
         if dry_run:
+            rows = read_access(src_engine)
             print(f"DRY RUN: would sync {len(rows)} active research-access code(s); target untouched")
             return
         with engine.begin() as conn:
+            lock_target(conn)
+            rows = read_access(src_engine)
+            check_reader_grants(conn)
             replace_access(conn, rows)
     finally:
         engine.dispose()
@@ -247,12 +300,11 @@ def main() -> None:
     src_engine = create_engine(source_url)
 
     if args.access_only:
-        access = read_access(src_engine)
-        print(f"read {len(access)} active research-access code(s) from source")
         if not target_url:
-            print("DRY RUN: no target set; nothing synced")
+            print(f"read {len(read_access(src_engine))} active research-access code(s) "
+                  "from source; DRY RUN: no target set; nothing synced")
             return
-        sync_access_only(target_url, access, args.dry_run)
+        sync_access_only(target_url, src_engine, args.dry_run)
         return
 
     with Session(src_engine) as src:
@@ -273,9 +325,10 @@ def main() -> None:
     segments = withhold_kozut(segments, with_kozut)
     print("Közút columns: " + ("PUBLISHED (--with-kozut / PUBLISH_KOZUT=1)" if with_kozut
                                else "withheld (published as NULL; opt in with --with-kozut)"))
+    # Preview only: the codes actually published are re-read under the lock.
     access = read_access(src_engine) if with_kozut else []
-    print(f"research-access codes: {len(access)} active hash(es) published" if with_kozut
-          else "research-access codes: none (target table emptied)")
+    print(f"research-access codes: {len(access)} active hash(es) now (re-read at commit)"
+          if with_kozut else "research-access codes: none (target table emptied)")
 
     # Never ship a credential (e.g. a Street View Static URL with ?key= in a
     # local image_url). image_url is already dropped; this guards every column.
@@ -303,6 +356,12 @@ def main() -> None:
     # 2) Full-replace both target tables in one transaction. Live readers see
     #    the previous publish until COMMIT (see replace_statements).
     with tgt_engine.begin() as conn:
+        lock_target(conn)
+        # Read the codes only now: a --access-only revoke that committed while
+        # we migrated/uploaded is already reflected in the local source.
+        access = read_access(src_engine) if with_kozut else []
+        if with_kozut:
+            check_reader_grants(conn)
         for stmt in replace_statements():
             conn.execute(text(stmt))
         for i in range(0, len(payload), BATCH):

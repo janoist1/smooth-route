@@ -21,22 +21,38 @@ Közút quality goes live **only for invited participants** (research-access
 codes, [SECURITY.md](SECURITY.md#research-access-codes)); without a code the
 public site answers exactly as before. The new code reads columns and tables
 from migrations `0012`–`0015`, so **Neon must be published first, then
-`master` merged** (same order as the steps below). Every publish from now on
-must use `--with-kozut`: a publish without it nulls the Közút columns and
-empties `research_access` (participants then see model data only).
+`master` merged** (same order as the steps below).
+
+> **Warning: bare `publish.py` clears research access.** Every publish from
+> now on must use `--with-kozut` (the steps table below already does). A
+> publish without it nulls the Közút columns and empties `research_access`:
+> every invite silently falls back to model data.
+
+**Read-only role.** Export `READONLY_DB_ROLES=<role>` (the user in Vercel's
+backend `DATABASE_URL`; comma-separated if several; default `web_ro`) before
+steps 4–5 and 8. Migration `0015` grants that role `SELECT` on
+`research_access`; every `--with-kozut` / `--access-only` publish then checks
+the grant and **aborts without writing** if the role is missing or cannot read
+the table. A permission error at runtime is logged by the API
+(`research-access lookup failed`) and the participant sees model data.
 
 1. Local data: final segment rebuild, then from `backend/`:
    `load_kozut.py` (also rebuilds `kozut.meres_cells`) →
    `apply_kozut.py --dry-run` → `apply_kozut.py`
    ([local workflow](../DEVELOPMENT.md#magyar-közút-pavement-measurements)).
 2. Codes: `../.venv/bin/python scripts/research_access.py add "<name>"` per
-   participant; keep the printed links private (shown once).
+   participant; keep the printed links (`https://simaut.hu/#kutatas=<code>`,
+   a fragment, so it never reaches a server log) private (shown once).
    `research_access.py list` to check.
 3. Steps 0–2 below (preconditions, Neon snapshot).
 4. Dry run: `../.venv/bin/python scripts/publish.py --dry-run --with-kozut` →
    pending migrations end at `0015`, `Közút columns: PUBLISHED`,
-   `research-access codes: N active hash(es) published`.
-5. Publish: `../.venv/bin/python scripts/publish.py --with-kozut`.
+   `research-access codes: N active hash(es) now (re-read at commit)`.
+5. Publish: `READONLY_DB_ROLES=<role> ../.venv/bin/python scripts/publish.py --with-kozut`.
+   It holds a Postgres advisory lock on Neon from reading the local codes to
+   COMMIT, so a concurrent `--access-only` cannot be overwritten by an older
+   code list. Migration `0013` uses a 5 s `lock_timeout`: if it fails with
+   `lock timeout` under live traffic, simply rerun.
 6. Verify against Neon (step 5 below): the smoke script must pass, including
    "no Közút data without a research-access code". Then one coded request:
    `curl -s -H 'X-Research-Access: <code>' -H 'Content-Type: application/json'
@@ -45,8 +61,11 @@ empties `research_access` (participants then see model data only).
 7. Merge to `master` and push (owner), smoke (steps 6–7 below). Leave
    `KOZUT_PUBLIC` unset on Vercel.
 8. Send each participant their link. Later changes: `research_access.py
-   add|revoke`, then `PUBLISH_DATABASE_URL=… publish.py --access-only` (no
-   migrations, no data, seconds).
+   add|revoke`, then `READONLY_DB_ROLES=<role> PUBLISH_DATABASE_URL=…
+   publish.py --access-only` (no migrations, no data, seconds; aborts if the
+   local DB has no `research_access` table). A revoked code keeps working for
+   **up to 60 s** on a warm API instance (per-instance lookup cache); for an
+   instant cut-off also redeploy the backend project.
 
 `kozut.meres` (raw sections) never leaves the local DB; `0012`/`0014` create
 only empty `kozut` tables on Neon. Rollback: restore the Neon branch from step 2
@@ -82,8 +101,8 @@ and roll back both Vercel projects (step 6 rollback below).
 |---|---|---|---|---|
 | 1 | owner | **Done 2026-11-27.** Server key `simaut-prod-server` (Directions + Geocoding only); project quotas Directions and Geocoding v3 300/day + 30/min. The owner pastes it into Vercel → backend → Env → `GOOGLE_MAPS_API_KEY` (Production). **Do not redeploy:** old `master` would expose the new key at `/api/v1/config` too. The step-6 deploy is the first one that reads it. | Vercel env holds the new key; no deploy since. | — (the old key is gone, see step 8). |
 | 2 | owner | **Neon snapshot:** Neon console → Branches → create branch `pre-release-YYYYMMDD` from `main` (instant, copy-on-write). | Branch listed. | — (this *is* the rollback anchor). |
-| 3 | owner/lead | **Dry run:** `../.venv/bin/python scripts/publish.py --dry-run` | Prints the target revision, pending migrations through the release head, row counts and what would be published. **No `SECRET` lines.** It only reads Neon. | Nothing to roll back. Anything unexpected (other revision, `Refusing`, tables without `alembic_version`) → stop. |
-| 4 | owner/lead | **Publish:** `../.venv/bin/python scripts/publish.py`. Upgrades Neon to the release head (0006 mirrors the round-1 values to 5 = best), then replaces both tables in **one transaction** (DELETE + INSERT preserves the old rows for live readers until COMMIT). | Ends with `published N rows … and M road segments`. Re-running the dry run reports the release head and `pending migrations: none`. | Restore `main` from the step-2 branch or to T0 in the Neon console. For the original round-1 rollback to 0003, the rehearsed script was `DATABASE_URL="$PUBLISH_DATABASE_URL" ../.venv/bin/python -m alembic downgrade 0003`. |
+| 3 | owner/lead | **Dry run:** `../.venv/bin/python scripts/publish.py --dry-run --with-kozut` (research access live or launching; plain `--dry-run` only for a release without Közút data) | Prints the target revision, pending migrations through the release head, row counts and what would be published. **No `SECRET` lines.** It only reads Neon. | Nothing to roll back. Anything unexpected (other revision, `Refusing`, tables without `alembic_version`) → stop. |
+| 4 | owner/lead | **Publish:** `READONLY_DB_ROLES=<role> ../.venv/bin/python scripts/publish.py --with-kozut`. **Never bare `publish.py` once research access is live: it nulls the Közút columns and empties `research_access`.** Upgrades Neon to the release head (0006 mirrors the round-1 values to 5 = best), then replaces both tables in **one transaction** (DELETE + INSERT preserves the old rows for live readers until COMMIT). | Ends with `published N rows … and M road segments`. Re-running the dry run reports the release head and `pending migrations: none`. | Restore `main` from the step-2 branch or to T0 in the Neon console. For the original round-1 rollback to 0003, the rehearsed script was `DATABASE_URL="$PUBLISH_DATABASE_URL" ../.venv/bin/python -m alembic downgrade 0003`. |
 | 5 | owner/lead | **Verify the new code against Neon before pushing:** run the read-only API locally against Neon's pooled URL (`DATABASE_URL` in Vercel; `read -rs NEON_POOLED_URL && export NEON_POOLED_URL`) and smoke it. Reads only, no Google call: `PUBLIC_READ_ONLY=1 RUN_MIGRATIONS_ON_STARTUP=false GOOGLE_MAPS_API_KEY= ALLOWED_ORIGINS=https://simaut.hu DATABASE_URL="$NEON_POOLED_URL" uv run --no-project --with-requirements requirements.txt python -m uvicorn app.main:app --port 8006`, then `python3 scripts/smoke_public_api.py http://127.0.0.1:8006 --origin https://simaut.hu` | `all checks passed` (≈24 checks: points + captureDate, roadSegments, scale direction, routeQuality, grid, introspection/config/mutations refused, no key in any body). | Step 4's rollback, then stop. |
 | 6 | owner | **Deploy:** merge the release commit into `master` and push (owner's approval). Both Vercel projects build from `master`. Watch **both** to *Ready* in the Vercel dashboard. | Both deployments Ready, no build error. | Vercel → each project → Deployments → previous production → **Instant Rollback**, *both* projects. Then do step 4's rollback too: old code + new data = inverted colours. Later pushes are not auto-promoted until you promote again. A `git revert` on `master` is only needed for the next attempt. |
 | 7 | owner/lead | **Post-deploy smoke:** `python3 scripts/smoke_public_api.py https://smooth-route-api.vercel.app --origin https://smooth-route-chi.vercel.app` (about 20 normal reads; never calls `getRoute`). Then by hand in a browser: https://smooth-route-chi.vercel.app shows dots + the segment layer around Budapest; blue = good (5), red = bad (1); a segment card and a point card open; the legend reads 5 = Kiváló. One route plan if you want to see `getRoute` (one Directions call on the new key). `curl -sI https://smooth-route-chi.vercel.app` shows `x-frame-options: DENY`. | All pass. In Google Cloud → Metrics, calls arrive on the **new** key. | Step 6's rollback (both projects + step 4). |

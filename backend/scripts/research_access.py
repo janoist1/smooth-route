@@ -26,8 +26,10 @@ INVITE_PARAM = "kutatas"
 
 
 def invite_link(code: str, base_url: str) -> str:
-    sep = "&" if "?" in base_url else "?"
-    return f"{base_url}{sep}{INVITE_PARAM}={quote(code, safe='')}"
+    """`<base>#kutatas=<code>`: a fragment never reaches a server, so the code
+    stays out of Vercel request logs and Referer headers."""
+    base = base_url.split("#", 1)[0]
+    return f"{base}#{INVITE_PARAM}={quote(code, safe='')}"
 
 
 def add(db, name: str) -> tuple[int, str]:

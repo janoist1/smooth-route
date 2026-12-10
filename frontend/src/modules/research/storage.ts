@@ -1,7 +1,9 @@
 // Personal research-access code (Magyar Közút data for invited participants).
-// A participant opens `/?kutatas=<code>` once: the code moves to localStorage,
+// A participant opens `/#kutatas=<code>` once: the code moves to localStorage,
 // leaves the address bar (and history), and rides on every API call as the
-// X-Research-Access header. Storage can be missing or throw (private mode,
+// X-Research-Access header. The fragment never reaches a server, so the code
+// stays out of request logs and Referer headers. A legacy `?kutatas=` link is
+// still accepted (and stripped), but the CLI only issues fragment links. Storage can be missing or throw (private mode,
 // blocked site data): then the page simply behaves like the public site.
 
 export const RESEARCH_PARAM = 'kutatas'
@@ -28,19 +30,28 @@ export function clearResearchCode(): void {
 }
 
 /**
- * Take `?kutatas=<code>` from the URL: store a well-formed code and always
- * strip the parameter (history.replaceState, other params and hash kept).
- * Returns true when a code was stored.
+ * Take `#kutatas=<code>` (or a legacy `?kutatas=<code>`) from the URL: store a
+ * well-formed code and always strip it (history.replaceState; other query
+ * parameters and fragment parts kept). Returns true when a code was stored.
  */
 export function captureResearchCodeFromUrl(
   location: Pick<Location, 'href'> = window.location,
   history: Pick<History, 'replaceState' | 'state'> = window.history,
 ): boolean {
   const url = new URL(location.href)
-  if (!url.searchParams.has(RESEARCH_PARAM)) return false
-  const code = (url.searchParams.get(RESEARCH_PARAM) ?? '').trim()
+  const fragment = new URLSearchParams(url.hash.replace(/^#/, ''))
+  const inFragment = fragment.has(RESEARCH_PARAM)
+  const inQuery = url.searchParams.has(RESEARCH_PARAM)
+  if (!inFragment && !inQuery) return false
+  const code = ((inFragment ? fragment.get(RESEARCH_PARAM) : url.searchParams.get(RESEARCH_PARAM)) ?? '').trim()
   url.searchParams.delete(RESEARCH_PARAM)
-  history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`)
+  let hash = url.hash
+  if (inFragment) {
+    fragment.delete(RESEARCH_PARAM)
+    const rest = fragment.toString()
+    hash = rest ? `#${rest}` : ''
+  }
+  history.replaceState(history.state, '', `${url.pathname}${url.search}${hash}`)
   if (!CODE_RE.test(code)) return false
   try {
     window.localStorage.setItem(RESEARCH_STORAGE_KEY, code)

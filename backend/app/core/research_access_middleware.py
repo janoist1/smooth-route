@@ -22,6 +22,7 @@ from app.services.research_access import (
     INVALID_WINDOW_S,
     AccessChecker,
     InvalidAttemptLimiter,
+    hash_code,
     lookup_active,
 )
 
@@ -101,7 +102,8 @@ class ResearchAccessMiddleware:
             return
 
         client = client_id(scope)
-        if self.limiter.blocked(client):
+        key = hash_code(code)
+        if not self.limiter.try_reserve(client, key):
             body = json.dumps({"errors": [{
                 "message": "Too many invalid research-access codes; try again later.",
                 "extensions": {"code": "RATE_LIMITED"},
@@ -113,8 +115,10 @@ class ResearchAccessMiddleware:
             await send({"type": "http.response.body", "body": body})
             return
 
-        valid = await run_in_threadpool(self.checker.is_valid, code)
-        if not valid:
-            self.limiter.record_invalid(client)
+        valid = False
+        try:
+            valid = await run_in_threadpool(self.checker.is_valid, code)
+        finally:
+            self.limiter.finish(client, key, valid)
         with research_access(valid):
             await self.app(scope, receive, send_marked)

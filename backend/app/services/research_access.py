@@ -6,11 +6,15 @@ entropy a fast hash is enough: there is nothing to brute-force offline.
 
 Lookups are cached per process for ``CACHE_TTL_S`` (Vercel functions are
 short-lived), so a revocation takes effect within that time after it reaches
-the database (``publish.py --access-only`` for the public site).
+the database (``publish.py --access-only`` for the public site): a warm
+instance that validated a code just before the revoke keeps honouring it for
+up to 60 s. Accepted trade-off (docs/SECURITY.md); restart the backend
+deployment for an instant cut-off.
 """
 from __future__ import annotations
 
 import hashlib
+import logging
 import re
 import secrets
 import threading
@@ -19,6 +23,8 @@ from collections import deque
 from typing import Callable, Optional
 
 from sqlalchemy import text
+
+log = logging.getLogger(__name__)
 
 CODE_BYTES = 24  # 192 bits
 CACHE_TTL_S = 60.0
@@ -85,7 +91,10 @@ class AccessChecker:
         try:
             valid = self._lookup(key)
         except Exception:
-            return False  # DB trouble: no Közút data, the public answer still works
+            # DB trouble (e.g. the read-only role lacks SELECT on research_access):
+            # no Közút data, the public answer still works, but never silently.
+            log.exception("research-access lookup failed; treating the code as invalid")
+            return False
         with self._lock:
             if len(self._cache) >= _MAX_TRACKED_CLIENTS:
                 self._cache.clear()
@@ -98,12 +107,20 @@ class AccessChecker:
 
 
 class InvalidAttemptLimiter:
-    """Per-client sliding window of invalid codes (per process, best effort)."""
+    """Per-client sliding window of invalid codes (per process, best effort).
+
+    A lookup reserves its slot *before* the DB check (``try_reserve``) and
+    settles it after (``finish``), so N concurrent requests with N different
+    codes cannot all slip under the cap: a pending distinct code counts like
+    a failure until it resolves. Concurrent requests carrying the same code
+    share one reservation (a page load fires several queries at once).
+    """
 
     def __init__(self, limit: int = MAX_INVALID_PER_WINDOW, window_s: float = INVALID_WINDOW_S,
                  clock: Callable[[], float] = time.monotonic):
         self._limit, self._window, self._clock = limit, window_s, clock
         self._hits: dict[str, deque[float]] = {}
+        self._pending: dict[str, dict[str, int]] = {}
         self._lock = threading.Lock()
 
     def _recent(self, client: str, now: float) -> Optional[deque[float]]:
@@ -117,10 +134,40 @@ class InvalidAttemptLimiter:
             return None
         return hits
 
+    def _used(self, client: str, now: float) -> int:
+        hits = self._recent(client, now)
+        return (len(hits) if hits else 0) + len(self._pending.get(client, ()))
+
     def blocked(self, client: str) -> bool:
         with self._lock:
-            hits = self._recent(client, self._clock())
-            return hits is not None and len(hits) >= self._limit
+            return self._used(client, self._clock()) >= self._limit
+
+    def try_reserve(self, client: str, key: str) -> bool:
+        """Atomically claim a slot for checking ``key``; False = rate limited."""
+        with self._lock:
+            pending = self._pending.get(client)
+            if pending and key in pending:
+                pending[key] += 1
+                return True
+            if self._used(client, self._clock()) >= self._limit:
+                return False
+            if client not in self._pending and len(self._pending) >= _MAX_TRACKED_CLIENTS:
+                return False  # pathological fan-out: fail closed (no Közút data)
+            self._pending.setdefault(client, {})[key] = 1
+            return True
+
+    def finish(self, client: str, key: str, valid: bool) -> None:
+        """Release a reservation; an invalid result becomes a recorded failure."""
+        with self._lock:
+            pending = self._pending.get(client)
+            if pending and key in pending:
+                pending[key] -= 1
+                if pending[key] <= 0:
+                    del pending[key]
+                if not pending:
+                    del self._pending[client]
+        if not valid:
+            self.record_invalid(client)
 
     def record_invalid(self, client: str) -> None:
         now = self._clock()
@@ -133,3 +180,4 @@ class InvalidAttemptLimiter:
     def clear(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._pending.clear()

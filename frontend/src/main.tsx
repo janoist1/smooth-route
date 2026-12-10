@@ -9,7 +9,7 @@ import App from './components/App'
 import { captureResearchCodeFromUrl } from 'modules/research'
 import './index.css'
 
-// `/?kutatas=<code>`: keep the code, drop it from the address bar before
+// `/#kutatas=<code>`: keep the code, drop it from the address bar before
 // anything renders or is requested.
 captureResearchCodeFromUrl()
 

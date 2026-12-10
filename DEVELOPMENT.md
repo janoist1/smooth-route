@@ -97,10 +97,13 @@ precomputed zoom-12 cells behind the zoomed-out admin layer (`kozutGrid`);
 
 Közút quality reaches a request only with **research access**: a personal
 invite code in the `X-Research-Access` header (the site sends it after
-`/?kutatas=<code>`), or the global `KOZUT_PUBLIC=1`. Codes:
+`/#kutatas=<code>`), or the global `KOZUT_PUBLIC=1`. Codes:
 `scripts/research_access.py add "<name>" | list | revoke <name|id>` (local
 DB; then `scripts/publish.py --access-only` for the live site). Details:
 [docs/SECURITY.md](docs/SECURITY.md#research-access-codes).
+Local dev runs with `AUTH_MODE=disabled` (every caller is admin, raw Közút
+data included), so `make dev` / `make backend` bind to `127.0.0.1` only
+(`DEV_HOST`); never expose such a server to the LAN.
 
 With access, official quality applies to segments with a grade and at
 least 50% coverage, and builds the public `roadQualityGrid` from the segments'
