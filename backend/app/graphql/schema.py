@@ -8,6 +8,7 @@ import strawberry
 from strawberry.tools import create_type, merge_types
 from strawberry.types import get_object_definition
 
+from app.graphql.context import ResearchAccessExtension
 from app.graphql.kozut import KozutQuery
 from app.graphql.label_queue import LabelQueueMutation, LabelQueueQuery, PairQueueQuery
 from app.graphql.limits import schema_extensions
@@ -28,7 +29,8 @@ FullQuery = merge_types(
 FullMutation = merge_types(
     "Mutation", (Mutation, LabelQueueMutation, ModelAdminMutation, ResearchAdminMutation))
 schema = strawberry.Schema(
-    query=FullQuery, mutation=FullMutation, extensions=schema_extensions(public=False),
+    query=FullQuery, mutation=FullMutation,
+    extensions=schema_extensions(public=False) + [ResearchAccessExtension],
     types=[PublicJob],  # Include the public status contract in the codegen SDL.
 )
 
@@ -60,4 +62,5 @@ PublicMutation = create_type("Mutation", [_mutation_fields[n] for n in PUBLIC_MU
 # Public extensions disable introspection and mask unexpected errors in
 # addition to the shared request limits.
 read_schema = strawberry.Schema(
-    query=PublicQuery, mutation=PublicMutation, extensions=schema_extensions(public=True))
+    query=PublicQuery, mutation=PublicMutation,
+    extensions=schema_extensions(public=True) + [ResearchAccessExtension])

@@ -16,6 +16,12 @@ from typing import Iterator
 from app.core.config import settings
 
 RESEARCH_ACCESS_HEADER = "x-research-access"
+# The middleware's verdict also travels in the ASGI scope (request.state), so
+# it never depends on a context variable crossing the middleware -> app
+# boundary: on Vercel's Python runtime it did not (2026-12-11). The GraphQL
+# layer re-applies it around each execution
+# (app.graphql.context.ResearchAccessExtension).
+RESEARCH_STATE_KEY = "research_access"
 
 _research_access: ContextVar[bool] = ContextVar("research_access", default=False)
 
@@ -37,3 +43,12 @@ def research_access(granted: bool) -> Iterator[None]:
         yield
     finally:
         _research_access.reset(token)
+
+
+def granted_in_scope(scope) -> bool:
+    """The middleware's verdict for this request, read from the ASGI scope."""
+    state = scope.get("state") if isinstance(scope, dict) else None
+    if isinstance(state, dict):
+        return bool(state.get(RESEARCH_STATE_KEY, False))
+    return bool(getattr(state, RESEARCH_STATE_KEY, False))
+

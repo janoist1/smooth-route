@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.config import settings
-from app.core.kozut_access import RESEARCH_ACCESS_HEADER, research_access
+from app.core.kozut_access import RESEARCH_ACCESS_HEADER, RESEARCH_STATE_KEY, research_access
 from app.services.research_access import (
     INVALID_WINDOW_S,
     AccessChecker,
@@ -71,6 +71,17 @@ def _with_vary(headers: list[tuple[bytes, bytes]], *, no_store: bool) -> list[tu
     return out
 
 
+def _mark(scope: Scope, granted: bool) -> None:
+    """Record the verdict in the scope (Starlette's request.state reads
+    scope["state"]); the context variable alone does not reach the app on
+    every ASGI server."""
+    state = scope.get("state")
+    if not isinstance(state, dict):
+        state = {}
+        scope["state"] = state
+    state[RESEARCH_STATE_KEY] = granted
+
+
 class ResearchAccessMiddleware:
     def __init__(self, app: ASGIApp, checker: Optional[AccessChecker] = None,
                  limiter: Optional[InvalidAttemptLimiter] = None) -> None:
@@ -93,6 +104,7 @@ class ResearchAccessMiddleware:
             await send(message)
 
         if not code:
+            _mark(scope, False)
             await self.app(scope, receive, send_marked)
             return
 
@@ -115,5 +127,6 @@ class ResearchAccessMiddleware:
             valid = await run_in_threadpool(self.checker.is_valid, code)
         finally:
             self.limiter.finish(client, key, valid)
+        _mark(scope, valid)
         with research_access(valid):
             await self.app(scope, receive, send_marked)
