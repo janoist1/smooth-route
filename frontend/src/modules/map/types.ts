@@ -26,9 +26,17 @@ export interface RoadPointDetail extends RoadPoint {
 }
 
 import type { QualityGrid } from './aggregation'
+import type { GetKozutSegmentsQuery } from '../graphql'
+
+export type KozutSegment = GetKozutSegmentsQuery['kozutSegments'][number]
 
 export interface MapState {
   points: RoadPoint[]
+  kozut: {
+    segments: KozutSegment[]
+    requestId: string | null
+    status: 'idle' | 'loading' | 'ready' | 'error'
+  }
   // Zoomed-out overview: average-RQI grid cells (null until fetched).
   grid: QualityGrid | null
   loading: boolean

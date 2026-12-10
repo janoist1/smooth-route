@@ -8,6 +8,7 @@ import strawberry
 from strawberry.tools import create_type, merge_types
 from strawberry.types import get_object_definition
 
+from app.graphql.kozut import KozutQuery
 from app.graphql.label_queue import LabelQueueMutation, LabelQueueQuery, PairQueueQuery
 from app.graphql.limits import schema_extensions
 from app.graphql.model_admin import ModelAdminMutation, ModelAdminQuery
@@ -22,7 +23,7 @@ from app.graphql.suspect_segments import SuspectSegmentsQuery
 # here instead of growing queries.py / mutations.py.
 FullQuery = merge_types(
     "Query", (Query, LabelQueueQuery, PairQueueQuery, RouteAlternativesQuery, ModelAdminQuery,
-              SuspectSegmentsQuery))
+              SuspectSegmentsQuery, KozutQuery))
 FullMutation = merge_types("Mutation", (Mutation, LabelQueueMutation, ModelAdminMutation))
 schema = strawberry.Schema(
     query=FullQuery, mutation=FullMutation, extensions=schema_extensions(public=False),

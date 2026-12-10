@@ -34,6 +34,7 @@ class Viewer:
     clerk_id: str
     email: Optional[str]
     role: str
+    can_view_kozut: bool
 
 
 @strawberry.type
@@ -200,7 +201,10 @@ class Query:
         identity = info.context.get("identity")
         if identity is None:
             return None
-        return Viewer(clerk_id=identity.clerk_id, email=identity.email, role=identity.role)
+        return Viewer(
+            clerk_id=identity.clerk_id, email=identity.email, role=identity.role,
+            can_view_kozut=identity.is_admin and not settings.PUBLIC_READ_ONLY,
+        )
 
     @strawberry.field
     def routing_provider(self) -> str:

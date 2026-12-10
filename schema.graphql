@@ -37,6 +37,9 @@ type DailyCount {
   count: Int!
 }
 
+"""Date (isoformat)"""
+scalar Date
+
 """Date with time (isoformat)"""
 scalar DateTime
 
@@ -86,6 +89,16 @@ type JobSummary {
   total: Int!
   createdAt: DateTime
   completedAt: DateTime
+}
+
+type KozutSegment {
+  id: ID!
+  roadNumber: String!
+  iri: Float
+  iriGrade: Int
+  rutMm: Float
+  measuredOn: Date
+  geojson: JSON!
 }
 
 type LabelExample {
@@ -284,6 +297,7 @@ type Query {
   routeAlternatives(origin: String!, destination: String!): RouteAlternatives!
   modelAdmin: ModelAdmin!
   suspectSegments(area: SuspectArea = null, limit: Int! = 300): SuspectSegmentList!
+  kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!
 }
 
 input QuickLabelInput {
@@ -489,4 +503,5 @@ type Viewer {
   clerkId: String!
   email: String
   role: String!
+  canViewKozut: Boolean!
 }

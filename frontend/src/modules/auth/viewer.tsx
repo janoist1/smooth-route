@@ -16,6 +16,16 @@ const VIEWER_QUERY = gql(`
   }
 `)
 
+// Query the optional capability separately so older backends can still sign
+// in admins even if their schema predates the measurement layer.
+const KOZUT_ACCESS = gql(`
+  query ViewerKozutAccess {
+    me {
+      canViewKozut
+    }
+  }
+`)
+
 export const ViewerProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { data, loading } = useQuery(VIEWER_QUERY, {
     fetchPolicy: 'no-cache',
@@ -24,9 +34,20 @@ export const ViewerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   // Not settled = the lazily loaded Clerk island does not know the sign-in
   // state yet; RequireAdmin must not decide on an anonymous answer.
   const settled = useSyncExternalStore(subscribeAuthSettled, isAuthSettled, isAuthSettled)
-  const viewer = data?.me ?? null
+  const identity = data?.me
+  const isAdmin = identity?.role === 'admin'
+  const { data: access } = useQuery(KOZUT_ACCESS, {
+    skip: !settled || loading || !isAdmin,
+    fetchPolicy: 'no-cache',
+    errorPolicy: 'all',
+  })
+  const viewer = identity ? {
+    ...identity,
+    email: identity.email ?? null,
+    canViewKozut: settled && !loading && isAdmin && access?.me?.canViewKozut === true,
+  } : null
   return (
-    <ViewerContext.Provider value={{ viewer, isAdmin: viewer?.role === 'admin', loading: loading || !settled }}>
+    <ViewerContext.Provider value={{ viewer, isAdmin, loading: loading || !settled }}>
       {children}
     </ViewerContext.Provider>
   )

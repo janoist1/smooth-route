@@ -56,6 +56,28 @@ Schema changes go through **Alembic** (`backend/alembic/versions/`); the app
 migrates on startup unless `RUN_MIGRATIONS_ON_STARTUP=false`. `init-db` /
 `create_all` is for tests and throwaway DBs only.
 
+### Magyar Közút pavement measurements
+
+The optional IRI layer uses `kozut.meres`. Alembic revision `0012` creates
+the table and its spatial index on fresh databases and preserves pre-existing
+imports. From `backend/`, run the migration and then load the local,
+headerless export:
+
+```bash
+../.venv/bin/python -m alembic upgrade head
+../.venv/bin/python scripts/load_kozut.py
+```
+
+In a worktree use the main checkout's virtualenv interpreter. The loader
+defaults to `$DATA_DIR/kozut/kozut_segments.csv`; pass a CSV path as its
+positional argument when the file is in another checkout. It streams the
+export with PostgreSQL COPY, replaces the table in a single transaction,
+transforms EPSG:23700 lines to EPSG:4326 and computes their midpoints.
+
+The full backend offers the layer to admins, including local
+`AUTH_MODE=disabled` sessions. The map checkbox starts off. IRI display
+cut-points are in `backend/config/kozut_iri_cutpoints.json`.
+
 ## Configuration
 
 Settings live in `backend/app/core/config.py` (pydantic-settings) and are read from

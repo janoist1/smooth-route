@@ -12,6 +12,7 @@ import PointDetailCard from './PointDetailCard'
 import { useViewer } from '../../auth'
 import SegmentDetailCard from './SegmentDetailCard'
 import SegmentLayer from './SegmentLayer'
+import { KozutLayer, KozutLayerToggle } from './KozutLayer'
 import MapStyleSwitcher from './MapStyleSwitcher'
 import RoutePlanner from './RoutePlanner'
 import type { MapStyle } from './MapStyleSwitcher'
@@ -164,7 +165,9 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     segmentFocus,
     selectSegment,
   } = useRoadSegments()
-  const { isAdmin } = useViewer()
+  const { isAdmin, viewer } = useViewer()
+  const canViewKozut = isAdmin && viewer?.canViewKozut === true
+  const [showKozut, setShowKozut] = useState(false)
   const [mapStyle, setMapStyle] = useState<MapStyle>('dark')
   // One canvas for every vector layer (segments, dots, route). The tolerance
   // widens the hit area so thin road lines can be tapped on a phone.
@@ -313,6 +316,8 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           />
         )}
 
+        {canViewKozut && showKozut && <KozutLayer interactive={!pickingLocationFor} />}
+
         {/* Frame dots: the whole viewport at street level, otherwise only the
             frames of the selected segment. */}
         {dots.map((point) => {
@@ -346,6 +351,10 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
       <RoutePlanner />
 
       <MapStyleSwitcher currentStyle={mapStyle} onChange={setMapStyle} />
+
+      {canViewKozut && (
+        <KozutLayerToggle enabled={showKozut} onChange={setShowKozut} zoom={viewport.zoom} />
+      )}
 
       {/* Capture dates exist for frame dots and road segments (not the grid). */}
       {(dots.length > 0 || (layers.segments && segments.length > 0)) && (

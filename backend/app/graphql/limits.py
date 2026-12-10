@@ -10,7 +10,7 @@ Three layers, all registered in schema.py via `schema_extensions()`:
    query depth and aliases. They run at parse time, before other validators or
    any resolver.
 2. `PublicQueryGuard`: checks the arguments of the anonymous, data-heavy root
-   fields (points, roadQualityGrid, getRoute, roadSegments, routeQuality) and
+   fields (points, roadQualityGrid, getRoute, roadSegments, kozutSegments, routeQuality) and
    how often each appears in one operation, BEFORE execution. A rejected
    request costs no DB row and no Google call.
 3. Public schema only: introspection off, unexpected exceptions masked (no SQL
@@ -96,6 +96,7 @@ MAX_ROOT_FIELD_COUNT = {
     "routeAlternatives": 1,  # the same paid call (alternatives=true)
     "routeQuality": 1,  # heaviest PostGIS query
     "roadSegments": 2,
+    "kozutSegments": 2,
     "points": 2,
     "roadQualityGrid": 2,
     "segmentFrames": 2,  # ~10-35 ms each (frames + nearby segments matched)
@@ -514,7 +515,7 @@ def _check_route(args: dict) -> None:
 
 
 def _check_segments(args: dict) -> None:
-    # Expected signature roadSegments(bbox, zoom); skip if it differs.
+    # Expected signature for both segment queries: (bbox, zoom).
     if "zoom" in args:
         validate_segments_args(args.get("zoom"), args.get("bbox"))
 
@@ -533,6 +534,7 @@ ROOT_FIELD_CHECKS: dict[str, Callable[[dict], None]] = {
     "getRoute": _check_route,
     "routeAlternatives": _check_route,
     "roadSegments": _check_segments,
+    "kozutSegments": _check_segments,
     "routeQuality": _check_route_quality,
 }
 

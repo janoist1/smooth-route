@@ -1,0 +1,87 @@
+import { useEffect } from 'react'
+import { useMap } from 'react-leaflet'
+import L from 'leaflet'
+import type { Feature, LineString, MultiLineString } from 'geojson'
+import { RQI_UNKNOWN, rqiScoreLabelHu } from '../../ui'
+import { useKozutState, useKozutViewport } from '../hooks'
+import { kozutColor } from '../kozutStyle'
+import { SEGMENT_MIN_ZOOM } from '../segments/style'
+import type { KozutSegment } from '../types'
+import './roadCards.css'
+
+const numberFormat = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 })
+const attribution = 'Forrás: Magyar Közút Nonprofit Zrt.'
+
+const measurement = (value: number | null | undefined, unit: string) =>
+  value == null ? RQI_UNKNOWN.label_hu : `${numberFormat.format(value)} ${unit}`
+
+function popup(segment: KozutSegment) {
+  const content = document.createElement('div')
+  const title = document.createElement('strong')
+  title.textContent = `${segment.roadNumber} · útszám`
+  content.append(title)
+  const grade = segment.iriGrade == null ? '' : ` (${rqiScoreLabelHu(segment.iriGrade)})`
+  const date = typeof segment.measuredOn === 'string' ? segment.measuredOn : RQI_UNKNOWN.label_hu
+  for (const text of [
+    `IRI: ${measurement(segment.iri, 'mm/m')}${grade}`,
+    `Nyomvályú: ${measurement(segment.rutMm, 'mm')}`,
+    `Mérés dátuma: ${date}`,
+    attribution,
+  ]) {
+    const line = document.createElement('div')
+    line.textContent = text
+    content.append(line)
+  }
+  return content
+}
+
+export function KozutLayer({ interactive }: { interactive: boolean }) {
+  const map = useMap()
+  useKozutViewport(map)
+  const { segments } = useKozutState()
+
+  useEffect(() => {
+    if (segments.length === 0) return
+    const features: Feature<LineString | MultiLineString, KozutSegment>[] = segments.map(segment => ({
+      type: 'Feature',
+      id: segment.id,
+      properties: segment,
+      // The API emits PostGIS line geometry through the generic JSON scalar.
+      geometry: segment.geojson as LineString | MultiLineString,
+    }))
+    const layer = L.geoJSON<KozutSegment, LineString | MultiLineString>(features, {
+      interactive,
+      bubblingMouseEvents: false,
+      style: feature => ({ color: kozutColor(feature?.properties.iriGrade), weight: 5 }),
+      onEachFeature: (feature, line) => {
+        if (interactive) line.bindPopup(() => popup(feature.properties))
+      },
+    }).addTo(map)
+    return () => { layer.remove() }
+  }, [interactive, map, segments])
+
+  return null
+}
+
+export function KozutLayerToggle({
+  enabled, onChange, zoom,
+}: {
+  enabled: boolean
+  onChange: (enabled: boolean) => void
+  zoom: number
+}) {
+  const { segments, status } = useKozutState()
+  const notice = zoom < SEGMENT_MIN_ZOOM ? 'Nagyíts a mérések megjelenítéséhez.'
+    : status === 'error' ? 'A mérések betöltése nem sikerült.'
+      : status === 'ready' && segments.length === 0 ? 'Itt nincs elérhető Közút-mérés.'
+        : status === 'loading' ? 'Mérések betöltése…' : null
+  return (
+    <div className="kozut-layer-toggle">
+      <label>
+        <input type="checkbox" checked={enabled} onChange={event => onChange(event.target.checked)} />
+        Közút mérés (IRI)
+      </label>
+      {enabled && notice && <div role="status">{notice}</div>}
+    </div>
+  )
+}

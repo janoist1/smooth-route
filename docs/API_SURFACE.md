@@ -34,7 +34,7 @@ Request limits (`app/graphql/limits.py`, both schemas): depth ≤ 8, aliases
 are rejected and fragment costs are memoized before other validators run.
 Per operation at most 1 route field (`getRoute` or
 `routeAlternatives`), 1 `routeQuality`, 2 each of `points`, `roadQualityGrid`,
-`roadSegments`, `segmentFrames`; `Point.segmentId` only under `point`. Route
+`roadSegments`, `kozutSegments`, `segmentFrames`; `Point.segmentId` only under `point`. Route
 endpoints given as coordinates must lie in the service area (Hungary + margin).
 Location modifiers (`heading=…:`, `side_of_road:`, `via:`, `place_id:` and any
 `name:value` prefix) are rejected before address fallback. Routing/geocoding HTTP attempts
@@ -46,11 +46,12 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 
 | Field | Access | RO | Purpose |
 |---|---|---|---|
-| `me` | anonymous | yes | caller identity (`clerkId`, `email`, `role`); `null` when not signed in |
+| `me` | anonymous | yes | caller identity (`clerkId`, `email`, `role`, `canViewKozut`), or `null` when not signed in |
 | `point` | anonymous | yes | one frame by id |
 | `points` | anonymous | yes | frames for the map; `bbox` + `limit` ≤ 20 000, without `bbox` ≤ 1 000 |
 | `roadQualityGrid` | anonymous | yes | zoomed-out overview: average RQI per grid cell, JSON `{cell, cells: [[swLat, swLng, avgRqi]]}` |
 | `roadSegments` | anonymous | yes | road segments with quality in a viewport ([segment layer](#road-segment-layer)) |
+| `kozutSegments` | admin | no | Magyar Közút pavement measurements in a viewport ([measurement layer](#magyar-kozút-measurements)) |
 | `routeQuality` | anonymous | yes | quality summary of a path from the stored segments |
 | `segmentFrames` | anonymous | yes | the frames a segment was aggregated from |
 | `getRoute` | signed-in* | no | one driving route from the selected provider; full-schema API consumers only |
@@ -373,6 +374,23 @@ ODbL. Any map that draws `RoadSegment.path` must show
 whichever base map is selected.
 
 <a id="routes"></a>
+## Magyar Közút measurements
+
+`kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!` reads the
+local `kozut.meres` table for admins. It is absent from the public schema, and
+`me.canViewKozut` is false in read-only mode even for admins. Local single-user
+mode (`AUTH_MODE=disabled`) uses the same admin access.
+
+The viewport uses `roadSegments` limits and bbox order. Below zoom 13 the
+query returns `[]`. It returns up to 5,000 sections in region and record order
+with a simplified WGS84 GeoJSON line geometry (`geojson`).
+`id` is `<region>:<rid>`. `roadNumber` is text, `iri` is in mm/m, and
+`rutMm` is in millimetres. Missing measurements are null.
+`measuredOn` is the latest valid Roadmaster or RST date (ISO day, or null).
+`iriGrade` is the canonical palette level for IRI, using the inclusive
+cut-points in `backend/config/kozut_iri_cutpoints.json`. The source is Magyar
+Közút Nonprofit Zrt.
+
 ## Routes (`getRoute`, `routeAlternatives`)
 
 `routeAlternatives(origin, destination)`: up to 3 driving routes from ONE

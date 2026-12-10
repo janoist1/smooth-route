@@ -292,6 +292,34 @@
   z-index: 1000;
 }
 
+/* ---------- Közút measurement controls ---------- */
+
+.kozut-layer-toggle {
+  position: absolute;
+  right: 30px;
+  bottom: 146px;
+  z-index: 1000;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(10px);
+  border: var(--glass-border);
+  border-radius: 12px;
+  box-shadow: var(--glass-shadow);
+  color: var(--text-main);
+  font-size: 0.85rem;
+}
+
+.kozut-layer-toggle label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.kozut-layer-toggle [role="status"] {
+  margin-top: 4px;
+}
+
 /* ---------- Map notice (empty area / load error) ---------- */
 
 .map-notice {

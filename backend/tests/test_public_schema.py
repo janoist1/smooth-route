@@ -18,7 +18,7 @@ PUBLIC_QUERY_FIELDS = {
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
-    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments",
+    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments", "kozutSegments",
 }
 
 
@@ -82,7 +82,7 @@ def test_public_fields_reuse_resolvers_arguments_and_permissions():
         assert public[name].extensions == full[name].extensions, name
 
 
-def test_anonymous_frontend_operations_validate_against_public_schema():
+def test_frontend_operations_respect_the_public_schema():
     src = Path(__file__).resolve().parents[2] / "frontend/src"
     if not src.is_dir():
         pytest.skip("frontend sources not present")
@@ -100,7 +100,12 @@ def test_anonymous_frontend_operations_validate_against_public_schema():
     assert set(operations) == {
         "Viewer", "GetJob", "GetPoints", "GetRoadQualityGrid", "GetPointDetail",
         "RouteAlternatives", "GetActiveJob", "GetRoadSegments", "GetRouteQuality",
-        "GetSegmentFrames",
+        "GetSegmentFrames", "ViewerKozutAccess", "GetKozutSegments",
     }
     for name, document in operations.items():
-        assert not validate(read_schema._schema, document), name
+        assert not validate(schema._schema, document), name
+        public_errors = validate(read_schema._schema, document)
+        if name == "GetKozutSegments":
+            assert public_errors[0].message.startswith("Cannot query field 'kozutSegments'")
+        else:
+            assert not public_errors, name
