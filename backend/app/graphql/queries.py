@@ -8,6 +8,7 @@ from app.core.rqi_scale import SCALE
 
 from app.models.models import StreetViewImage, TrainingData as TrainingDataModel, Job as JobModel, User
 from app.core.config import settings
+from app.core.kozut_access import kozut_enabled
 from app.services.job_service import get_job
 from app.services.map_aggregation import grid_cell_size_for_zoom
 from app.services.segment_aggregation import frame_usable
@@ -311,11 +312,12 @@ class Query:
         green (a summed heatmap would falsely light it up). Coverage is shown by
         which cells are filled, quality by their colour. Anonymous like
         `points`. Only DINO-scored frames not marked unusable contribute.
-        `swLat/swLng` = the cell's south-west corner. With `KOZUT_PUBLIC=1`
-        the cells come from the road segments' effective quality instead.
+        `swLat/swLng` = the cell's south-west corner. With Közút access
+        (`KOZUT_PUBLIC=1` or a valid X-Research-Access code) the cells come
+        from the road segments' effective quality instead.
         """
         cell = grid_cell_size_for_zoom(zoom)
-        if settings.KOZUT_PUBLIC:
+        if kozut_enabled():
             # Same effective quality as roadSegments (Közút where eligible,
             # the model elsewhere), so the overview matches the segments.
             from app.services.quality_grids import effective_grid

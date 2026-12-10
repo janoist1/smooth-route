@@ -1,0 +1,33 @@
+.research-badge {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(10px);
+  border: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+  color: var(--text-main);
+  font-size: 0.75rem;
+}
+
+.research-badge__leave {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: var(--glass-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.research-badge__leave:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}

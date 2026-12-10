@@ -2,7 +2,7 @@ import datetime as dt
 import uuid
 from typing import Any, Optional
 
-from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, Integer, String, Float, DateTime, JSON, UniqueConstraint, Uuid, false, func
+from sqlalchemy import BigInteger, Boolean, CheckConstraint, Date, Integer, String, Float, DateTime, JSON, Text, UniqueConstraint, Uuid, false, func
 from sqlalchemy.orm import Mapped, declarative_base, mapped_column
 from geoalchemy2 import Geometry, WKTElement
 
@@ -205,3 +205,20 @@ class TrainingData(Base):
     
     created_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+
+class ResearchAccess(Base):
+    """A personal invite code that unlocks the Magyar Közút data (research use).
+
+    Only the SHA-256 of the code is stored. ``label`` (the participant) stays
+    local: publish.py sends NULL to Neon. Managed by scripts/research_access.py.
+    """
+    __tablename__ = "research_access"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    code_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    label: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime, nullable=False, default=utcnow, server_default=func.now())
+    revoked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+    last_seen_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime, nullable=True)
+

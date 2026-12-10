@@ -6,7 +6,12 @@ import { AuthProvider, ViewerProvider } from 'modules/auth'
 import { store } from './store'
 import { client } from './modules/graphql/client'
 import App from './components/App'
+import { captureResearchCodeFromUrl } from 'modules/research'
 import './index.css'
+
+// `/?kutatas=<code>`: keep the code, drop it from the address bar before
+// anything renders or is requested.
+captureResearchCodeFromUrl()
 
 const strictMode = false // TODO: use strict mode in some configurations
 const Fragment = strictMode ? React.StrictMode : React.Fragment

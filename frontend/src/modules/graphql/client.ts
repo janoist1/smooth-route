@@ -1,14 +1,21 @@
 import { ApolloClient, InMemoryCache, HttpLink, ApolloLink } from '@apollo/client'
 import { SetContextLink } from '@apollo/client/link/context'
 import { getAuthToken } from '../auth/tokenBridge'
+import { researchHeaders } from '../research/storage'
 
 // Attaches the Clerk session token when one is available; anonymous otherwise.
-const authLink = new SetContextLink(async prevContext => {
+// A stored research-access code (modules/research) rides along as a header.
+export const authLink = new SetContextLink(async prevContext => {
   const token = await getAuthToken()
-  if (!token) return prevContext
+  const research = researchHeaders()
+  if (!token && Object.keys(research).length === 0) return prevContext
   return {
     ...prevContext,
-    headers: { ...prevContext.headers, authorization: `Bearer ${token}` },
+    headers: {
+      ...prevContext.headers,
+      ...research,
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
   }
 })
 

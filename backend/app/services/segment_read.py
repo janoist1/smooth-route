@@ -23,7 +23,7 @@ from typing import Literal, Optional, Sequence, cast
 
 from sqlalchemy import text
 
-from app.core.config import settings
+from app.core.kozut_access import kozut_enabled
 from app.core.rqi_scale import SCALE
 from app.graphql.limits import InputLimitError, validate_path_edges
 from app.services.map_matching import (
@@ -415,10 +415,11 @@ def fetch_segments_in_bbox(
         {
             "min_lng": min_lng, "min_lat": min_lat, "max_lng": max_lng, "max_lat": max_lat,
             "tol": tolerance, "limit": MAX_SEGMENTS_PER_REQUEST,
-            "kozut_public": settings.KOZUT_PUBLIC, "min_coverage": KOZUT_MIN_COVERAGE,
+            "kozut_public": kozut_enabled(), "min_coverage": KOZUT_MIN_COVERAGE,
         },
     ).fetchall()
-    records = [effective_quality(_record(r, cfg), kozut_public=settings.KOZUT_PUBLIC) for r in rows]
+    kozut = kozut_enabled()
+    records = [effective_quality(_record(r, cfg), kozut_public=kozut) for r in rows]
     return [r for r in records if r.quality_source == "kozut" or _is_measured(r)]
 
 
@@ -485,7 +486,8 @@ def summarize_route(
         if samples > MAX_ROUTE_SAMPLES:
             raise InputLimitError("path has too many generated samples")
     cfg = cfg or load_config()
-    effective = [effective_quality(record, kozut_public=settings.KOZUT_PUBLIC) for record in records]
+    kozut = kozut_enabled()
+    effective = [effective_quality(record, kozut_public=kozut) for record in records]
     refs = [
         SegmentRef(id=r.id, coords=r.path, rqi=r.rqi, score=r.score, length_m=r.length_m,
                    speed_kmh=speed_kmh(r.maxspeed_kmh, r.highway))

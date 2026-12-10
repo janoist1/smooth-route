@@ -15,24 +15,42 @@ Run steps 4–6 back to back, at a quiet hour, so that window stays a few minute
 Run everything from `backend/` in a checkout of **the exact release commit**
 (the commit that goes to `master`), with the local dev DB up.
 
-## Releases with Közút segment quality (0013 onward)
+## Releases with Közút research access (0012–0015)
 
-After the final local segment rebuild, run `load_kozut.py` to import the
-latest source export, then `apply_kozut.py` before the publish. Check the
-match and coverage counts with `apply_kozut.py --dry-run` before applying.
-See the [local workflow](../DEVELOPMENT.md#magyar-közút-pavement-measurements).
+Közút quality goes live **only for invited participants** (research-access
+codes, [SECURITY.md](SECURITY.md#research-access-codes)); without a code the
+public site answers exactly as before. The new code reads columns and tables
+from migrations `0012`–`0015`, so **Neon must be published first, then
+`master` merged** (same order as the steps below). Every publish from now on
+must use `--with-kozut`: a publish without it nulls the Közút columns and
+empties `research_access` (participants then see model data only).
 
-`publish.py` upgrades Neon to the release's Alembic head. By default it
-publishes the five Közút columns in `road_segments` as **NULL**: Közút data is
-licensed for research, so Neon holds none of it until Közút's written OK. Only
-then publish with `--with-kozut` (or `PUBLISH_KOZUT=1`); the run prints
-`Közút columns: PUBLISHED` or `withheld`. The source rows in `kozut.meres`
-always stay local.
-Migration `0012` can create the empty table on Neon as part of the common
-schema. The public API reads the per-segment columns. Keep `KOZUT_PUBLIC`
-off for the model-only rollout. Deploy the API with the new GraphQL fields
-before the frontend that requests them. Set `KOZUT_PUBLIC=1` on the backend
-when ready to serve official measurements.
+1. Local data: final segment rebuild, then from `backend/`:
+   `load_kozut.py` (also rebuilds `kozut.meres_cells`) →
+   `apply_kozut.py --dry-run` → `apply_kozut.py`
+   ([local workflow](../DEVELOPMENT.md#magyar-közút-pavement-measurements)).
+2. Codes: `../.venv/bin/python scripts/research_access.py add "<name>"` per
+   participant; keep the printed links private (shown once).
+   `research_access.py list` to check.
+3. Steps 0–2 below (preconditions, Neon snapshot).
+4. Dry run: `../.venv/bin/python scripts/publish.py --dry-run --with-kozut` →
+   pending migrations end at `0015`, `Közút columns: PUBLISHED`,
+   `research-access codes: N active hash(es) published`.
+5. Publish: `../.venv/bin/python scripts/publish.py --with-kozut`.
+6. Verify against Neon (step 5 below): the smoke script must pass, including
+   "no Közút data without a research-access code". Then one coded request:
+   `curl -s -H 'X-Research-Access: <code>' -H 'Content-Type: application/json'
+   -d '{"query":"{ roadSegments(bbox:[19.30,47.58,19.45,47.66], zoom:14) { qualitySource } }"}'
+   http://127.0.0.1:8006/graphql` shows `"kozut"` entries.
+7. Merge to `master` and push (owner), smoke (steps 6–7 below). Leave
+   `KOZUT_PUBLIC` unset on Vercel.
+8. Send each participant their link. Later changes: `research_access.py
+   add|revoke`, then `PUBLISH_DATABASE_URL=… publish.py --access-only` (no
+   migrations, no data, seconds).
+
+`kozut.meres` (raw sections) never leaves the local DB; `0012`/`0014` create
+only empty `kozut` tables on Neon. Rollback: restore the Neon branch from step 2
+and roll back both Vercel projects (step 6 rollback below).
 
 ## 0. Preconditions (no outside calls)
 

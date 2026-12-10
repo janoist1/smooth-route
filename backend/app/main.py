@@ -23,6 +23,11 @@ app = FastAPI(
 
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.security_headers import SecurityHeadersMiddleware
+from app.core.research_access_middleware import ResearchAccessMiddleware
+
+# Innermost: personal research-access codes unlock the Magyar Közút data for
+# this request (X-Research-Access); added first so CORS headers wrap its 429.
+app.add_middleware(ResearchAccessMiddleware)
 
 # Public read-only deploy: only the configured prod origin(s), no cookies
 # (anonymous API; Apollo sends none cross-origin). Local dev: any localhost
@@ -35,7 +40,7 @@ if _public:
         allow_origins=[o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()],
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "Authorization"],
+        allow_headers=["Content-Type", "Authorization", "X-Research-Access"],
     )
 else:
     app.add_middleware(

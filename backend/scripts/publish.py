@@ -3,6 +3,8 @@
 Usage (from backend/):
     PUBLISH_DATABASE_URL='postgresql://...neon...' ../.venv/bin/python scripts/publish.py
     ../.venv/bin/python scripts/publish.py --dry-run     # read + report, write nothing
+    ... scripts/publish.py --with-kozut   # + Közút columns + research-access hashes
+    ... scripts/publish.py --access-only  # only sync research-access hashes (fast)
 
 Release order and rollback: docs/RELEASE.md. Run it from the commit you are
 about to deploy: the migrations and the column list must match that code.
@@ -22,7 +24,9 @@ distant unmeasured pieces before they enter this table or the upload.
 Run build_segments.py before publishing; if the local table is missing or
 empty the target's segments are emptied too (and a warning is printed).
 After rebuilding, apply_kozut.py fills the five per-segment Közút columns.
-The source measurements in kozut.meres are never copied.
+The source measurements in kozut.meres are never copied. Közút columns and
+research-access code hashes are published only with --with-kozut; without it
+the columns go as NULL and the target's research_access is emptied.
 
 The replace uses DELETE, not TRUNCATE: TRUNCATE holds an ACCESS EXCLUSIVE lock
 until commit, so every live read on the public site would hang for the whole
@@ -49,7 +53,7 @@ from sqlalchemy.orm import Session  # noqa: E402
 from app.core.config import settings  # noqa: E402
 from app.core.migrations import alembic_config  # noqa: E402
 from app.core.secret_scan import find_secrets  # noqa: E402
-from app.models.models import RoadSegment, StreetViewImage  # noqa: E402
+from app.models.models import ResearchAccess, RoadSegment, StreetViewImage  # noqa: E402
 
 # Columns the public site reads. image_url is omitted: the site shows a Street
 # View deep-link. The model's location default derives geometry from lat/lon.
@@ -85,6 +89,57 @@ def withhold_kozut(segments: list[dict], with_kozut: bool) -> list[dict]:
     if with_kozut:
         return segments
     return [{**s, **dict.fromkeys(KOZUT_COLUMNS)} for s in segments]
+
+# Research-access codes (docs/SECURITY.md): only active codes, only their
+# hashes. The participant name (label) and usage times stay local. Neon holds
+# codes exactly when it holds Közút data: --with-kozut ships them, a publish
+# without it empties the table, --access-only syncs just this table.
+ACCESS_TABLE = ResearchAccess.__tablename__
+ACCESS_PUBLISHED_COLUMNS = ("id", "code_hash", "created_at")
+
+
+def read_access(src_engine) -> list[dict]:
+    if not inspect(src_engine).has_table(ACCESS_TABLE):
+        return []
+    with Session(src_engine) as src:
+        rows = src.execute(
+            select(ResearchAccess.id, ResearchAccess.code_hash, ResearchAccess.created_at)
+            .where(ResearchAccess.revoked_at.is_(None))
+            .order_by(ResearchAccess.id)
+        ).all()
+    return access_payload(rows)
+
+
+def access_payload(rows) -> list[dict]:
+    """Rows as published: hash + id + created_at; label/usage never leave."""
+    return [
+        {**dict(zip(ACCESS_PUBLISHED_COLUMNS, row)), "label": None, "revoked_at": None,
+         "last_seen_at": None}
+        for row in rows
+    ]
+
+
+def replace_access(conn, rows: list[dict]) -> None:
+    conn.execute(text(f"DELETE FROM {ACCESS_TABLE}"))
+    if rows:
+        conn.execute(ResearchAccess.__table__.insert(), rows)
+
+
+def sync_access_only(target_url: str, rows: list[dict], dry_run: bool) -> None:
+    """--access-only: replace just research_access (no migrations, no data)."""
+    engine = create_engine(target_url)
+    try:
+        if not inspect(engine).has_table(ACCESS_TABLE):
+            raise SystemExit(f"Target has no {ACCESS_TABLE} table: run a full "
+                             "publish.py --with-kozut first (it applies migration 0015).")
+        if dry_run:
+            print(f"DRY RUN: would sync {len(rows)} active research-access code(s); target untouched")
+            return
+        with engine.begin() as conn:
+            replace_access(conn, rows)
+    finally:
+        engine.dispose()
+    print(f"synced {len(rows)} active research-access code(s) (hashes only)")
 
 BATCH = 2000
 
@@ -173,8 +228,12 @@ def main() -> None:
                     help="read the source and report what would be published; "
                          "the target (if set) is only read, never written")
     ap.add_argument("--with-kozut", action="store_true",
-                    help="also publish the derived Magyar Közút segment columns "
-                         "(or PUBLISH_KOZUT=1); default: they are published as NULL")
+                    help="also publish the derived Magyar Közút segment columns and the "
+                         "active research-access code hashes (or PUBLISH_KOZUT=1); default: "
+                         "Közút columns as NULL and no codes")
+    ap.add_argument("--access-only", action="store_true",
+                    help="only sync the active research-access code hashes (fast; the target "
+                         "must already be at migration 0015+)")
     args = ap.parse_args()
     with_kozut = kozut_opt_in(args.with_kozut)
 
@@ -186,6 +245,15 @@ def main() -> None:
     print(f"source: {source_url.split('@')[-1]}  →  target: {target_label}")
 
     src_engine = create_engine(source_url)
+
+    if args.access_only:
+        access = read_access(src_engine)
+        print(f"read {len(access)} active research-access code(s) from source")
+        if not target_url:
+            print("DRY RUN: no target set; nothing synced")
+            return
+        sync_access_only(target_url, access, args.dry_run)
+        return
 
     with Session(src_engine) as src:
         rows = src.execute(
@@ -205,6 +273,9 @@ def main() -> None:
     segments = withhold_kozut(segments, with_kozut)
     print("Közút columns: " + ("PUBLISHED (--with-kozut / PUBLISH_KOZUT=1)" if with_kozut
                                else "withheld (published as NULL; opt in with --with-kozut)"))
+    access = read_access(src_engine) if with_kozut else []
+    print(f"research-access codes: {len(access)} active hash(es) published" if with_kozut
+          else "research-access codes: none (target table emptied)")
 
     # Never ship a credential (e.g. a Street View Static URL with ?key= in a
     # local image_url). image_url is already dropped; this guards every column.
@@ -238,9 +309,10 @@ def main() -> None:
             conn.execute(StreetViewImage.__table__.insert(), payload[i : i + BATCH])
         for i in range(0, len(segments), BATCH):
             conn.execute(RoadSegment.__table__.insert(), segments[i : i + BATCH])
+        replace_access(conn, access)
 
-    print(f"published {len(payload)} rows (image_url dropped; location derived from lat/lon) "
-          f"and {len(segments)} road segments")
+    print(f"published {len(payload)} rows (image_url dropped; location derived from lat/lon), "
+          f"{len(segments)} road segments and {len(access)} research-access code(s)")
 
 
 if __name__ == "__main__":

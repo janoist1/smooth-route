@@ -24,7 +24,8 @@ the dashboards (owner checklist below). Nothing here knows who is calling.
 | Introspection (`__schema`, `__type`; `__typename` is fine) | no | yes (codegen) |
 | Unexpected exception text in errors | masked (`Unexpected error.`, logged server-side) | shown |
 | `job` / `activeJob` | `PublicJob`: state, progress, generic message and timestamps; no stored diagnostics | full `Job`, including message/error/result |
-| CORS | `ALLOWED_ORIGINS`, no credentials, GET/POST/OPTIONS | any `localhost`/`127.0.0.1` port |
+| CORS | `ALLOWED_ORIGINS`, no credentials, GET/POST/OPTIONS; request headers `Content-Type`, `Authorization`, `X-Research-Access` | any `localhost`/`127.0.0.1` port |
+| Magyar Közút quality | only with a valid research-access code ([below](#research-access-codes)) | same |
 
 Wiring: `backend/app/main.py`; security headers on every response:
 `backend/app/core/security_headers.py`; frontend headers: `frontend/vercel.json`.
@@ -143,6 +144,44 @@ sets public mode with Clerk unconfigured and the Google key blanked. OSM
 planning still contacts public services without a key: mock the routing
 client or set `ROUTING_DAILY_CAP=0` for zero-upstream probes. Never load-test
 the live URLs.
+
+## Research access codes
+
+Magyar Közút measurements are licensed for research. On the public site they
+reach only participants the owner invites by hand (no login exists yet):
+
+- **Code:** `secrets.token_urlsafe(24)` (192 random bits, 32 url-safe chars),
+  created by `backend/scripts/research_access.py add "<name>"`, which prints
+  the invite link `https://simaut.hu/?kutatas=<code>` **once**. Send it
+  privately; it cannot be shown again, only revoked and replaced.
+- **Storage:** only `sha256(code)` in `research_access` (Alembic `0015`).
+  A fast hash is enough at this entropy. The name (`label`) and
+  `last_seen_at` stay in the local DB. `publish.py --with-kozut` /
+  `--access-only` send Neon the id, hash and creation time of **active**
+  codes only; a publish without `--with-kozut` empties the table, so Neon
+  holds codes exactly when it holds Közút data.
+- **Browser:** the frontend moves the code from the URL to `localStorage`
+  (`history.replaceState`, so it leaves the address bar and history; the
+  site's `strict-origin-when-cross-origin` Referrer-Policy sends other sites
+only the origin). The first page load's URL does reach the frontend host's
+request log (Vercel), so treat that log as sensitive. The frontend sends it as
+  `X-Research-Access` on every API call, shows "Kutatási mód" with a
+  "Kilépés" button that clears it.
+- **API** (`app/core/research_access_middleware.py`): validates the header
+  (shape check, then a hash lookup cached 60 s per instance; DB errors fail
+  closed) and turns on Közút quality for that request only (a context
+  variable read by `kozut_enabled()`). Every response has
+  `Vary: X-Research-Access`; coded responses `Cache-Control: private,
+  no-store`, so no shared cache or CDN can serve them to others. More than
+  10 invalid codes per client in 10 minutes → `429` for coded requests from
+  that client (per instance, best effort, like the Directions quota).
+  CORS preflights are not validated. The read-only deploy never writes
+  (`last_seen_at` is tracked locally only).
+- **Revoke:** `research_access.py revoke "<name>"` (or the id), then
+  `publish.py --access-only` (needs `PUBLISH_DATABASE_URL`). It is live
+  within about a minute (lookup cache TTL). A leaked code → revoke it and issue a new one.
+- **Global override:** `KOZUT_PUBLIC=1` serves Közút quality to everyone.
+  Keep it off until Magyar Közút's written OK.
 
 ## Owner checklist (dashboards only)
 

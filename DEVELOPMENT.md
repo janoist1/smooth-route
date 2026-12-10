@@ -95,7 +95,14 @@ NULL unless run with `--with-kozut` (or `PUBLISH_KOZUT=1`). The raw export stays
 precomputed zoom-12 cells behind the zoomed-out admin layer (`kozutGrid`);
 `load_kozut.py --cells-only` rebuilds just those (~1 min).
 
-`KOZUT_PUBLIC=1` selects official quality on segments with a grade and at
+Közút quality reaches a request only with **research access**: a personal
+invite code in the `X-Research-Access` header (the site sends it after
+`/?kutatas=<code>`), or the global `KOZUT_PUBLIC=1`. Codes:
+`scripts/research_access.py add "<name>" | list | revoke <name|id>` (local
+DB; then `scripts/publish.py --access-only` for the live site). Details:
+[docs/SECURITY.md](docs/SECURITY.md#research-access-codes).
+
+With access, official quality applies to segments with a grade and at
 least 50% coverage, and builds the public `roadQualityGrid` from the segments'
 effective quality, so the overview matches. The default is off. Both the segment map and route
 quality use the same rule. IRI cut-points are in
@@ -112,7 +119,8 @@ the root `.env` — copy `.env.example`. The important ones:
 | `GOOGLE_MAPS_API_KEY` | — | Directions + Street View Static; needed for route → image download |
 | `DATABASE_URL` | `postgresql://postgres:postgres@localhost:5433/smooth_route` | psycopg2 driver (keep SQLAlchemy `<2.1`, see below) |
 | `AUTH_MODE` | `clerk` | `disabled` = everyone is admin; local development only |
-| `KOZUT_PUBLIC` | `false` | Prefer eligible Közút measurements for segment display and route scoring |
+| `KOZUT_PUBLIC` | `false` | Global override: Közút quality for everyone (normally off; research access codes unlock it per request) |
+| `RESEARCH_INVITE_BASE_URL` | `https://simaut.hu/` | Site the `research_access.py add` invite link opens |
 | `CLERK_SECRET_KEY`, `CLERK_ISSUER`, `CLERK_AUTHORIZED_PARTIES` | — | Clerk instance; frontend needs `VITE_CLERK_PUBLISHABLE_KEY` in `frontend/.env` |
 | `RUN_MIGRATIONS_ON_STARTUP` | `true` | `false` on Vercel (Neon schema is managed by `publish.py`) |
 | `PUBLIC_READ_ONLY` | `false` | `1` on the public API: query schema only, no mutations, no local-only routes |

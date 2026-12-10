@@ -120,7 +120,7 @@ missing or the frame is marked unusable; `rqiSource` is `"dino"` or
 `rqi_display_source` setting cannot select it as product RQI. This rule also
 applies to single-frame and review responses. The overview `roadQualityGrid`
 averages only DINO classes from frames not marked unusable, omitting cells
-without any such measurements. With `KOZUT_PUBLIC=1` it is built from the
+without any such measurements. With Közút access (a valid `X-Research-Access` code, or the global `KOZUT_PUBLIC=1`) it is built from the
 road segments instead, with the same effective quality as `roadSegments`
 (Közút where eligible, the model elsewhere): each segment is sampled every
 max(50 m, half a cell), weighted by length, so the overview matches the segment
@@ -217,7 +217,7 @@ segments per call (best-supported first). Geometry is simplified with
 from zoom 18. Unmeasured geometry is stored for matching but excluded from
 this map query, so returned `rqi` / `score` are in practice never null.
 
-- `qualitySource` is `"kozut"` when `KOZUT_PUBLIC=1`, the segment has an
+- `qualitySource` is `"kozut"` with Közút access (a valid `X-Research-Access` code, or the global `KOZUT_PUBLIC=1`), the segment has an
   official grade, and coverage is at least 50%. The IRI cut-points give its
   `rqi`, and the numeric grade is used as `score`. It can appear with
   `nImages = 0`. These segments have `confidence = 1`,
@@ -225,6 +225,15 @@ this map query, so returned `rqi` / `score` are in practice never null.
   `confidenceReason`. The card and map credit Magyar Közút Nonprofit Zrt.
   Otherwise `qualitySource` is `"model"`, the three Közút fields are null,
   and the existing image-based rules apply. `KOZUT_PUBLIC` defaults to off.
+- **Research access** (`X-Research-Access: <code>` request header, any
+  operation): a valid, non-revoked personal code unlocks the Közút effective
+  quality for that request only. The same applies to `roadSegments`,
+  `routeQuality`, `routeAlternatives` (smoothest-route ranking) and
+  `roadQualityGrid`. Without a header (or with an invalid one) the answer is
+  the model-only one. Every response carries `Vary: X-Research-Access`;
+  coded requests get `Cache-Control: private, no-store`. Too many invalid
+  codes from one client gets `429` (`RATE_LIMITED`) on further coded requests.
+  Codes and their handling: [SECURITY.md](SECURITY.md#research-access-codes).
 - `humanChecked` / `nHumanLabels` — human labels override the model only on
   the segment their usable, scored frames snap to (the same frame set as
   `segmentFrames`). `score` is the mean `training_data.manual_rqi`; `rqi` is
