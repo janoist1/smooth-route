@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simaút T6</title>
+<style>
+  @font-face { font-family: Archivo; src: url(../fonts/Archivo-Variable.ttf); font-weight: 100 900; }
+  @font-face { font-family: Inter; src: url(../fonts/Inter-Variable.ttf); font-weight: 100 900; }
+  :root {
+    --blue: #0b63c5; --blue-dark: #084c99; --ink: #15202b; --muted: #5b6672;
+    --canvas: #f5f7fa; --surface: #fff; --border: #dde2e8; --night: #0f1720; --night-2: #18222d;
+    --excellent: #0f6b5c; --good: #2fae8f; --fair: #e0a400; --poor: #e8632b; --very-poor: #b3172c; --unknown: #848882;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--ink); font: 15px/1.5 Inter, system-ui, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font: 700 28px/1.2 Archivo, sans-serif; margin: 0 0 4px; }
+  h2 { font: 650 15px/1.2 Archivo, sans-serif; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 12px; }
+  p.lead { color: var(--muted); margin: 0 0 24px; max-width: 760px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(12, 1fr); }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 24px; }
+  .span-7 { grid-column: span 7; } .span-5 { grid-column: span 5; } .span-6 { grid-column: span 6; } .span-12 { grid-column: span 12; }
+  .dark { background: var(--night); border-color: var(--night); color: #e6ebf1; }
+  .dark h2 { color: #93a1af; }
+  .logo { height: 96px; display: block; }
+  .row { display: flex; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
+  .row figure { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+  .row img { display: block; margin: 0 auto 6px; }
+  .icon-round { border-radius: 22%; }
+  .swatches { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+  .sw { border-radius: 10px; overflow: hidden; border: 1px solid var(--border); font-size: 12px; }
+  .sw div { height: 64px; }
+  .sw span { display: block; padding: 6px 8px; } .sw b { display: block; font-weight: 600; }
+  .legend { display: flex; flex-direction: column; gap: 8px; }
+  .legend div { display: flex; align-items: center; gap: 10px; }
+  .legend i { width: 44px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 2px #302e2a; }
+  .appbar { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background: var(--night-2); border-radius: 10px 10px 0 0; }
+  .appbar img { height: 36px; }
+  .appbar .search { flex: 1; margin: 0 12px; height: 34px; border-radius: 8px; background: #233040; color: #8d9aa8; font-size: 13px; display: flex; align-items: center; padding: 0 12px; }
+  .map { display: block; width: 100%; border-radius: 0 0 10px 10px; }
+  .notes li { margin-bottom: 6px; }
+  @media (max-width: 860px) { .span-7, .span-5, .span-6 { grid-column: span 12; } .swatches { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Simaút – T6: kék tájékoztató tábla</h1>
+  <p class="lead">A választott irány tisztán megrajzolva. A jel egy kék, fehér keretes tájékoztató tábla egy messzeségbe kanyarodó úttal. Szándékosan nem az autópálya-tábla: ott osztott pálya és felüljáró látszik, itt egyetlen út.</p>
+
+  <div class="grid">
+    <section class="card span-7">
+      <h2>Logó – világos háttér</h2>
+      <img class="logo" src="logo-light.svg" alt="Simaút logó">
+    </section>
+    <section class="card dark span-5">
+      <h2>Logó – sötét háttér</h2>
+      <img class="logo" src="logo-dark.svg" alt="Simaút logó sötét háttéren">
+    </section>
+
+    <section class="card span-6">
+      <h2>Táblás változat (fejléc, közösségi kép)</h2>
+      <img class="logo" src="logo-panel.svg" alt="Simaút táblás logó">
+    </section>
+    <section class="card span-6">
+      <h2>Appikon és favicon</h2>
+      <div class="row">
+        <figure><img class="icon-round" src="app-icon.svg" width="120" height="120" alt=""><span>appikon</span></figure>
+        <figure><img src="mark.svg" width="64" height="64" alt=""><span>jel, 64 px</span></figure>
+        <figure><img src="favicon.svg" width="32" height="32" alt=""><span>favicon, 32 px</span></figure>
+        <figure><img src="favicon.svg" width="16" height="16" alt=""><span>16 px</span></figure>
+      </div>
+    </section>
+
+    <section class="card span-7">
+      <h2>Színek</h2>
+      <div class="swatches">
+        <div class="sw"><div style="background:#0b63c5"></div><span><b>Táblakék</b>#0B63C5 · fehér szöveggel 5,8:1</span></div>
+        <div class="sw"><div style="background:#084c99"></div><span><b>Sötét kék</b>#084C99 · gomb, link</span></div>
+        <div class="sw"><div style="background:#15202b"></div><span><b>Tinta</b>#15202B · szöveg</span></div>
+        <div class="sw"><div style="background:#f5f7fa"></div><span><b>Papír</b>#F5F7FA · háttér</span></div>
+        <div class="sw"><div style="background:#0f1720"></div><span><b>Éjszaka</b>#0F1720 · sötét mód</span></div>
+      </div>
+    </section>
+    <section class="card span-5">
+      <h2>Útminőség a térképen</h2>
+      <div class="legend">
+        <div><i style="background:var(--excellent)"></i>Kiváló</div>
+        <div><i style="background:var(--good)"></i>Jó</div>
+        <div><i style="background:var(--fair)"></i>Közepes</div>
+        <div><i style="background:var(--poor)"></i>Rossz</div>
+        <div><i style="background:var(--very-poor)"></i>Nagyon rossz</div>
+        <div><i style="background:var(--unknown)"></i>Nincs adat</div>
+      </div>
+    </section>
+
+    <section class="card dark span-12">
+      <h2>Így nézne ki az app tetején</h2>
+      <div class="appbar"><img src="logo-panel.svg" alt=""><div class="search">Keress utat vagy címet</div><span style="color:#8d9aa8">☰</span></div>
+      <svg class="map" viewBox="0 0 1060 300" aria-hidden="true">
+        <rect width="1060" height="300" fill="#1b2530"/>
+        <path d="M0 210 C 180 180 300 230 470 190 S 760 120 1060 150" stroke="#24364a" stroke-width="40" fill="none"/>
+        <g fill="none" stroke-linecap="round">
+          <path d="M40 40 C 200 90 260 160 420 170 S 700 220 1020 260" stroke="#302e2a" stroke-width="11"/>
+          <path d="M40 40 C 200 90 260 160 420 170" stroke="var(--excellent)" stroke-width="7"/>
+          <path d="M420 170 S 700 220 1020 260" stroke="var(--good)" stroke-width="7"/>
+          <path d="M120 290 C 220 200 330 120 520 80 S 860 30 1040 60" stroke="#302e2a" stroke-width="11"/>
+          <path d="M120 290 C 220 200 330 120 520 80" stroke="var(--fair)" stroke-width="7"/>
+          <path d="M520 80 S 860 30 1040 60" stroke="var(--good)" stroke-width="7"/>
+          <path d="M600 300 C 640 230 700 200 760 140 S 840 40 880 0" stroke="#302e2a" stroke-width="11"/>
+          <path d="M600 300 C 640 230 700 200 760 140" stroke="var(--poor)" stroke-width="7"/>
+          <path d="M760 140 S 840 40 880 0" stroke="var(--very-poor)" stroke-width="7"/>
+        </g>
+      </svg>
+    </section>
+
+    <section class="card span-12 notes">
+      <h2>Használat</h2>
+      <ul>
+        <li>A táblakék a márka színe (fejléc, gombok, linkek). Az utak minőségét soha nem kék jelzi, hanem zöldtől pirosig, így egy kék vonalat senki sem olvas osztályzatnak.</li>
+        <li>A minőségi színek a színtévesztő-ellenőrzésen átmennek (deutan, protan), mint a 3. kör zöld skálája.</li>
+        <li>Plakáton, óriásplakáton útjelző táblára hasonlító jel nem használható (476/2024. Korm. rendelet). Weben, appban, közösségi médiában igen.</li>
+        <li>A felirat Archivo betűből van kirajzolva (szabad licenc, SIL OFL), a szövegtörzs Inter.</li>
+      </ul>
+    </section>
+  </div>
+</main>
+</body>
+</html>

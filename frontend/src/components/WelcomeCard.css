@@ -1,0 +1,75 @@
+.map-welcome {
+  --welcome-bottom: clamp(92px, 20dvh, 160px);
+  position: fixed;
+  left: max(400px, calc(50% - 176px));
+  right: 24px;
+  bottom: var(--welcome-bottom);
+  z-index: 990;
+  max-width: 352px;
+  max-height: calc(100dvh - var(--welcome-bottom) - 96px);
+  padding: 18px;
+  overflow: auto;
+  border: var(--glass-border);
+  border-radius: 16px;
+  background: #18222d;
+  color: #fff;
+  box-shadow: var(--glass-shadow);
+}
+
+.map-welcome h1 {
+  font-size: 1.25rem;
+  line-height: 1.2;
+}
+
+.map-welcome p {
+  margin: 8px 0 14px;
+  color: #d1d5db;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.map-welcome__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+
+.map-welcome__actions button,
+.map-welcome__actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.map-welcome__actions button {
+  padding: 0 16px;
+  border-radius: 8px;
+  background: #0b63c5;
+  color: #fff;
+}
+
+.map-welcome__actions button:hover {
+  background: #084c99;
+}
+
+.map-welcome__actions a {
+  color: #bfdbfe;
+}
+
+.map-welcome__actions :focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 3px;
+}
+
+@media (max-width: 600px) {
+  .map-welcome {
+    --welcome-bottom: clamp(96px, 25dvh, 156px);
+    left: 16px;
+    right: 16px;
+    margin-inline: auto;
+    max-height: calc(100dvh - var(--welcome-bottom) - 132px);
+  }
+}

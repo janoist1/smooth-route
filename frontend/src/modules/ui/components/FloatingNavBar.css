@@ -1,0 +1,118 @@
+.fnav {
+  --fnav-gap: 8px;
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fnav-gap);
+  /* The desktop planner occupies the first 380px. */
+  max-width: calc(100% - 424px);
+  pointer-events: none;
+}
+
+.fnav-links {
+  display: flex;
+  gap: var(--fnav-gap);
+  min-width: 0;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: thin;
+  pointer-events: auto;
+}
+
+.fnav-brand,
+.fnav-link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: var(--glass-border);
+  background: #18222d;
+  color: #e5e7eb;
+  text-decoration: none;
+}
+
+.fnav-brand {
+  margin-top: 3px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  pointer-events: auto;
+}
+
+.fnav-brand img,
+.fnav-icon {
+  display: block;
+}
+
+.fnav-icon {
+  line-height: 0;
+}
+
+.fnav-link {
+  gap: 8px;
+  padding: 0 14px;
+  border-radius: 9999px;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.fnav-link[aria-current="page"] {
+  background: #0b63c5;
+  color: #fff;
+}
+
+.fnav-brand:hover,
+.fnav-link:hover {
+  border-color: #93c5fd;
+  color: #fff;
+}
+
+.fnav-brand:focus-visible,
+.fnav-link:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 1px;
+}
+
+@media (min-width: 881px) {
+  .fnav-brand img {
+    width: 148px;
+    height: auto;
+  }
+}
+
+@media (max-width: 880px) {
+  .fnav {
+    --fnav-gap: 6px;
+    top: 12px;
+    right: 12px;
+    max-width: calc(100% - 408px);
+  }
+
+  .fnav .fnav-label {
+    display: none;
+  }
+
+  .fnav-brand {
+    padding: 5px;
+  }
+
+  .fnav-link {
+    width: 44px;
+    padding: 0;
+  }
+
+  /* Clerk renders its sign-in button with inline padding. */
+  .fnav .fnav-btn:not(.fnav-link) {
+    padding: 9px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .fnav {
+    /* The planner moves below the nav. Reserve the top-left for Leaflet zoom. */
+    max-width: calc(100% - 76px);
+  }
+}
