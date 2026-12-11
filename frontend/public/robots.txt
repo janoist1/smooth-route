@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /training
+Disallow: /settings
+
+Sitemap: https://simaut.hu/sitemap.xml
