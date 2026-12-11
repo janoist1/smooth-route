@@ -25,7 +25,7 @@ the dashboards (owner checklist below). Nothing here knows who is calling.
 | Unexpected exception text in errors | masked (`Unexpected error.`, logged server-side) | shown |
 | `job` / `activeJob` | `PublicJob`: state, progress, generic message and timestamps; no stored diagnostics | full `Job`, including message/error/result |
 | CORS | `ALLOWED_ORIGINS`, no credentials, GET/POST/OPTIONS; request headers `Content-Type`, `Authorization`, `X-Research-Access` | any `localhost`/`127.0.0.1` port |
-| Magyar Közút quality | only with a valid research-access code ([below](#research-access-codes)) | same |
+| Magyar Közút quality | only with a valid research-access code or a signed-in admin ([below](#research-access-codes)) | same |
 
 Wiring: `backend/app/main.py`; security headers on every response:
 `backend/app/core/security_headers.py`; frontend headers: `frontend/vercel.json`.
@@ -204,7 +204,14 @@ reach only participants the owner invites by hand:
   `localStorage` (`history.replaceState`, so it leaves the address bar and
   history). The frontend sends it as
   `X-Research-Access` on every API call, shows "Kutatási mód" with a
-  "Kilépés" button that clears it.
+  "Kilépés" button that clears it. It asks `researchAccess` once per page
+  load: a rejected (unknown / revoked) code is dropped and the badge says
+  "A kutatási kód már nem érvényes" instead of claiming research mode.
+- **Admins:** a signed-in admin (verified Clerk Bearer token, `ADMIN_USER_IDS`
+  on the public deploy) gets Közút quality without a code
+  (`app/graphql/context.py`). Only a real token counts: `AUTH_MODE=disabled`
+  alone does not switch it on. Requests with an `Authorization` header are
+  `Cache-Control: private, no-store` like coded ones.
 - **API** (`app/core/research_access_middleware.py`): validates the header
   (shape check, then a hash lookup cached 60 s per instance; DB errors fail
   closed and are logged as `research-access lookup failed`, e.g. a read-only

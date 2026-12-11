@@ -72,7 +72,36 @@ async def _call(fn, *args):
 
 
 @strawberry.type
+class ResearchAccessStatus:
+    """This request's research access (Magyar Közút data), for the client's
+    "Kutatási mód" badge. No secrets: only the caller's own state."""
+    # Közút-based quality is served to this request.
+    active: bool
+    # "code" (a valid personal code), "admin" (signed-in admin), "public"
+    # (global KOZUT_PUBLIC override) or null.
+    source: Optional[str]
+    # A code was sent but is unknown or revoked: the client should drop it.
+    code_rejected: bool
+
+
+@strawberry.type
 class ResearchAdminQuery:
+    @strawberry.field
+    def research_access(self, info: strawberry.Info) -> ResearchAccessStatus:
+        """Does this request get the research data, and why (anonymous)."""
+        from app.core.config import settings
+        from app.graphql.context import RESEARCH_STATUS_KEY, ResearchStatus
+
+        status = info.context.get(RESEARCH_STATUS_KEY) if isinstance(info.context, dict) else None
+        if not isinstance(status, ResearchStatus):
+            status = ResearchStatus(code_sent=False, code_valid=False, admin=False)
+        source = ("code" if status.code_valid else "admin" if status.admin
+                  else "public" if settings.KOZUT_PUBLIC else None)
+        return ResearchAccessStatus(
+            active=source is not None, source=source,
+            code_rejected=status.code_sent and not status.code_valid,
+        )
+
     @strawberry.field(permission_classes=[IsAdmin])
     async def research_participants(self) -> list[ResearchParticipant]:
         """Invited research participants, active first (admin only)."""

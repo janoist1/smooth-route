@@ -96,7 +96,9 @@ class ResearchAccessMiddleware:
         code = _header(scope, _HEADER)
         if scope.get("method") == "OPTIONS":
             code = None  # CORS preflight: no body, nothing to gate
-        coded = bool(code)
+        # A signed-in caller may get research data too (admins, see
+        # app.graphql.context): never let a shared cache keep that answer.
+        coded = bool(code) or bool(_header(scope, b"authorization"))
 
         async def send_marked(message: Message) -> None:
             if message["type"] == "http.response.start":
