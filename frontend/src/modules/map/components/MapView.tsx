@@ -403,8 +403,11 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
         />
       )}
 
-      {/* Nothing to draw here: say so instead of showing a bare map. */}
-      {layers.segments && !loading && !segmentsLoading && (segmentsError || segmentsEmpty) && (
+      {/* Nothing to draw here: say so instead of showing a bare map. With the
+          Közút layer on, the map is not bare (its lines cover the area), so
+          "no measured road" would be misleading: only errors are shown then. */}
+      {layers.segments && !loading && !segmentsLoading
+        && (segmentsError || (segmentsEmpty && !(canViewKozut && showKozut))) && (
         <div className="map-notice" role="status">
           {segmentsError
             ? 'Az útszakaszok betöltése nem sikerült.'
