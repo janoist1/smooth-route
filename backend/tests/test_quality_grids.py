@@ -68,7 +68,7 @@ def test_kozut_grid_resolver_grades_cells(monkeypatch):
     assert db.closed
 
 
-def test_kozut_grid_is_empty_at_segment_zoom_and_admin_only(monkeypatch):
+def test_kozut_grid_is_empty_at_segment_zoom_and_research_only(monkeypatch):
     monkeypatch.setattr(kozut, "get_db_session", lambda: pytest.fail("no DB at segment zoom"))
     result = schema.execute_sync("{ kozutGrid(bbox: [19.0, 47.45, 19.1, 47.5], zoom: 13) }",
                                  context_value={"identity": _ADMIN})
@@ -76,8 +76,12 @@ def test_kozut_grid_is_empty_at_segment_zoom_and_admin_only(monkeypatch):
     denied = schema.execute_sync(f"{{ kozutGrid(bbox: {_BBOX}, zoom: 9) }}", context_value={"identity": None})
     assert denied.errors[0].extensions["code"] == "FORBIDDEN"
     monkeypatch.setattr(settings, "PUBLIC_READ_ONLY", True)
-    absent = read_schema.execute_sync(f"{{ kozutGrid(bbox: {_BBOX}, zoom: 9) }}", context_value={"identity": _ADMIN})
-    assert "Cannot query field 'kozutGrid'" in absent.errors[0].message
+    # Public deploy: an identity alone is not enough, research access is.
+    denied = read_schema.execute_sync(f"{{ kozutGrid(bbox: {_BBOX}, zoom: 9) }}", context_value={"identity": _ADMIN})
+    assert denied.errors[0].extensions["code"] == "FORBIDDEN"
+    served = read_schema.execute_sync("{ kozutGrid(bbox: [19.0, 47.45, 19.1, 47.5], zoom: 13) }",
+                                      context_value={"identity": None, "research_access": True})
+    assert served.errors is None and served.data["kozutGrid"]["cells"] == []
 
 
 def test_kozut_grid_respects_viewport_limits():

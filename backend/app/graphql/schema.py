@@ -48,6 +48,7 @@ PublicQuery = create_type("Query", [
         "me", "point", "points", "roadQualityGrid", "roadSegments",
         "routeQuality", "segmentFrames", "routeAlternatives", "routingProvider",
         "researchParticipants", "researchAccessHealth", "researchAccess",
+        "kozutSegments", "kozutGrid",
     )
 ] + get_object_definition(PublicJobQuery, strict=True).fields)
 # The public deploy is read-only except for one admin feature: managing

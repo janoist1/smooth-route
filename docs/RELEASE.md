@@ -31,8 +31,11 @@ that the web role can read it.
 
 > **Warning: bare `publish.py` hides the Közút data.** Every publish from now
 > on must use `--with-kozut` (the steps table below already does). Without it
-> the Közút columns go to Neon as NULL: participants' codes stay valid but
-> they see model data only.
+> the Közút columns go to Neon as NULL and the national Közút layer
+> (`kozut.layer`, `kozut.meres_cells`) is emptied: participants' codes stay
+> valid but they see model data only. `--with-kozut` streams the layer
+> (~356k rows, ~80 MB on Neon) with COPY; rebuild it first with
+> `scripts/load_kozut.py --derived-only` when kozut.meres changed.
 
 **Read-only role.** Export `READONLY_DB_ROLES=<role>` (the user in Vercel's
 backend `DATABASE_URL`; comma-separated if several; default `web_ro`) before

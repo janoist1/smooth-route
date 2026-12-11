@@ -10,6 +10,7 @@ import type { Bounds, RoadSegment } from '../segments/types'
 import { isNarrowScreen } from '../screen'
 import PointDetailCard from './PointDetailCard'
 import { useViewer } from '../../auth'
+import { useResearchAccess } from '../../research'
 import SegmentDetailCard from './SegmentDetailCard'
 import SegmentLayer from './SegmentLayer'
 import { KozutLayer, KozutLayerToggle } from './KozutLayer'
@@ -168,7 +169,10 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     selectSegment,
   } = useRoadSegments()
   const { isAdmin, viewer } = useViewer()
-  const canViewKozut = isAdmin && viewer?.canViewKozut === true
+  // The national Közút layer: research participants (valid code) and admins
+  // (signed in live; any admin on the local full backend).
+  const research = useResearchAccess()
+  const canViewKozut = research?.active === true || (isAdmin && viewer?.canViewKozut === true)
   // Optional overlays + the layers popover, remembered per browser.
   const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(loadLayerPrefs)
   const updateLayerPrefs = (patch: Partial<LayerPrefs>) => setLayerPrefs(prev => {

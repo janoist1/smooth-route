@@ -5,7 +5,7 @@ the job stream. The tables below are checked against the schema objects by
 `backend/scripts/check_api_docs.py` (fields, access, read-only flag, and
 `schema.graphql` freshness) — change a resolver, then update its row.
 
-## Two schemas, four access levels
+## Two schemas, five access levels
 
 `app/graphql/schema.py` builds two schemas from the same resolvers:
 
@@ -14,7 +14,7 @@ the job stream. The tables below are checked against the schema objects by
   explicit `PublicQuery` allow-list: `me`, `point`, `points`, `roadQualityGrid`,
   `roadSegments`, `routeQuality`, `segmentFrames`, `job`, `activeJob`,
   `routeAlternatives`, `routingProvider`, `researchParticipants`,
-  `researchAccessHealth`, `researchAccess` (the "RO" =
+  `researchAccessHealth`, `researchAccess`, `kozutSegments`, `kozutGrid` (the "RO" =
   yes rows only). Existing resolvers and permissions are reused except `job` /
   `activeJob`, which return a sanitized `PublicJob` status instead of the full
   schema's `Job`. The only mutations are the two research-participant admin
@@ -32,6 +32,7 @@ Access (`app/graphql/permissions.py`):
 | `signed-in` | `IsAuthenticated` — any identity |
 | `signed-in*` | `IsAuthenticatedUnlessPublicRead` — signed in on the full backend, anonymous on the read-only deploy |
 | `admin` | `IsAdmin` — admin identity required; full schema only, except the research-participant rows (RO = yes) |
+| `research` | `HasResearchAccess` — Magyar Közút data: a valid research-access code or a signed-in admin (any admin on the full backend) |
 
 Request limits (`app/graphql/limits.py`, both schemas): depth ≤ 8, aliases
 ≤ 10, ≤ 2000 tokens, ≤ 10 000 expanded selections across operations; cycles
@@ -55,8 +56,8 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `points` | anonymous | yes | frames for the map; `bbox` + `limit` ≤ 20 000, without `bbox` ≤ 1 000 |
 | `roadQualityGrid` | anonymous | yes | zoomed-out overview: average RQI per grid cell, JSON `{cell, cells: [[swLat, swLng, avgRqi]]}` |
 | `roadSegments` | anonymous | yes | road segments with quality in a viewport ([segment layer](#road-segment-layer)) |
-| `kozutSegments` | admin | no | Magyar Közút pavement measurements in a viewport ([measurement layer](#magyar-kozút-measurements)) |
-| `kozutGrid` | admin | no | zoomed-out Magyar Közút IRI per grid cell, JSON `{cell, cells: [[swLat, swLng, grade, iri]]}` ([measurement layer](#magyar-kozút-measurements)) |
+| `kozutSegments` | research | yes | Magyar Közút pavement measurements in a viewport ([measurement layer](#magyar-kozút-measurements)) |
+| `kozutGrid` | research | yes | zoomed-out Magyar Közút IRI per grid cell, JSON `{cell, cells: [[swLat, swLng, grade, iri]]}` ([measurement layer](#magyar-kozút-measurements)) |
 | `routeQuality` | anonymous | yes | quality summary of a path from the stored segments |
 | `segmentFrames` | anonymous | yes | the frames a segment was aggregated from |
 | `getRoute` | signed-in* | no | one driving route from the selected provider; full-schema API consumers only |
@@ -458,28 +459,32 @@ participant id and name, never the code).
 ## Magyar Közút measurements
 
 `kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!` reads the
-local `kozut.meres` table for admins. It is absent from the public schema, and
-`me.canViewKozut` is false in read-only mode even for admins. Local single-user
-mode (`AUTH_MODE=disabled`) uses the same admin access.
+compact national layer `kozut.layer` (Alembic `0017`, ~356k measured 100 m
+sections, geometry simplified by ~2 m), built locally from `kozut.meres` by
+`scripts/load_kozut.py` and copied to Neon by `publish.py --with-kozut`.
+Access `research` (`HasResearchAccess`): a valid research-access code or a
+signed-in admin's verified token; on the full (local) backend any admin
+identity, including `AUTH_MODE=disabled`. Others get `FORBIDDEN`.
+`me.canViewKozut` follows the same rule.
 
 The viewport uses `roadSegments` limits and bbox order. Below zoom 13 the
-query returns `[]`. It returns up to 5,000 sections in region and record order
+query returns `[]`. It returns up to 5,000 sections in source order
 with a simplified WGS84 GeoJSON line geometry (`geojson`).
 `id` is `<region>:<rid>`. `roadNumber` is text, `iri` is in mm/m, and
 `rutMm` is in millimetres. Missing measurements are null.
-`measuredOn` is the latest valid Roadmaster or RST date (ISO day, or null).
+`measuredOn` is the later of the Roadmaster and RST dates (ISO day, or null when invalid).
 `iriGrade` is the canonical palette level for IRI, using the inclusive
 cut-points in `backend/config/kozut_iri_cutpoints.json`. The source is Magyar
 Közút Nonprofit Zrt.
 
 `kozutGrid(bbox: [Float!]!, zoom: Int!): JSON` is the zoomed-out companion
-(admin, full backend only, same viewport limits). Below zoom 13 it returns
+(same `research` access, both schemas, same viewport limits). Below zoom 13 it returns
 `{cell, cells: [[swLat, swLng, grade, iri]]}` with the `roadQualityGrid` cell
 size for the zoom: `iri` is the section-length-weighted IRI (mm/m) of the
 sections whose midpoint lies in the cell, and `grade` its level by the same
 cut-points. At zoom 13 and above it returns no cells. It reads
 `kozut.meres_cells` (Alembic `0014`): zoom-12 cells precomputed by
-`scripts/load_kozut.py` (or `load_kozut.py --cells-only`). Every coarser
+`scripts/load_kozut.py` (or `load_kozut.py --derived-only`, which also rebuilds `kozut.layer`). Every coarser
 zoom's cell is an exact union of them, so the query only regroups.
 
 ## Routes (`getRoute`, `routeAlternatives`)

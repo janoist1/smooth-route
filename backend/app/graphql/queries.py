@@ -16,7 +16,7 @@ from app.services.segment_aggregation import frame_usable
 from .types import Point, Job, TrainingStats, TrainingPointsResponse, FilterMode, Setting, RqiModelInfo, RoadSegment, RouteQuality
 
 from app.graphql.resolver_helpers import get_db_session, image_filename_from_url as get_filename
-from app.graphql.permissions import IsAdmin, IsAuthenticatedUnlessPublicRead
+from app.graphql.permissions import IsAdmin, IsAuthenticatedUnlessPublicRead, research_layer_allowed
 
 @strawberry.type
 class RouteStep:
@@ -208,7 +208,7 @@ class Query:
             return None
         return Viewer(
             clerk_id=identity.clerk_id, email=identity.email, role=identity.role,
-            can_view_kozut=identity.is_admin and not settings.PUBLIC_READ_ONLY,
+            can_view_kozut=research_layer_allowed(identity),
         )
 
     @strawberry.field

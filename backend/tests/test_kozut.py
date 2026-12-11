@@ -5,6 +5,7 @@ import pytest
 
 from app.core.auth import Identity, resolve_identity
 from app.core.config import settings
+from app.core.kozut_access import RESEARCH_STATE_KEY
 from app.core.rqi_scale import SCALE
 from app.graphql import kozut
 from app.graphql.schema import read_schema, schema
@@ -29,18 +30,22 @@ def forbid_db(monkeypatch):
 
 
 @pytest.mark.parametrize("identity", [None, _USER])
-def test_kozut_requires_admin(identity):
+def test_kozut_requires_research_access(identity):
     result = schema.execute_sync(_QUERY, context_value={"identity": identity})
     assert result.errors[0].extensions["code"] == "FORBIDDEN"
 
 
-def test_kozut_excluded_from_read_only_and_denied_on_full_schema(monkeypatch):
+@pytest.mark.parametrize("identity", [None, _USER, _ADMIN])
+def test_public_deploy_serves_kozut_only_with_research_access(monkeypatch, identity):
+    # Live: the admin flag comes from a verified token (AuthGraphQL puts it in
+    # research_access); an identity alone is not enough.
     monkeypatch.setattr(settings, "PUBLIC_READ_ONLY", True)
-    context = {"identity": _ADMIN}
-    assert "Cannot query field 'kozutSegments'" in read_schema.execute_sync(
-        _QUERY, context_value=context,
-    ).errors[0].message
-    assert schema.execute_sync(_QUERY, context_value=context).errors[0].extensions["code"] == "FORBIDDEN"
+    low = _QUERY.replace("zoom: 15", "zoom: 12")
+    denied = read_schema.execute_sync(low, context_value={"identity": identity})
+    assert denied.errors[0].extensions["code"] == "FORBIDDEN"
+    granted = read_schema.execute_sync(
+        low, context_value={"identity": identity, RESEARCH_STATE_KEY: True})
+    assert granted.errors is None and granted.data == {"kozutSegments": []}
 
 
 def test_kozut_capability_for_admin_and_local_dev(monkeypatch):
@@ -54,6 +59,9 @@ def test_kozut_capability_for_admin_and_local_dev(monkeypatch):
     monkeypatch.setattr(settings, "PUBLIC_READ_ONLY", True)
     result = read_schema.execute_sync(query, context_value={"identity": _ADMIN})
     assert result.data == {"me": {"canViewKozut": False}}
+    result = read_schema.execute_sync(
+        query, context_value={"identity": _ADMIN, RESEARCH_STATE_KEY: True})
+    assert result.data == {"me": {"canViewKozut": True}}
 
 
 def test_kozut_low_zoom_skips_db():
@@ -101,17 +109,17 @@ def test_iri_uses_canonical_palette(iri, key):
 
 def test_kozut_reads_simplified_viewport_and_maps_measurements(monkeypatch):
     rows = [
-        SimpleNamespace(region="Regio1", rid=7, kszam="M0", irij=1.5, nyvertj=0.00956,
-                        roadev="20241110", rstev=20240821, geojson=json.dumps(_GEOMETRY)),
-        SimpleNamespace(region="Regio2", rid=7, kszam="12", irij=-1, nyvertj=-0.001,
-                        roadev="", rstev=20231110, geojson=json.dumps(_GEOMETRY)),
+        SimpleNamespace(section="Regio1:7", road_number="M0", iri=1.5, rut_m=0.00956,
+                        measured="20241110", geojson=json.dumps(_GEOMETRY)),
+        SimpleNamespace(section="Regio2:7", road_number="12", iri=-1, rut_m=-0.001,
+                        measured="20231110", geojson=json.dumps(_GEOMETRY)),
     ]
 
     class FakeSession:
         closed = False
 
         def execute(self, stmt, params):
-            assert "FROM kozut.meres" in str(stmt)
+            assert "FROM kozut.layer" in str(stmt)
             assert "geom && ST_MakeEnvelope" in str(stmt)
             assert "ST_Simplify(geom, :tol, true)" in str(stmt)
             assert params == {
