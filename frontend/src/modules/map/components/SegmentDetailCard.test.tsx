@@ -6,6 +6,12 @@ import { RQI_LEVELS, fromSeverity as sv } from '../../ui'
 import SegmentDetailCard from './SegmentDetailCard'
 import { formatScore } from '../segments/labels'
 import type { RoadSegment } from '../segments/types'
+import { getStreetViewEmbedKey } from '../streetViewEmbed'
+
+vi.mock('../streetViewEmbed', async importOriginal => ({
+  ...await importOriginal<typeof import('../streetViewEmbed')>(),
+  getStreetViewEmbedKey: vi.fn(),
+}))
 
 const segment = (over: Partial<RoadSegment> = {}): RoadSegment => ({
   id: 'seg-1',
@@ -41,7 +47,10 @@ describe('SegmentDetailCard', () => {
     vi.setSystemTime(new Date(2026, 10, 18))
   })
   afterAll(() => vi.useRealTimers())
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.mocked(getStreetViewEmbedKey).mockReset()
+  })
 
   it('shows the road name, type and length', () => {
     renderCard()
@@ -165,7 +174,7 @@ describe('SegmentDetailCard', () => {
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
-  it('links to Street View at the middle of the segment, looking along it', () => {
+  it('links to the midpoint along the segment without embedding when the key is unset', () => {
     renderCard()
     const link = screen.getByRole('link', { name: /Street View/ })
     expect(link).toHaveAttribute(
@@ -174,6 +183,26 @@ describe('SegmentDetailCard', () => {
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(screen.queryByTitle('Street View előnézet')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Másik irány' })).not.toBeInTheDocument()
+  })
+
+  it('shows a lazy Street View preview with a direction toggle when the key is set', () => {
+    vi.mocked(getStreetViewEmbedKey).mockReturnValue('test-key')
+    renderCard()
+
+    const preview = screen.getByTitle('Street View előnézet')
+    const flip = screen.getByRole('button', { name: 'Másik irány' })
+    expect(screen.getByRole('link', { name: 'Megnyitás Street View-ban' })).toBeInTheDocument()
+    expect(preview).toHaveAttribute('loading', 'lazy')
+    expect(preview).toHaveAttribute('allowfullscreen')
+    expect(preview).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
+    const base = 'https://www.google.com/maps/embed/v1/streetview?key=test-key&location=47.500500,19.040000'
+    expect(preview).toHaveAttribute('src', `${base}&heading=0&pitch=0&fov=90`)
+    fireEvent.click(flip)
+    expect(preview).toHaveAttribute('src', `${base}&heading=180&pitch=0&fov=90`)
+    fireEvent.click(flip)
+    expect(preview).toHaveAttribute('src', `${base}&heading=0&pitch=0&fov=90`)
   })
 
   it('handles an unrated segment', () => {

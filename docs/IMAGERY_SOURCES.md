@@ -12,6 +12,13 @@ The long-term source is **our own standardized capture plus volunteer drivers**
 is published only as county totals; section-level data needs a request
 ([details](#official-road-condition-data-magyar-közút)).
 
+The map card and Közút popup can embed Google's Street View player via the Maps
+Embed API. Google displays the imagery directly and we store none of it from the
+preview. Embed requests are free and do not consume our Street View collection
+quota. Set `VITE_GOOGLE_MAPS_EMBED_KEY` to a separate browser key restricted to
+Maps Embed API and `simaut.hu` HTTP referrers. Keep the backend
+`GOOGLE_MAPS_API_KEY` on the server. [Google Maps Embed API usage and billing](https://developers.google.com/maps/documentation/embed/usage-and-billing) · [Google's Embed API key restrictions](https://developers.google.com/maps/api-security-best-practices#restrict-apikey-maps-embed)
+
 ## Why a second source
 
 Every training and scored frame today is Google Street View. **Verified
