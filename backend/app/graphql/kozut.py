@@ -1,18 +1,21 @@
-"""Admin map query for the official Magyar Közút pavement measurements."""
+"""Map queries for the official Magyar Közút pavement measurements.
+
+Research access only (a valid personal code or a signed-in admin); served on
+the public deploy too, from the compact national layer (kozut.layer) and the
+precomputed grid cells (kozut.meres_cells).
+"""
 from datetime import date
 import json
 from math import isfinite
 from pathlib import Path
 
-from graphql import GraphQLError
 from sqlalchemy import text
 import strawberry
 from strawberry.scalars import JSON
 
-from app.core.config import settings
 from app.core.rqi_scale import RqiLevel, SCALE
 from app.graphql.limits import validate_viewport
-from app.graphql.permissions import IsAdmin
+from app.graphql.permissions import HasResearchAccess
 from app.graphql.resolver_helpers import get_db_session
 from app.services.map_aggregation import grid_cell_size_for_zoom
 from app.services.segment_read import (
@@ -68,7 +71,7 @@ class KozutSegment:
 
 @strawberry.type
 class KozutQuery:
-    @strawberry.field(permission_classes=[IsAdmin])
+    @strawberry.field(permission_classes=[HasResearchAccess])
     def kozut_grid(self, bbox: list[float], zoom: int) -> JSON:
         """Zoomed-out official measurements: `{cell, cells: [[swLat, swLng, grade, iri]]}`.
 
@@ -76,9 +79,6 @@ class KozutQuery:
         graded with the IRI cut-points. Precomputed by load_kozut.py; returns
         no cells at or above the segment zoom (kozutSegments serves those).
         """
-        if settings.PUBLIC_READ_ONLY:
-            raise GraphQLError("kozutGrid is unavailable in read-only mode",
-                               extensions={"code": "FORBIDDEN"})
         from app.services.quality_grids import KOZUT_CELL_BASE_ZOOM, kozut_grid
 
         zoom, bounds = validate_viewport(zoom, bbox, require_bbox=True)
@@ -97,12 +97,9 @@ class KozutQuery:
                 cells.append([round(sw_lat, 6), round(sw_lng, 6), level.value, round(iri, 2)])
         return JSON({"cell": cell, "cells": cells})
 
-    @strawberry.field(permission_classes=[IsAdmin])
+    @strawberry.field(permission_classes=[HasResearchAccess])
     def kozut_segments(self, bbox: list[float], zoom: int) -> list[KozutSegment]:
-        """Official pavement measurements in the viewport, full backend only."""
-        if settings.PUBLIC_READ_ONLY:
-            raise GraphQLError("kozutSegments is unavailable in read-only mode",
-                               extensions={"code": "FORBIDDEN"})
+        """Official pavement measurements (100 m sections) in the viewport."""
 
         zoom, bounds = validate_viewport(zoom, bbox, require_bbox=True)
         if bounds is None or not should_serve_segments(zoom):
@@ -114,12 +111,11 @@ class KozutQuery:
         db = get_db_session()
         try:
             rows = db.execute(text(f"""
-                SELECT region, rid, kszam, irij, nyvertj, rstev, roadev,
+                SELECT section, road_number, iri, rut_m, measured,
                        ST_AsGeoJSON({geom}, 6) AS geojson
-                FROM kozut.meres
+                FROM kozut.layer
                 WHERE geom && ST_MakeEnvelope(:west, :south, :east, :north, 4326)
-                  AND NOT ST_IsEmpty(geom)
-                ORDER BY region, rid
+                ORDER BY id
                 LIMIT :limit
             """), {
                 "west": min_lng, "south": min_lat, "east": max_lng, "north": max_lat,
@@ -130,17 +126,16 @@ class KozutQuery:
 
         segments = []
         for row in rows:
-            iri = _measurement(row.irij)
+            iri = _measurement(row.iri)
             level = iri_level(iri)
-            rut = _measurement(row.nyvertj)
-            dates = (_parse_date(row.roadev), _parse_date(row.rstev))
+            rut = _measurement(row.rut_m)
             segments.append(KozutSegment(
-                id=strawberry.ID(f"{row.region}:{row.rid}"),
-                road_number=str(row.kszam),
+                id=strawberry.ID(row.section),
+                road_number=str(row.road_number),
                 iri=iri,
                 iri_grade=level.value if level is not None else None,
                 rut_mm=rut * 1000 if rut is not None else None,
-                measured_on=max((value for value in dates if value is not None), default=None),
+                measured_on=_parse_date(row.measured),
                 geojson=JSON(json.loads(row.geojson)),
             ))
         return segments

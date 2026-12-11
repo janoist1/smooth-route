@@ -25,7 +25,7 @@ the dashboards (owner checklist below). Nothing here knows who is calling.
 | Unexpected exception text in errors | masked (`Unexpected error.`, logged server-side) | shown |
 | `job` / `activeJob` | `PublicJob`: state, progress, generic message and timestamps; no stored diagnostics | full `Job`, including message/error/result |
 | CORS | `ALLOWED_ORIGINS`, no credentials, GET/POST/OPTIONS; request headers `Content-Type`, `Authorization`, `X-Research-Access` | any `localhost`/`127.0.0.1` port |
-| Magyar Közút quality | only with a valid research-access code or a signed-in admin ([below](#research-access-codes)) | same |
+| Magyar Közút quality + national Közút layer (`kozutSegments`, `kozutGrid`) | only with a valid research-access code or a signed-in admin ([below](#research-access-codes)) | same (any admin locally) |
 
 Wiring: `backend/app/main.py`; security headers on every response:
 `backend/app/core/security_headers.py`; frontend headers: `frontend/vercel.json`.
@@ -233,6 +233,10 @@ reach only participants the owner invites by hand:
   validated it shortly before keeps honouring it for up to 60 s (lookup cache
   TTL). Redeploy the backend for an instant cut-off. A leaked code → revoke it
   and issue a new one.
+- **National layer:** `kozutSegments` / `kozutGrid` serve the whole Közút
+  network (`kozut.layer`, `kozut.meres_cells`, copied to Neon only by
+  `publish.py --with-kozut`; a bare publish empties them) under the same rule
+  (`HasResearchAccess`). The web role reads them via migration `0017`'s grants.
 - **Global override:** `KOZUT_PUBLIC=1` serves Közút quality to everyone.
   Keep it off until Magyar Közút's written OK.
 - **Local dev** runs with `AUTH_MODE=disabled` (everyone is admin, raw Közút

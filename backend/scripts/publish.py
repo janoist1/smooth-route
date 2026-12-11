@@ -36,6 +36,12 @@ After rebuilding, apply_kozut.py fills the five per-segment Közút columns.
 The source measurements in kozut.meres are never copied. Közút columns are
 published only with --with-kozut; without it they go as NULL.
 
+--with-kozut also full-replaces the national Közút layer the public site
+serves to research participants and admins: kozut.layer (the compact 100 m
+sections, ~360k rows) and kozut.meres_cells (zoomed-out grid), both rebuilt
+locally by scripts/load_kozut.py. They are streamed with COPY in the same
+transaction. Without --with-kozut both are emptied on the target.
+
 The replace uses DELETE, not TRUNCATE: TRUNCATE holds an ACCESS EXCLUSIVE lock
 until commit, so every live read on the public site would hang for the whole
 upload. With DELETE, readers keep seeing the old rows until the commit.
@@ -133,6 +139,48 @@ BATCH = 2000
 
 # Tables publish.py full-replaces, in this order, inside one transaction.
 REPLACED_TABLES = (StreetViewImage.__tablename__, RoadSegment.__tablename__)
+
+
+# The national Közút layer (research access only), copied with --with-kozut
+# and emptied without it. Column lists are explicit: the target is migrated
+# to the same revision first, so the shapes match.
+KOZUT_TABLES = {
+    "kozut.layer": ("section", "road_number", "iri", "rut_m", "measured", "geom"),
+    "kozut.meres_cells": ("i", "j", "iri_len", "len_m"),
+}
+
+
+def kozut_counts(engine) -> dict[str, int]:
+    with engine.connect() as conn:
+        return {t: int(conn.execute(text(f"SELECT count(*) FROM {t}")).scalar() or 0)
+                for t in KOZUT_TABLES}
+
+
+def replace_kozut_tables(src_engine, conn, with_kozut: bool) -> dict[str, int]:
+    """Empty the target's Közút layer tables; with --with-kozut stream the
+    local rows in with COPY (inside the caller's transaction)."""
+    import tempfile
+
+    copied: dict[str, int] = {}
+    tgt_cursor = conn.connection.cursor()
+    for table, columns in KOZUT_TABLES.items():
+        conn.execute(text(f"DELETE FROM {table}"))
+        if not with_kozut:
+            copied[table] = 0
+            continue
+        cols = ", ".join(columns)
+        with tempfile.SpooledTemporaryFile(max_size=64 * 1024 * 1024, mode="w+b") as buf:
+            raw = src_engine.raw_connection()
+            try:
+                raw.cursor().copy_expert(f"COPY (SELECT {cols} FROM {table}) TO STDOUT", buf)
+            finally:
+                raw.close()
+            buf.seek(0)
+            tgt_cursor.copy_expert(f"COPY {table} ({cols}) FROM STDIN", buf)
+        copied[table] = int(conn.execute(text(f"SELECT count(*) FROM {table}")).scalar() or 0)
+    if with_kozut and "kozut.layer" in copied:
+        conn.execute(text("ANALYZE kozut.layer"))
+    return copied
 
 
 def replace_statements() -> list[str]:
@@ -250,6 +298,14 @@ def main() -> None:
     print("Közút columns: " + ("PUBLISHED (--with-kozut / PUBLISH_KOZUT=1)" if with_kozut
                                else "withheld (published as NULL; opt in with --with-kozut)"))
     print("research-access codes: untouched on the target (managed per environment)")
+    if with_kozut:
+        local_kozut = kozut_counts(src_engine)
+        print("national Közút layer: " + ", ".join(f"{t}={n:,}" for t, n in local_kozut.items()))
+        if not local_kozut["kozut.layer"]:
+            sys.exit("--with-kozut but the local kozut.layer is empty: run "
+                     "scripts/load_kozut.py --derived-only first; nothing was published.")
+    else:
+        print("national Közút layer: emptied on the target (opt in with --with-kozut)")
 
     # Never ship a credential (e.g. a Street View Static URL with ?key= in a
     # local image_url). image_url is already dropped; this guards every column.
@@ -285,7 +341,9 @@ def main() -> None:
             conn.execute(StreetViewImage.__table__.insert(), payload[i : i + BATCH])
         for i in range(0, len(segments), BATCH):
             conn.execute(RoadSegment.__table__.insert(), segments[i : i + BATCH])
+        kozut_copied = replace_kozut_tables(src_engine, conn, with_kozut)
 
+    print("Közút layer on target: " + ", ".join(f"{t}={n:,}" for t, n in kozut_copied.items()))
     print(f"published {len(payload)} rows (image_url dropped; location derived from lat/lon), "
           f"{len(segments)} road segments")
 

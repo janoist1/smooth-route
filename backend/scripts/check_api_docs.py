@@ -10,7 +10,7 @@ and this script compares those rows with the Strawberry schema objects:
 - a schema field missing from the doc, or a doc row for a field that no longer
   exists, or a field listed twice;
 - an access level that differs from the resolver's permission class
-  (anonymous / signed-in / signed-in* / admin; `signed-in*` = anonymous on the
+  (anonymous / signed-in / signed-in* / admin / research; `signed-in*` = anonymous on the
   public read-only deploy);
 - a wrong "public" flag (served by the read-only schema or not);
 - a stale schema.graphql (repo root; `--write-sdl` regenerates it).
@@ -35,6 +35,7 @@ ACCESS_BY_PERMISSION = {
     ("IsAuthenticated",): "signed-in",
     ("IsAuthenticatedUnlessPublicRead",): "signed-in*",
     ("IsAdmin",): "admin",
+    ("HasResearchAccess",): "research",
 }
 ROW_RE = re.compile(r"^\|\s*`(\w+)`\s*\|\s*([\w*-]+)\s*\|\s*(yes|no)\s*\|")
 

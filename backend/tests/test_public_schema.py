@@ -16,12 +16,13 @@ PUBLIC_QUERY_FIELDS = {
     "segmentFrames", "job", "activeJob", "routeAlternatives", "routingProvider",
     "researchParticipants", "researchAccessHealth",  # IsAdmin: research admin page
     "researchAccess",  # anonymous: own research-access state
+    "kozutSegments", "kozutGrid",  # HasResearchAccess: national Közút layer
 }
 PUBLIC_MUTATION_FIELDS = {"createResearchParticipant", "revokeResearchParticipant"}
 ADMIN_QUERY_FIELDS = {
     "config", "settings", "availableModels", "rqiModelInfo", "adminStats",
     "trainingPoints", "trainingStats", "nextTrainingPoint", "labelQueue",
-    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments", "kozutSegments", "kozutGrid",
+    "labelExamples", "pairQueue", "modelAdmin", "suspectSegments",
 }
 
 
@@ -108,8 +109,4 @@ def test_frontend_operations_respect_the_public_schema():
     }
     for name, document in operations.items():
         assert not validate(schema._schema, document), name
-        public_errors = validate(read_schema._schema, document)
-        if name in {"GetKozutSegments", "GetKozutGrid"}:
-            assert public_errors[0].message.startswith("Cannot query field 'kozut")
-        else:
-            assert not public_errors, name
+        assert not validate(read_schema._schema, document), name

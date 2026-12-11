@@ -26,6 +26,28 @@ class IsAdmin(BasePermission):
         return identity is not None and identity.is_admin
 
 
+class HasResearchAccess(BasePermission):
+    """Magyar Közút research data: a valid personal research-access code or a
+    signed-in admin (app.core.kozut_access.kozut_enabled, set per request).
+    On the full (local) backend any admin identity also passes, as before,
+    including the AUTH_MODE=disabled single user."""
+    message = "Research access required"
+    error_extensions = {"code": "FORBIDDEN"}
+
+    def has_permission(self, source: Any, info: Info, **kwargs: Any) -> bool:
+        return research_layer_allowed(info.context.get("identity"))
+
+
+def research_layer_allowed(identity: Any) -> bool:
+    from app.core.config import settings
+    from app.core.kozut_access import kozut_enabled
+
+    if kozut_enabled():
+        return True
+    return (not settings.PUBLIC_READ_ONLY and identity is not None
+            and bool(getattr(identity, "is_admin", False)))
+
+
 class IsAuthenticatedUnlessPublicRead(IsAuthenticated):
     """Require auth normally, but allow anonymous on the round-1 public
     read-only deploy (no accounts there; route planning must work for anyone).

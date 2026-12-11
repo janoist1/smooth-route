@@ -1,20 +1,10 @@
 import React, { useEffect, useState } from 'react'
-import { useQuery } from '@apollo/client/react'
 import { FlaskConical } from 'lucide-react'
-import { gql } from '../../graphql'
 import { clearResearchCode, getResearchCode } from '../storage'
 import { badgeView, type ResearchAccessStatus } from '../badgeView'
+import { useResearchAccess } from '../useResearchAccess'
 import './research.css'
 
-const RESEARCH_ACCESS = gql(`
-  query ResearchAccess {
-    researchAccess {
-      active
-      source
-      codeRejected
-    }
-  }
-`)
 
 /**
  * "Kutatási mód" pill. A participant's badge has "Kilépés", which clears the
@@ -66,8 +56,8 @@ export const ResearchModeBadgeView: React.FC<{
 }
 
 const ResearchModeBadge: React.FC = () => {
-  const { data } = useQuery(RESEARCH_ACCESS, { fetchPolicy: 'no-cache', errorPolicy: 'all' })
-  return <ResearchModeBadgeView status={data?.researchAccess} />
+  const status = useResearchAccess()
+  return <ResearchModeBadgeView status={status} />
 }
 
 export default ResearchModeBadge
