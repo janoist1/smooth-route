@@ -529,7 +529,7 @@
   }
 
   .route-planner-toggle {
-    top: 76px;
+    top: 112px; /* below the touch-sized zoom control (+ and −) */
     left: 8px;
   }
 

@@ -4,9 +4,9 @@ import { RequireAdmin } from 'modules/auth'
 import HomePage from './HomePage'
 import { ROUTES } from '../routes'
 
-// Only the map (HomePage) is in the initial bundle: anonymous visitors on a
-// phone never download the admin pages (training/review, quick-rate,
-// settings, admin stats). Each page is its own chunk, fetched on navigation.
+// Only the map (HomePage) is in the initial bundle. Other pages load on navigation.
+const AboutPage = lazy(() => import('./pages/AboutPage'))
+
 const adminPages = [
   [ROUTES.TRAINING_LIST, lazy(() => import('./pages/TrainingDashboardPage'))],
   [ROUTES.QUICK_LABEL, lazy(() => import('./pages/QuickLabelPage'))],
@@ -74,6 +74,10 @@ const Routes: React.FC = () => {
   return (
     <RouterRoutes>
       <Route path={ROUTES.HOME.path} element={<HomePage />} />
+      <Route
+        path={ROUTES.ABOUT.path}
+        element={<Suspense fallback={<PageFallback />}><AboutPage /></Suspense>}
+      />
       {adminPages.map(([route, Page]) => (
         <Route key={route.path} path={route.path} element={<AdminPage><Page /></AdminPage>} />
       ))}

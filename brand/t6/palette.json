@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "ticket": "T-122",
+  "direction": "T6 - blue information sign",
+  "date": "2026-12-03",
+  "status": "Owner's pick (T6). Proposal; the app still uses shared/rqi_scale.json colours.",
+  "colors": {
+    "sign_blue": "#0b63c5",
+    "sign_blue_dark": "#084c99",
+    "white": "#ffffff",
+    "ink": "#15202b",
+    "muted": "#5b6672",
+    "canvas": "#f5f7fa",
+    "surface": "#ffffff",
+    "border": "#dde2e8",
+    "night": "#0f1720",
+    "night_surface": "#18222d"
+  },
+  "typography": {
+    "wordmark": "Archivo 720, outlined in the SVGs",
+    "display": "Archivo",
+    "body": "Inter",
+    "license": "SIL OFL 1.1 (brand/fonts)"
+  },
+  "map_levels": {
+    "excellent": "#0f6b5c",
+    "good": "#2fae8f",
+    "fair": "#e0a400",
+    "poor": "#e8632b",
+    "very_poor": "#b3172c"
+  },
+  "map_unknown": "#848882",
+  "map_note": "Road quality is teal-green to red, never the brand blue, so a blue road is never read as a rating."
+}

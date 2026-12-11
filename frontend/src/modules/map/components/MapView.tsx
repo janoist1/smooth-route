@@ -415,21 +415,8 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
         </div>
       )}
 
-      {/* Loading Overlay */}
       {(loading || (layers.segments && segmentsLoading)) && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 20,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            background: 'rgba(0,0,0,0.7)',
-            color: 'white',
-            padding: '10px 20px',
-            borderRadius: '20px',
-            zIndex: 9999,
-            backdropFilter: 'blur(10px)',
-          }}>
+        <div className="map-notice" role="status">
           Útadatok betöltése…
         </div>
       )}

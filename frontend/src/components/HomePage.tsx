@@ -2,6 +2,7 @@ import React from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { MapView, MapLegend } from 'modules/map'
 import MainLayout from './MainLayout'
+import WelcomeCard from './WelcomeCard'
 
 const HomePage: React.FC = () => {
   const navigate = useNavigate()
@@ -30,6 +31,7 @@ const HomePage: React.FC = () => {
   return (
     <MainLayout>
       <main>
+        <WelcomeCard />
         <MapView onTrain={handleTrain} onMapMove={handleMapMove} />
       </main>
       <MapLegend />
