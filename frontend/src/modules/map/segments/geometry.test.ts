@@ -2,11 +2,13 @@ import { describe, it, expect } from 'vitest'
 import {
   bearingDeg,
   distanceToPathM,
+  geoJsonToPath,
   haversineM,
   pathBbox,
   pathBounds,
   pathLengthM,
   pathMidpoint,
+  streetViewEmbedUrl,
   streetViewUrl,
 } from './geometry'
 import type { LatLng } from './types'
@@ -62,6 +64,29 @@ describe('pathMidpoint', () => {
   })
 })
 
+describe('geoJsonToPath', () => {
+  it('converts longitude-first positions and drops altitude', () => {
+    expect(geoJsonToPath({
+      type: 'LineString', coordinates: [[19.04, 47.5, 120], [19.04, 47.501]],
+    })).toEqual([A, B])
+  })
+
+  it('uses the longest MultiLineString part by distance', () => {
+    expect(geoJsonToPath({
+      type: 'MultiLineString',
+      coordinates: [
+        [[19.04, 47.5], [19.04, 47.5001], [19.04, 47.5002]],
+        [[19.04, 47.501], [19.042, 47.501]],
+      ],
+    })).toEqual([B, C])
+  })
+
+  it('returns an empty path for empty geometry', () => {
+    expect(geoJsonToPath({ type: 'LineString', coordinates: [] })).toEqual([])
+    expect(geoJsonToPath({ type: 'MultiLineString', coordinates: [] })).toEqual([])
+  })
+})
+
 describe('bounds', () => {
   it('returns south-west and north-east corners', () => {
     expect(pathBounds([B, A, C])).toEqual([
@@ -111,4 +136,20 @@ describe('streetViewUrl', () => {
       'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.500512,19.040000&heading=93&pitch=0',
     )
   })
+})
+
+describe('streetViewEmbedUrl', () => {
+  it('encodes the key and formats the viewpoint to six decimal places', () => {
+    expect(streetViewEmbedUrl('test +&/key', 47.50051234, 19.04, 92.6)).toBe(
+      'https://www.google.com/maps/embed/v1/streetview?key=test%20%2B%26%2Fkey' +
+      '&location=47.500512,19.040000&heading=93&pitch=0&fov=90',
+    )
+  })
+
+  it.each([[-90, 270], [359.4, 359], [359.6, 0], [450.6, 91]])(
+    'rounds and normalizes heading %s to %s', (heading, expected) => {
+      const url = new URL(streetViewEmbedUrl('test-key', 47.5, 19.04, heading))
+      expect(url.searchParams.get('heading')).toBe(String(expected))
+    },
+  )
 })

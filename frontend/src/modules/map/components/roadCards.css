@@ -156,6 +156,34 @@
   font-weight: 600;
 }
 
+.street-view-preview {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.street-view-preview iframe {
+  width: 100%;
+  height: 200px; /* Minimum height supported by the Maps Embed API. */
+  border: 0;
+  border-radius: 8px;
+}
+
+.street-view-preview button {
+  padding: 6px 10px;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85em;
+}
+
+.kozut-popup .street-view-preview,
+.kozut-popup .road-link {
+  margin-top: 8px;
+}
+
 /* ---------- Route quality summary (inside the route planner) ---------- */
 
 .route-quality {

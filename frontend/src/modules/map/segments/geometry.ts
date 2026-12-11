@@ -1,4 +1,5 @@
 // Pure geometry helpers for road segments (no Leaflet import — unit-testable).
+import type { LineString, MultiLineString } from 'geojson'
 import type { Bounds, LatLng } from './types'
 
 const EARTH_RADIUS_M = 6371008.8
@@ -18,6 +19,26 @@ export const pathLengthM = (path: LatLng[]): number => {
   let total = 0
   for (let i = 1; i < path.length; i++) total += haversineM(path[i - 1], path[i])
   return total
+}
+
+const coordinatesToPath = (coordinates: LineString['coordinates']): LatLng[] =>
+  coordinates.map(([lng, lat]) => [lat, lng])
+
+/** Convert a GeoJSON line to [lat, lng], using the longest continuous part. */
+export const geoJsonToPath = (geometry: LineString | MultiLineString): LatLng[] => {
+  if (geometry.type === 'LineString') return coordinatesToPath(geometry.coordinates)
+
+  let longest: LatLng[] = []
+  let longestLength = 0
+  for (const coordinates of geometry.coordinates) {
+    const path = coordinatesToPath(coordinates)
+    const length = pathLengthM(path)
+    if (longest.length === 0 || length > longestLength) {
+      longest = path
+      longestLength = length
+    }
+  }
+  return longest
 }
 
 /** Compass bearing a → b in degrees, 0–360 (0 = north, 90 = east). */
@@ -129,3 +150,10 @@ export const distanceToPathM = (point: LatLng, path: LatLng[]): number => {
 export const streetViewUrl = (lat: number, lng: number, heading = 0): string =>
   'https://www.google.com/maps/@?api=1&map_action=pano' +
   `&viewpoint=${lat.toFixed(6)},${lng.toFixed(6)}&heading=${Math.round(heading)}&pitch=0`
+
+export const streetViewEmbedUrl = (key: string, lat: number, lng: number, heading: number): string => {
+  const roundedHeading = ((Math.round(heading) % 360) + 360) % 360
+  return 'https://www.google.com/maps/embed/v1/streetview' +
+    `?key=${encodeURIComponent(key)}&location=${lat.toFixed(6)},${lng.toFixed(6)}` +
+    `&heading=${roundedHeading}&pitch=0&fov=90`
+}

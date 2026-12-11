@@ -5,7 +5,9 @@ import type { Feature, LineString, MultiLineString } from 'geojson'
 import { RQI_UNKNOWN, rqiScoreLabelHu } from '../../ui'
 import { useKozutState, useKozutViewport } from '../hooks'
 import { KOZUT_ATTRIBUTION, kozutColor } from '../kozutStyle'
+import { geoJsonToPath, pathMidpoint, streetViewUrl } from '../segments/geometry'
 import { SEGMENT_MIN_ZOOM } from '../segments/style'
+import { createStreetViewPreview, getStreetViewEmbedKey, STREET_VIEW_LINK_LABEL } from '../streetViewEmbed'
 import type { KozutSegment } from '../types'
 import QualityGridLayer from './QualityGridLayer'
 import './roadCards.css'
@@ -15,8 +17,9 @@ const numberFormat = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 2 }
 const measurement = (value: number | null | undefined, unit: string) =>
   value == null ? RQI_UNKNOWN.label_hu : `${numberFormat.format(value)} ${unit}`
 
-function popup(segment: KozutSegment) {
+function popup({ geometry, properties: segment }: Feature<LineString | MultiLineString, KozutSegment>, embedKey?: string) {
   const content = document.createElement('div')
+  content.className = 'kozut-popup'
   const title = document.createElement('strong')
   title.textContent = `${segment.roadNumber} · útszám`
   content.append(title)
@@ -31,6 +34,19 @@ function popup(segment: KozutSegment) {
     const line = document.createElement('div')
     line.textContent = text
     content.append(line)
+  }
+
+  const midpoint = pathMidpoint(geoJsonToPath(geometry))
+  if (midpoint) {
+    if (embedKey) content.append(createStreetViewPreview(embedKey, midpoint))
+
+    const link = document.createElement('a')
+    link.className = 'road-link'
+    link.textContent = STREET_VIEW_LINK_LABEL
+    link.setAttribute('href', streetViewUrl(midpoint.lat, midpoint.lng, midpoint.heading))
+    link.setAttribute('target', '_blank')
+    link.setAttribute('rel', 'noopener noreferrer')
+    content.append(link)
   }
   return content
 }
@@ -51,6 +67,7 @@ export function KozutLayer({ interactive }: { interactive: boolean }) {
 
   useEffect(() => {
     if (segments.length === 0) return
+    const embedKey = getStreetViewEmbedKey()
     const features: Feature<LineString | MultiLineString, KozutSegment>[] = segments.map(segment => ({
       type: 'Feature',
       id: segment.id,
@@ -63,7 +80,9 @@ export function KozutLayer({ interactive }: { interactive: boolean }) {
       bubblingMouseEvents: false,
       style: feature => ({ color: kozutColor(feature?.properties.iriGrade), weight: 5 }),
       onEachFeature: (feature, line) => {
-        if (interactive) line.bindPopup(() => popup(feature.properties))
+        if (interactive) {
+          line.bindPopup(() => popup(feature, embedKey), embedKey ? { minWidth: 280, maxWidth: 280 } : undefined)
+        }
       },
     }).addTo(map)
     return () => { layer.remove() }

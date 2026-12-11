@@ -1,11 +1,12 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useViewer } from '../../auth'
 import { RQI_LEVELS, RQI_UNKNOWN, getRQIColor } from '../../ui'
 import { STALE_AFTER_YEARS } from '../captureDate'
 import { KOZUT_ATTRIBUTION } from '../kozutStyle'
 import type { RoadSegment } from '../segments/types'
-import { pathMidpoint, streetViewUrl } from '../segments/geometry'
+import { pathMidpoint, streetViewEmbedUrl, streetViewUrl } from '../segments/geometry'
+import type { PathMidpoint } from '../segments/geometry'
 import {
   captureStaleness,
   confidenceExplanation,
@@ -18,6 +19,7 @@ import {
   rqiLabelHu,
   segmentTitle,
 } from '../segments/labels'
+import { getStreetViewEmbedKey, STREET_VIEW_FLIP_LABEL, STREET_VIEW_LINK_LABEL, STREET_VIEW_TITLE } from '../streetViewEmbed'
 import './roadCards.css'
 
 // "5 = kiváló, 1 = nagyon rossz" — read from the canonical scale, best first.
@@ -34,6 +36,23 @@ interface SegmentDetailCardProps {
 
 const CONFIDENCE_STEPS: Record<string, number> = { low: 1, medium: 2, high: 3 }
 const iriFormat = new Intl.NumberFormat('hu-HU', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+
+function StreetViewPreview({ embedKey, midpoint }: { embedKey: string; midpoint: PathMidpoint }) {
+  const [reversed, setReversed] = useState(false)
+  const { lat, lng, heading } = midpoint
+  return (
+    <div className="street-view-preview">
+      <iframe
+        src={streetViewEmbedUrl(embedKey, lat, lng, heading + (reversed ? 180 : 0))}
+        title={STREET_VIEW_TITLE}
+        loading="lazy"
+        allowFullScreen
+        referrerPolicy="strict-origin-when-cross-origin"
+      />
+      <button type="button" onClick={() => setReversed(value => !value)}>{STREET_VIEW_FLIP_LABEL}</button>
+    </div>
+  )
+}
 
 /**
  * Detail card of one road segment. Pure presentation (everything comes from
@@ -52,6 +71,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
   const steps = CONFIDENCE_STEPS[segment.confidenceLevel] ?? 0
   const staleness = captureStaleness(segment.captureDateMin, segment.captureDateMax)
   const midpoint = pathMidpoint(segment.path)
+  const embedKey = getStreetViewEmbedKey()
   const measured = segment.qualitySource === 'kozut'
   const iri = segment.kozutIri == null ? RQI_UNKNOWN.label_hu : `${iriFormat.format(segment.kozutIri)} mm/m`
 
@@ -170,13 +190,17 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           </Link>
         )}
 
+        {midpoint && embedKey && (
+          <StreetViewPreview key={segment.id} embedKey={embedKey} midpoint={midpoint} />
+        )}
+
         {midpoint && (
           <a
             className="road-link"
             href={streetViewUrl(midpoint.lat, midpoint.lng, midpoint.heading)}
             target="_blank"
             rel="noopener noreferrer">
-            <span aria-hidden="true">🛣️</span> Megnyitás Street View-ban
+            <span aria-hidden="true">🛣️</span> {STREET_VIEW_LINK_LABEL}
           </a>
         )}
       </div>
