@@ -15,6 +15,7 @@ PUBLIC_QUERY_FIELDS = {
     "me", "point", "points", "roadQualityGrid", "roadSegments", "routeQuality",
     "segmentFrames", "job", "activeJob", "routeAlternatives", "routingProvider",
     "researchParticipants", "researchAccessHealth",  # IsAdmin: research admin page
+    "researchAccess",  # anonymous: own research-access state
 }
 PUBLIC_MUTATION_FIELDS = {"createResearchParticipant", "revokeResearchParticipant"}
 ADMIN_QUERY_FIELDS = {

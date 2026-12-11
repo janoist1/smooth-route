@@ -14,7 +14,7 @@ the job stream. The tables below are checked against the schema objects by
   explicit `PublicQuery` allow-list: `me`, `point`, `points`, `roadQualityGrid`,
   `roadSegments`, `routeQuality`, `segmentFrames`, `job`, `activeJob`,
   `routeAlternatives`, `routingProvider`, `researchParticipants`,
-  `researchAccessHealth` (the "RO" =
+  `researchAccessHealth`, `researchAccess` (the "RO" =
   yes rows only). Existing resolvers and permissions are reused except `job` /
   `activeJob`, which return a sanitized `PublicJob` status instead of the full
   schema's `Job`. The only mutations are the two research-participant admin
@@ -79,6 +79,7 @@ Input limit violations are `BAD_USER_INPUT` errors raised before any resolver ru
 | `modelAdmin` | admin | no | unseen labels, sprint progress, latest retrain report |
 | `researchParticipants` | admin | yes | invited research participants, active first; never the codes ([research participants](#research-participants)) |
 | `researchAccessHealth` | admin | yes | which database the code check reads vs the admin writes (host, database, role, Neon branch, active codes, error) |
+| `researchAccess` | anonymous | yes | this request's research access: `active`, `source` (`code` / `admin` / `public` / null), `codeRejected` (a sent code is unknown or revoked) — drives the "Kutatási mód" badge |
 
 ## Mutations (full schema; RO = yes rows also on the public deploy)
 
@@ -440,7 +441,13 @@ its own `research_access` table (live = Neon, local = the local DB);
   Different host / branch / database or active counts mean issued codes are
   never found; the admin page shows a red warning.
 
-All four are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
+- `researchAccess: ResearchAccessStatus!` — anonymous; only the caller's own
+  state. `source`: `code` (valid personal code), `admin` (a signed-in admin's
+  Bearer token: admins see the research data without a code), `public`
+  (`KOZUT_PUBLIC`) or null. `codeRejected`: a code was sent but is unknown or
+  revoked; the frontend then drops it and says so.
+
+The four participant fields above are `IsAdmin` (anonymous and non-admin get `FORBIDDEN`). On the
 public deploy the admin is a Clerk user listed in `ADMIN_USER_IDS` (bearer
 token, no cookies), and writes go through `RESEARCH_ADMIN_DATABASE_URL`
 (`UNAVAILABLE` when unset). Changes: at most 30 per admin per 10 minutes

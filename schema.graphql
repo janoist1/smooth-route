@@ -301,6 +301,7 @@ type Query {
   suspectSegments(area: SuspectArea = null, limit: Int! = 300): SuspectSegmentList!
   kozutGrid(bbox: [Float!]!, zoom: Int!): JSON!
   kozutSegments(bbox: [Float!]!, zoom: Int!): [KozutSegment!]!
+  researchAccess: ResearchAccessStatus!
   researchParticipants: [ResearchParticipant!]!
   researchAccessHealth: [ResearchAccessDb!]!
 }
@@ -330,6 +331,12 @@ type ResearchAccessDb {
   branch: String
   activeCodes: Int
   error: String
+}
+
+type ResearchAccessStatus {
+  active: Boolean!
+  source: String
+  codeRejected: Boolean!
 }
 
 type ResearchInvite {

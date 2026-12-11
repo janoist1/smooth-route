@@ -31,3 +31,7 @@
   outline: 2px solid #3b82f6;
   outline-offset: 2px;
 }
+
+.research-badge--warn {
+  border-color: rgba(245, 158, 11, 0.6);
+}
