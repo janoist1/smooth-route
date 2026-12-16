@@ -136,5 +136,6 @@ export const rqiTextColor = (background: string): string => {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
   }
   const luminance = 0.2126 * channel(0) + 0.7152 * channel(2) + 0.0722 * channel(4)
-  return luminance > 0.3 ? '#111' : '#fff'
+  // 0.179 is where #111 and #fff give equal contrast: pick the higher one (WCAG AA on every level).
+  return luminance > 0.179 ? '#111' : '#fff'
 }

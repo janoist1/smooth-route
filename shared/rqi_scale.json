@@ -1,5 +1,5 @@
 {
-  "$comment": "CANONICAL RQI scale. Edit ONLY shared/rqi_scale.json, then run `python scripts/sync_rqi_scale.py` to refresh the deployable copies (backend/app/core/rqi_scale.json, frontend/src/modules/ui/utils/rqiScale.json); tests fail if a copy drifts. Rules: shared/README.md. Colours: five distinct, colour-blind-safe (validated: worst adjacent/all-pairs deutan ΔE 9.7, normal-vision 15.3), ordered good->bad; draw lines with a dark casing for contrast on light base maps.",
+  "$comment": "CANONICAL RQI scale. Edit ONLY shared/rqi_scale.json, then run `python scripts/sync_rqi_scale.py` to refresh the deployable copies (backend/app/core/rqi_scale.json, frontend/src/modules/ui/utils/rqiScale.json); tests fail if a copy drifts. Rules: shared/README.md. Colours (T-151, 2026-12-16): teal-green -> red, never the brand blue #0b63c5; five distinct, colour-blind-safe, ordered good->bad (brand/check_palettes.py: min dE76 normal 27.3, deutan 18.4, protan 17.4); draw lines with a dark casing for contrast on light base maps.",
   "name": "RQI",
   "title_hu": "Útminőség-index",
   "title_en": "Road Quality Index",
@@ -20,7 +20,7 @@
       "key": "excellent",
       "label_hu": "Kiváló",
       "label_en": "Excellent",
-      "color": "#1f5fa8",
+      "color": "#0f6b5c",
       "rubric_hu": "Teljesen sima, repedés nélküli burkolat, jó állapotú útburkolati jelekkel.",
       "rubric_en": "Completely smooth, no cracks, road markings in good condition."
     },
@@ -29,7 +29,7 @@
       "key": "good",
       "label_hu": "Jó",
       "label_en": "Good",
-      "color": "#3d9ad6",
+      "color": "#2fae8f",
       "rubric_hu": "Sima, de vannak repedések, kopások, kezdődő nyomvályú; a kerekek nem rázkódnak, nem kell kerülgetni.",
       "rubric_en": "Smooth, but with cracks, wear and early rutting; the wheels do not jolt, no need to steer around anything."
     },
@@ -64,6 +64,6 @@
   "unknown": {
     "label_hu": "Nincs adat",
     "label_en": "Unknown",
-    "color": "#888"
+    "color": "#848882"
   }
 }

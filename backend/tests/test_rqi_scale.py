@@ -42,7 +42,7 @@ def test_current_direction_pin():
 
 def test_five_distinct_colours_good_to_bad():
     colours = [lv.color.lower() for lv in SCALE.levels]
-    assert colours == ["#1f5fa8", "#3d9ad6", "#e0a400", "#e8632b", "#b3172c"]
+    assert colours == ["#0f6b5c", "#2fae8f", "#e0a400", "#e8632b", "#b3172c"]
     assert len(set(colours)) == 5 and SCALE.unknown_color.lower() not in colours
 
 

@@ -8,6 +8,7 @@ import { client } from './modules/graphql/client'
 import App from './components/App'
 import { captureResearchCodeFromUrl } from 'modules/research'
 import './index.css'
+import './styles/tokens.css'
 
 // `/#kutatas=<code>`: keep the code, drop it from the address bar before
 // anything renders or is requested.
