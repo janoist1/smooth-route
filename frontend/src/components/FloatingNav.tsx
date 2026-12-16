@@ -31,10 +31,15 @@ const FloatingNav: React.FC<{ publicSurface: boolean }> = ({ publicSurface }) =>
       publicSurface={publicSurface}
       leading={
         <Link className="fnav-brand" to={ROUTES.HOME.path} aria-label="Simaút – térkép">
-          <picture>
-            <source media="(min-width: 881px)" srcSet={publicSurface ? '/brand/logo-light.svg' : '/brand/logo-dark.svg'} width={148} height={37} />
-            <img src="/brand/mark.svg" width={32} height={32} alt="" />
-          </picture>
+          {publicSurface ? (
+            // Public bar: the full lockup at every width (phone: 120 px, see FloatingNavBar.css).
+            <img src="/brand/logo-light.svg" width={148} height={37} alt="" />
+          ) : (
+            <picture>
+              <source media="(min-width: 881px)" srcSet="/brand/logo-dark.svg" width={148} height={37} />
+              <img src="/brand/mark.svg" width={32} height={32} alt="" />
+            </picture>
+          )}
         </Link>
       }
       trailing={<UserMenu />}

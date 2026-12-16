@@ -4,9 +4,7 @@ import type { PathMidpoint } from './segments/geometry'
 export const CAPTURE_PREVIEW_TITLE = 'Utcaképfelvétel előnézete'
 export const CAPTURE_LINK_LABEL = 'Felvétel megnyitása'
 
-const STREET_VIEW_TITLE = 'Street View előnézet'
 export const STREET_VIEW_FLIP_LABEL = 'Másik irány'
-export const STREET_VIEW_LINK_LABEL = 'Megnyitás Street View-ban'
 
 export function getStreetViewEmbedKey(): string | undefined {
   const key: unknown = import.meta.env.VITE_GOOGLE_MAPS_EMBED_KEY
@@ -18,7 +16,7 @@ export function createStreetViewPreview(key: string, { lat, lng, heading }: Path
   preview.className = 'street-view-preview'
 
   const iframe = document.createElement('iframe')
-  iframe.setAttribute('title', STREET_VIEW_TITLE)
+  iframe.setAttribute('title', CAPTURE_PREVIEW_TITLE)
   iframe.setAttribute('loading', 'lazy')
   iframe.setAttribute('allowfullscreen', '')
   iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin')

@@ -661,7 +661,23 @@
 
 @media (max-width: 600px) {
   .map-page {
-    --map-legend-height: 100px;
+    --map-legend-height: 64px;
+  }
+
+  /* Phone: chips wrap in their own column, the toggle stays on the right (two rows, not three). */
+  .map-legend__strip {
+    flex-wrap: nowrap;
+  }
+
+  .map-legend__chips {
+    flex: 1 1 auto;
+    gap: 2px var(--sr-space-2);
+    font-size: var(--sr-text-xs);
+  }
+
+  .sr-btn.map-legend__toggle {
+    flex: none;
+    font-size: var(--sr-text-xs);
   }
 
   .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) {

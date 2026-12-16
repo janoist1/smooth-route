@@ -8,7 +8,7 @@ import { KOZUT_ATTRIBUTION, kozutColor } from '../kozutStyle'
 import { geoJsonToPath, pathMidpoint, streetViewUrl } from '../segments/geometry'
 import { SEGMENT_MIN_ZOOM } from '../segments/style'
 import { isNarrowScreen } from '../screen'
-import { createStreetViewPreview, getStreetViewEmbedKey, STREET_VIEW_LINK_LABEL } from '../streetViewEmbed'
+import { createStreetViewPreview, getStreetViewEmbedKey, CAPTURE_LINK_LABEL } from '../streetViewEmbed'
 import type { KozutSegment } from '../types'
 import QualityGridLayer from './QualityGridLayer'
 import './roadCards.css'
@@ -47,7 +47,7 @@ function popup({ geometry, properties: segment }: Feature<LineString | MultiLine
 
     const link = document.createElement('a')
     link.className = 'sr-btn road-link'
-    link.textContent = STREET_VIEW_LINK_LABEL
+    link.textContent = CAPTURE_LINK_LABEL
     link.setAttribute('href', streetViewUrl(midpoint.lat, midpoint.lng, midpoint.heading))
     link.setAttribute('target', '_blank')
     link.setAttribute('rel', 'noopener noreferrer')

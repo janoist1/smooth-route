@@ -53,13 +53,13 @@ describe('KozutLayer Street View popup', () => {
     render(<KozutLayer interactive />)
     fireEvent.click(container.querySelector('.leaflet-interactive')!)
 
-    const link = screen.getByRole('link', { name: 'Megnyitás Street View-ban' })
+    const link = screen.getByRole('link', { name: 'Felvétel megnyitása' })
     expect(link).toHaveAttribute('href',
       'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.500000,19.041000&heading=90&pitch=0',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(screen.queryByTitle('Street View előnézet')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Utcaképfelvétel előnézete')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Másik irány' })).not.toBeInTheDocument()
   })
 
@@ -70,9 +70,9 @@ describe('KozutLayer Street View popup', () => {
     expect(createElement).not.toHaveBeenCalledWith('iframe')
     fireEvent.click(container.querySelector('.leaflet-interactive')!)
 
-    const preview = screen.getByTitle('Street View előnézet')
+    const preview = screen.getByTitle('Utcaképfelvétel előnézete')
     const flip = screen.getByRole('button', { name: 'Másik irány' })
-    expect(screen.getByRole('link', { name: 'Megnyitás Street View-ban' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Felvétel megnyitása' })).toBeInTheDocument()
     expect(preview).toHaveAttribute('loading', 'lazy')
     expect(preview).toHaveAttribute('allowfullscreen')
     expect(preview).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
@@ -100,13 +100,13 @@ describe('KozutLayer Street View popup', () => {
     const { rerender } = render(<KozutLayer interactive />)
     const road = container.querySelector('.leaflet-interactive')!
     fireEvent.click(road)
-    const preview = screen.getByTitle('Street View előnézet')
+    const preview = screen.getByTitle('Utcaképfelvétel előnézete')
 
     // The state mock returns a new segment list, as the viewport query does.
     rerender(<KozutLayer interactive />)
 
     expect(road).not.toBeInTheDocument()
-    expect(screen.getByTitle('Street View előnézet')).toBe(preview)
+    expect(screen.getByTitle('Utcaképfelvétel előnézete')).toBe(preview)
 
     rerender(<KozutLayer interactive={false} />)
     expect(preview).not.toBeInTheDocument()

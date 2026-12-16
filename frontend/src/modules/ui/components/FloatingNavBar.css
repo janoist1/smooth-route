@@ -175,8 +175,9 @@
 }
 
 @media (max-width: 600px) {
-  .fnav--public {
-    right: var(--sr-gutter);
+  .fnav--public .fnav-brand img {
+    width: 120px;
+    height: auto;
   }
 
   .fnav--public .fnav-label {
