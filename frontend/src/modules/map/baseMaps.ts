@@ -1,4 +1,14 @@
-import type { MapStyle } from './components/MapStyleSwitcher'
+export const MAP_STYLE_LABELS = {
+  light: 'Világos',
+  dark: 'Sötét',
+  satellite: 'Műhold',
+  street: 'Utcatérkép',
+} as const
+
+export type MapStyle = keyof typeof MAP_STYLE_LABELS
+
+export const isMapStyle = (value: unknown): value is MapStyle =>
+  typeof value === 'string' && Object.hasOwn(MAP_STYLE_LABELS, value)
 
 // Base maps: keyless providers whose terms allow a small public,
 // non-commercial site. CARTO's basemaps need an API key now (every tile is an

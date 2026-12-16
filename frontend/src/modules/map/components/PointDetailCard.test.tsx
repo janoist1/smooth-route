@@ -15,6 +15,7 @@ const detail = (capture_date: string | null): RoadPointDetail => ({
   rqi_score: 2,
   dino_rqi_score: 2,
   image_url: '',
+  street_view_url: 'https://www.google.com/maps/test-frame',
   damage_count: 0,
   created_at: '2026-01-05T10:00:00',
   capture_date,
@@ -33,19 +34,22 @@ describe('PointDetailCard capture date', () => {
 
   it('shows the capture month and warns when the image is older than 4 years', () => {
     renderCard('2019-06')
-    expect(screen.getByTestId('capture-date')).toHaveTextContent('Kép készült: 2019-06 (7 éves)')
+    expect(screen.getByTestId('capture-date')).toHaveTextContent('Felvétel ideje: 2019-06 (7 éves)')
     expect(screen.getByRole('note')).toHaveTextContent('4 évnél régebbi kép')
+    expect(screen.getByRole('link', { name: 'Felvétel megnyitása' })).toHaveAttribute(
+      'href', detail('2019-06').street_view_url,
+    )
   })
 
   it('does not warn for a recent image', () => {
     renderCard('2025-08')
-    expect(screen.getByTestId('capture-date')).toHaveTextContent('Kép készült: 2025-08 (1 éves)')
+    expect(screen.getByTestId('capture-date')).toHaveTextContent('Felvétel ideje: 2025-08 (1 éves)')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('says unknown (and does not warn) without a capture date', () => {
     renderCard(null)
-    expect(screen.getByTestId('capture-date')).toHaveTextContent('Kép készült: ismeretlen')
+    expect(screen.getByTestId('capture-date')).toHaveTextContent('Felvétel ideje: ismeretlen')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 })

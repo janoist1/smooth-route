@@ -42,6 +42,7 @@ export interface MapState {
   // Zoomed-out overview: average-RQI grid cells (null until fetched).
   grid: QualityGrid | null
   loading: boolean
+  roadDataRequest: { layer: 'grid' | 'frames'; id: string; failed: boolean } | null
   error: string | null
   selectedPointId: number | null
   selectedPointDetail: RoadPointDetail | null

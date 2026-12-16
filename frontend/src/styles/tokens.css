@@ -207,6 +207,18 @@
   font-size: var(--sr-text-sm);
 }
 
+.sr-page {
+  min-height: 100dvh;
+  padding: calc(var(--sr-public-top) + var(--sr-space-4)) var(--sr-gutter) var(--sr-space-6);
+  background: var(--sr-canvas);
+  color: var(--sr-ink);
+  font-family: var(--sr-font-body);
+}
+
+.sr-page h1 {
+  font-size: var(--sr-text-2xl);
+}
+
 /* One focus style for every public control. */
 .sr-panel :focus-visible,
 .sr-btn:focus-visible,

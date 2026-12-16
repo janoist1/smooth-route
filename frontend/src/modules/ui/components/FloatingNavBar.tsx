@@ -10,12 +10,13 @@ export interface NavItem {
 
 interface FloatingNavBarProps {
   items: NavItem[]
+  publicSurface?: boolean
   leading?: ReactNode
   trailing?: ReactNode
 }
 
-export const FloatingNavBar: React.FC<FloatingNavBarProps> = ({ items, leading, trailing }) => (
-  <nav className="fnav" aria-label="Fő navigáció">
+export const FloatingNavBar: React.FC<FloatingNavBarProps> = ({ items, leading, trailing, publicSurface }) => (
+  <nav className={publicSurface ? 'fnav fnav--public sr-panel' : 'fnav fnav--legacy'} aria-label="Fő navigáció">
     {leading}
     <div className="fnav-links">
       {items.map(item => (

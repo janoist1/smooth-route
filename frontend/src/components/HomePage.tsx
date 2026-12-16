@@ -29,12 +29,12 @@ const HomePage: React.FC = () => {
   )
 
   return (
-    <MainLayout>
-      <main>
+    <MainLayout publicSurface>
+      <main className="map-page">
         <WelcomeCard />
         <MapView onTrain={handleTrain} onMapMove={handleMapMove} />
+        <MapLegend />
       </main>
-      <MapLegend />
     </MainLayout>
   )
 }

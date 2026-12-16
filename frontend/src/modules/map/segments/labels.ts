@@ -120,6 +120,9 @@ export const formatPercent = (ratio?: number | null): string => {
 export const formatScore = (score?: number | null): string =>
   score == null || !Number.isFinite(score) ? '–' : formatDecimal(score, 1)
 
+export const formatScaleScore = (score: number): string =>
+  `${formatScore(score)} az ${Math.max(...RQI_CLASSES)}-ös skálán`
+
 /** "2019-06 – 2023-08", a single month when both ends match, "ismeretlen" when unknown. */
 export const formatCaptureRange = (min?: string | null, max?: string | null): string => {
   const lo = parseCaptureDate(min) ? formatCaptureDate(min) : null

@@ -25,7 +25,7 @@ body {
   padding: 0;
   background-color: var(--bg-dark);
   color: var(--text-main);
-  font-family: var(--font-main);
+  font-family: var(--sr-font-body);
   -webkit-font-smoothing: antialiased;
   overflow: hidden; /* App-like feel */
   height: 100vh;
@@ -72,19 +72,188 @@ button {
   filter: grayscale(1) brightness(1.04) contrast(0.92);
 }
 
-/* Touch devices: Leaflet's 30 px zoom buttons are below the 44 px touch
-   target size; enlarge them (Leaflet adds .leaflet-touch on touch devices). */
-.leaflet-touch .leaflet-bar a {
-  width: 44px;
-  height: 44px;
-  line-height: 44px;
-  font-size: 22px;
+/* Public map controls, popups and attribution. */
+:root {
+  --sr-public-top: 88px;
 }
 
-/* Visible keyboard focus on map controls and cards. */
-.leaflet-bar a:focus-visible,
-.leaflet-container button:focus-visible,
-.leaflet-container ~ * button:focus-visible {
-  outline: 2px solid #93c5fd;
+.map-page .leaflet-bottom.leaflet-right {
+  right: var(--sr-gutter);
+  bottom: var(--map-sheet-offset);
+}
+
+.map-page .leaflet-bottom .leaflet-control-zoom {
+  display: grid;
+  width: var(--sr-target);
+  margin: 0 0 var(--map-control-bottom);
+  border: 0;
+  border-radius: var(--sr-radius);
+  background: var(--sr-surface);
+  box-shadow: var(--sr-shadow);
+}
+
+.map-page .leaflet-control-zoom a {
+  display: grid;
+  place-items: center;
+  width: var(--sr-target);
+  height: var(--sr-target);
+  border-color: var(--sr-border);
+  border-radius: var(--sr-radius) var(--sr-radius) 0 0;
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+  font: 600 22px / 1 var(--sr-font-body);
+}
+
+.map-page .leaflet-control-zoom a:last-child {
+  border-radius: 0 0 var(--sr-radius) var(--sr-radius);
+}
+
+.map-page .leaflet-control-zoom a:hover {
+  background: var(--sr-brand-tint);
+  color: var(--sr-brand-strong);
+}
+
+.map-page .leaflet-control-zoom a.leaflet-disabled {
+  background: var(--sr-canvas);
+  color: var(--sr-muted);
+}
+
+.map-page .leaflet-container {
+  font-family: var(--sr-font-body);
+  background: #eef1f4;
+}
+
+.map-page .leaflet-container :is(.leaflet-control-attribution, .leaflet-tooltip, .leaflet-popup-content-wrapper, .leaflet-popup-tip) {
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+}
+
+.map-page .leaflet-container .leaflet-control-attribution {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--sr-gutter));
+  margin: 0;
+  padding-inline: var(--sr-space-1);
+  border-radius: var(--sr-radius-sm) var(--sr-radius-sm) 0 0;
+  white-space: normal;
+  font-size: var(--sr-text-xs);
+  color: var(--sr-muted);
+}
+
+.map-page .leaflet-container :is(.leaflet-control-attribution, .leaflet-popup-content) a {
+  color: var(--sr-brand-strong);
+}
+
+.map-page .leaflet-container :focus-visible,
+.map-page .map-kozut-popup :focus-visible {
+  outline: 2px solid var(--sr-focus);
   outline-offset: 2px;
+}
+
+.map-page .leaflet-container .leaflet-control-zoom a:focus-visible {
+  position: relative;
+  z-index: 1;
+}
+
+.map-page .map-kozut-popup .leaflet-popup-close-button {
+  display: grid;
+  place-items: center;
+  width: var(--sr-target);
+  height: var(--sr-target);
+  margin: var(--sr-space-1) var(--sr-space-1) calc(-1 * var(--sr-target)) 0;
+  border-radius: var(--sr-radius);
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+  text-decoration: none;
+  font: 400 24px / 1 var(--sr-font-body);
+}
+
+.map-page .map-kozut-popup .leaflet-popup-close-button:hover {
+  background: var(--sr-brand-tint);
+  color: var(--sr-brand-strong);
+}
+
+/* Shared loading strip for route transitions and requests. */
+.ui-top-progress-container {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 9999;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.ui-top-progress-bar {
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(90deg, var(--sr-brand), var(--sr-brand-tint), var(--sr-brand));
+  background-size: 200% 100%;
+  animation: ui-shimmer 1.5s linear infinite;
+}
+
+@keyframes ui-shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+.app-layout:has(.fnav--public, .sr-page) .ui-top-progress-bar {
+  width: 40%;
+  background: var(--sr-brand);
+  animation: ui-progress 1.5s linear infinite;
+}
+
+@keyframes ui-progress {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-layout:has(.fnav--public, .sr-page) .ui-top-progress-bar {
+    width: 100%;
+    animation: none;
+  }
+}
+
+/* The research indicator can also appear on public routes. */
+.app-layout:has(.fnav--public) .research-badge {
+  top: var(--sr-gutter);
+  right: var(--sr-gutter);
+  bottom: auto;
+  left: auto;
+  max-width: calc(100vw - 2 * var(--sr-gutter));
+  z-index: 980;
+  transform: none;
+  background: var(--sr-surface);
+  border: 1px solid var(--sr-border);
+  box-shadow: var(--sr-shadow);
+  color: var(--sr-ink);
+  font-size: var(--sr-text-sm);
+}
+
+.app-layout:has(.fnav--public) .research-badge--warn {
+  border-color: var(--sr-danger);
+}
+
+.app-layout:has(.fnav--public) .research-badge__leave {
+  min-height: var(--sr-target);
+  border-color: var(--sr-border-strong);
+  color: var(--sr-brand-strong);
+}
+
+.app-layout:has(.fnav--public) .research-badge__leave:focus-visible {
+  outline: 2px solid var(--sr-focus);
+  outline-offset: 2px;
+}
+
+@media (max-width: 880px) {
+  .app-layout:has(.map-page) .research-badge {
+    top: var(--sr-public-top);
+  }
+
+  .app-layout:has(.sr-page) .research-badge {
+    top: auto;
+    bottom: var(--sr-gutter);
+  }
 }

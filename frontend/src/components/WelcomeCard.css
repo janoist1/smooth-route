@@ -1,30 +1,23 @@
 .map-welcome {
-  --welcome-bottom: clamp(92px, 20dvh, 160px);
-  position: fixed;
-  left: max(400px, calc(50% - 176px));
-  right: 24px;
-  bottom: var(--welcome-bottom);
+  position: absolute;
+  inset-inline: var(--sr-gutter);
+  bottom: calc(var(--map-legend-bottom) + var(--map-legend-height) + var(--sr-space-3));
   z-index: 990;
-  max-width: 352px;
-  max-height: calc(100dvh - var(--welcome-bottom) - 96px);
-  padding: 18px;
+  max-width: 380px;
+  max-height: calc(100dvh - var(--sr-public-top) - var(--map-legend-height) - var(--map-legend-bottom) - var(--sr-space-3));
+  margin-inline: auto;
+  padding: var(--sr-space-4);
   overflow: auto;
-  border: var(--glass-border);
-  border-radius: 16px;
-  background: #18222d;
-  color: #fff;
-  box-shadow: var(--glass-shadow);
 }
 
 .map-welcome h1 {
-  font-size: 1.25rem;
-  line-height: 1.2;
+  font-size: var(--sr-text-xl);
 }
 
 .map-welcome p {
-  margin: 8px 0 14px;
-  color: #d1d5db;
-  font-size: 0.9375rem;
+  margin: var(--sr-space-2) 0 var(--sr-space-3);
+  color: var(--sr-muted);
+  font-size: var(--sr-text-md);
   line-height: 1.5;
 }
 
@@ -32,44 +25,26 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 16px;
+  gap: var(--sr-space-1) var(--sr-space-4);
 }
 
-.map-welcome__actions button,
 .map-welcome__actions a {
   display: inline-flex;
   align-items: center;
-  min-height: 44px;
-  font-size: 0.9375rem;
+  min-height: var(--sr-target);
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-md);
   font-weight: 600;
-}
-
-.map-welcome__actions button {
-  padding: 0 16px;
-  border-radius: 8px;
-  background: #0b63c5;
-  color: #fff;
-}
-
-.map-welcome__actions button:hover {
-  background: #084c99;
-}
-
-.map-welcome__actions a {
-  color: #bfdbfe;
-}
-
-.map-welcome__actions :focus-visible {
-  outline: 2px solid #93c5fd;
-  outline-offset: 3px;
 }
 
 @media (max-width: 600px) {
   .map-welcome {
-    --welcome-bottom: clamp(96px, 25dvh, 156px);
-    left: 16px;
-    right: 16px;
-    margin-inline: auto;
-    max-height: calc(100dvh - var(--welcome-bottom) - 132px);
+    bottom: calc(var(--map-control-bottom) + var(--map-zoom-height) + var(--sr-target) + var(--sr-space-5));
+    max-width: none;
+    max-height: calc(100dvh - var(--sr-public-top) - var(--map-control-bottom) - var(--map-zoom-height) - var(--sr-target) - var(--sr-space-5));
+  }
+
+  .map-page:has(.road-card, .map-kozut-popup, .route-planner, .map-legend__body, .map-layers__popover) .map-welcome {
+    visibility: hidden;
   }
 }

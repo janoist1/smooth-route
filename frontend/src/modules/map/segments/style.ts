@@ -1,7 +1,7 @@
 // Client-side policy for the road-segment layer: which layer shows at which
 // zoom, and how a segment is drawn. Pure functions so they can be unit-tested
 // (no Leaflet import); the returned style is a plain Leaflet PathOptions subset.
-import { getRQIColor } from '../../ui'
+import { MAP_COLORS, getRQIColor } from '../../ui'
 import { GRID_MAX_ZOOM } from '../aggregation'
 import { isStaleCapture } from '../captureDate'
 import type { RoadSegment } from './types'
@@ -84,7 +84,7 @@ export interface SegmentStyleOptions {
 
 /**
  * Colour = quality class, opacity = confidence, dashed = low confidence.
- * An unrated segment (rqi null) is grey.
+ * An unrated segment is grey and dashed.
  */
 export const segmentStyle = (
   segment: Pick<RoadSegment, 'rqi' | 'confidence' | 'confidenceLevel'>,
@@ -92,7 +92,7 @@ export const segmentStyle = (
   { hovered = false, dimmed = false }: SegmentStyleOptions = {},
 ): SegmentStyle => {
   const weight = segmentWeight(zoom) + (hovered ? 2 : 0)
-  const low = isLowConfidence(segment)
+  const dashed = segment.rqi == null || isLowConfidence(segment)
   let opacity = segmentOpacity(segment.confidence)
   if (dimmed) opacity *= 0.35
   if (hovered) opacity = Math.min(1, opacity + 0.25)
@@ -103,8 +103,8 @@ export const segmentStyle = (
     opacity: Math.round(opacity * 1000) / 1000,
     // Dash length follows the weight so the pattern reads the same at any zoom.
     // Butt caps keep the gaps open (round caps would close them on thick lines).
-    ...(low ? { dashArray: `${weight * 2} ${Math.round(weight * 1.5)}` } : {}),
-    lineCap: low ? 'butt' : 'round',
+    ...(dashed ? { dashArray: `${weight * 2} ${Math.round(weight * 1.5)}` } : {}),
+    lineCap: dashed ? 'butt' : 'round',
   }
 }
 
@@ -114,7 +114,7 @@ export const segmentStyle = (
  * segment's own opacity and dash pattern.
  */
 export const segmentCasingStyle = (style: SegmentStyle): SegmentStyle => ({
-  color: '#0b1220',
+  color: MAP_COLORS.casing,
   weight: style.weight + 2,
   opacity: Math.round(style.opacity * 0.6 * 1000) / 1000,
   ...(style.dashArray ? { dashArray: style.dashArray } : {}),
@@ -123,7 +123,7 @@ export const segmentCasingStyle = (style: SegmentStyle): SegmentStyle => ({
 
 /** White outline drawn under the selected segment. */
 export const selectionHaloStyle = (zoom: number) => ({
-  color: '#ffffff',
+  color: MAP_COLORS.selectionHalo,
   weight: segmentWeight(zoom) + 7,
   opacity: 0.9,
   lineCap: 'round' as const,

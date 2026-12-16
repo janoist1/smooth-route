@@ -4,7 +4,7 @@ import { useSelector, useDispatch } from 'react-redux'
 import { bindActionCreators } from '@reduxjs/toolkit'
 import { actions } from './slice'
 import * as selectors from './selectors'
-import type { RoadPoint, RoadPointDetail } from './types'
+import type { MapState, RoadPoint, RoadPointDetail } from './types'
 import type { RouteAlternative } from './alternatives'
 import type { QualityGrid } from './aggregation'
 import type { AppDispatch, RootState } from '../../store'
@@ -38,6 +38,7 @@ export interface UseMap {
   points: RoadPoint[]
   grid: QualityGrid | null
   loading: boolean
+  roadDataRequest: MapState['roadDataRequest']
   selectedPoint: RoadPoint | null
   selectedPointDetail: RoadPointDetail | null
   loadingDetail: boolean
@@ -60,6 +61,8 @@ export interface UseMap {
 
   // Actions
   fetchPoints: (bbox?: number[]) => void
+  fetchGrid: (query: { bbox?: number[]; zoom: number }) => void
+  fetchKozutSegments: (query: { bbox: number[]; zoom: number }) => void
   selectPoint: (id: number | null) => void
   setViewport: (viewport: { center: [number, number]; zoom: number }) => void
   viewport: { center: [number, number]; zoom: number }
@@ -81,6 +84,7 @@ export const useMap = (): UseMap => {
   const points = useSelector(selectors.selectPoints)
   const grid = useSelector(selectors.selectGrid)
   const loading = useSelector(selectors.selectLoading)
+  const roadDataRequest = useSelector(selectors.selectRoadDataRequest)
   const selectedPoint = useSelector(selectors.selectSelectedPoint)
   const selectedPointDetail = useSelector(selectors.selectSelectedPointDetail)
   const loadingDetail = useSelector(selectors.selectLoadingDetail)
@@ -107,6 +111,7 @@ export const useMap = (): UseMap => {
     points,
     grid,
     loading,
+    roadDataRequest,
     selectedPoint,
     selectedPointDetail,
     loadingDetail,

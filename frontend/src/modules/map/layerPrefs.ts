@@ -2,7 +2,11 @@
 // overlays). Browser storage can be missing or throw (private mode, blocked
 // site data), so every access is guarded and falls back to the default.
 
+import { isMapStyle, type MapStyle } from './baseMaps'
+
 export interface LayerPrefs {
+  /** Key of the base map. */
+  mapStyle: MapStyle
   /** Layers popover open. Closed by default. */
   open: boolean
   /** Admin Magyar Közút measurement overlay. */
@@ -12,7 +16,7 @@ export interface LayerPrefs {
 }
 
 export const LAYER_PREFS_KEY = 'map.layerPrefs.v1'
-export const DEFAULT_LAYER_PREFS: LayerPrefs = { open: false, kozut: false, dimStale: false }
+export const DEFAULT_LAYER_PREFS: LayerPrefs = { mapStyle: 'light', open: false, kozut: false, dimStale: false }
 
 export function loadLayerPrefs(): LayerPrefs {
   try {
@@ -20,6 +24,7 @@ export function loadLayerPrefs(): LayerPrefs {
     if (!raw) return DEFAULT_LAYER_PREFS
     const parsed = JSON.parse(raw) as Partial<Record<keyof LayerPrefs, unknown>>
     return {
+      mapStyle: isMapStyle(parsed.mapStyle) ? parsed.mapStyle : DEFAULT_LAYER_PREFS.mapStyle,
       open: parsed.open === true,
       kozut: parsed.kozut === true,
       dimStale: parsed.dimStale === true,

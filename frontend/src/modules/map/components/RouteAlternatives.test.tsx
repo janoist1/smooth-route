@@ -32,7 +32,8 @@ describe('RouteAlternatives', () => {
     )
     expect(screen.getByText('Leggyorsabb')).toBeInTheDocument()
     expect(screen.getByText('Legsimább')).toBeInTheDocument()
-    expect(screen.getByText('Legsimább')).toHaveStyle({ background: '#16a34a' })
+    expect(screen.getByRole('region', { name: 'Útvonal-változatok' }).firstElementChild)
+      .toHaveAttribute('data-testid', 'route-alt-1')
     expect(screen.getByText('Legsimább')).not.toHaveAttribute('title')
     expect(screen.queryByText('Legsimább?')).not.toBeInTheDocument()
     expect(screen.getByText(/\+3 perc/)).toBeInTheDocument()
@@ -50,8 +51,7 @@ describe('RouteAlternatives', () => {
         onSelect={() => {}}
       />,
     )
-    expect(screen.getByText('Legsimább?')).toHaveStyle({ background: '#64748b' })
-    expect(screen.getByText('Legsimább?')).toHaveAttribute('title', 'Kevés adat: az útvonal 23%-áról van mérés')
+    expect(screen.getByText('Legsimább?')).toHaveAttribute('title', 'Kevés adat: az útvonal 23%-áról van becslés')
     expect(screen.queryByText('Legsimább')).not.toBeInTheDocument()
     expect(screen.getByText(/23\s*% felmérve/)).toBeInTheDocument()
   })

@@ -1,254 +1,108 @@
-import React from 'react'
+import { useState } from 'react'
+import { Camera, X } from 'lucide-react'
 import type { RoadPointDetail } from '../types'
-import { getRQIColor, resolveRqi, rqiScoreLabelHu, rqiTextColor } from '../../ui'
+import { resolveRqi, rqiScoreLabelHu, rqiTextColor } from '../../ui'
 import { useRqiDisplaySource } from '../../settings/hooks'
 import { useViewer } from '../../auth'
 import { formatCaptureAge, formatCaptureDate, isStaleCapture, STALE_AFTER_YEARS } from '../captureDate'
+import { formatPercent, formatScaleScore } from '../segments/labels'
+import { rqiClassColor } from '../segments/routeSummary'
+import { CAPTURE_LINK_LABEL } from '../streetViewEmbed'
+import './roadCards.css'
 
 interface PointDetailCardProps {
-  detail: RoadPointDetail
+  detail: RoadPointDetail | null
+  roadName?: string
   loading: boolean
   onClose: () => void
   onTrain: (id: string | number) => void
 }
 
-const PointDetailCard: React.FC<PointDetailCardProps> = ({ detail, loading, onClose, onTrain }) => {
+export default function PointDetailCard({ detail, roadName, loading, onClose, onTrain }: PointDetailCardProps) {
   const { isAdmin } = useViewer()
   const displaySource = useRqiDisplaySource()
-  const { score: displayScore, model: targetModel, label: sourceLabel } = resolveRqi(
-    detail ?? {},
-    displaySource,
-  )
+  const [failedImage, setFailedImage] = useState<string | null>(null)
 
-  // Loading State
-  if (loading) {
-    return (
-      // Same slot as the segment card (right on desktop, bottom sheet on a
-      // phone): the old bottom-left spot covered the legend and the planner.
-      <div className="road-card road-card--point" style={{ padding: '20px' }}>
-        <p>Loading details...</p>
-      </div>
-    )
-  }
+  if (!loading && !detail) return null
 
-  if (!detail) return null
-
-  const captureAge = formatCaptureAge(detail.capture_date)
-  const staleCapture = isStaleCapture(detail.capture_date)
-
-  // Use proxy for image path directly (it already includes /api prefix from backend)
-  const imgUrl = detail.image_path || detail.image_url
+  const { score, model, label } = resolveRqi(detail ?? {}, displaySource)
+  const color = rqiClassColor(score)
+  const imgUrl = detail?.image_path || detail?.image_url
+  const captureAge = formatCaptureAge(detail?.capture_date)
+  const staleCapture = isStaleCapture(detail?.capture_date)
+  const badProbability = model === 'dino' ? detail?.dino_p_bad : undefined
 
   return (
-    <div
-      className="road-card road-card--point"
-      style={{ padding: '0', animation: 'slideUp 0.3s ease-out' }}>
-      <div style={{ position: 'relative', height: '200px', background: '#000' }}>
-        {imgUrl ? (
-          <img
-            src={imgUrl}
-            alt="Az útfelület Street View-képe"
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-            onError={e => {
-              ;(e.target as HTMLImageElement).src =
-                'https://placehold.co/600x400/1a1a1a/FFF?text=No+Image'
-            }}
-          />
-        ) : (
-          <div
-            style={{
-              width: '100%',
-              height: '100%',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: '#666',
-            }}>
-            No Image Available
-          </div>
-        )}
-
-        <button
-          onClick={onClose}
-          aria-label="Bezárás"
-          style={{
-            position: 'absolute',
-            top: 10,
-            right: 10,
-            background: 'rgba(0,0,0,0.5)',
-            color: 'white',
-            width: '32px',
-            height: '32px',
-            borderRadius: '50%',
-            cursor: 'pointer',
-            border: 'none',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            fontSize: '18px',
-            backdropFilter: 'blur(4px)',
-          }}>
-          ×
+    <section className="sr-panel road-card road-card--point" aria-label="Felvétel részletei" aria-busy={loading}>
+      <header className="road-card__header">
+        <div>
+          <h2 className="sr-title road-card__title">{roadName || 'Útfelület'}</h2>
+          {isAdmin && detail && <div className="road-card__subtitle">{label} · {detail.id}</div>}
+        </div>
+        <button type="button" className="sr-icon-btn road-card__close" onClick={onClose} aria-label="Bezárás">
+          <X size={20} aria-hidden="true" />
         </button>
-      </div>
+      </header>
 
-      <div style={{ padding: '20px' }}>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            marginBottom: '10px',
-          }}>
-          <span style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>Road Conditions</span>
-          <span
-            style={{
-              background: getRQIColor(displayScore),
-              color: rqiTextColor(getRQIColor(displayScore)),
-              padding: '4px 12px',
-              borderRadius: '20px',
-              fontWeight: 'bold',
-              fontSize: '0.85rem',
-            }}>
-            {rqiScoreLabelHu(displayScore)}
-          </span>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
-          <span style={{ fontSize: '2.5rem', fontWeight: '800', lineHeight: 1 }}>
-            {displayScore !== undefined ? displayScore.toFixed(1) : '-'}
-          </span>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-             <span style={{ color: 'var(--text-dim)', fontSize: '0.9rem' }}>RQI-pontszám</span>
-             <span style={{ color: targetModel === 'dino' ? '#34d399' : '#60a5fa', fontSize: '0.7rem', fontWeight: 600, textTransform: 'uppercase' }}>
-                {sourceLabel} AI
-             </span>
-          </div>
-        </div>
-
-        {targetModel === 'dino' && detail.dino_p_bad != null && (
-          <div style={{ marginTop: '14px' }}>
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                fontSize: '0.75rem',
-                color: 'var(--text-dim)',
-                marginBottom: '4px',
-              }}>
-              <span>Rossz út valószínűsége</span>
-              <span style={{ color: 'white', fontWeight: 700 }}>
-                {Math.round(detail.dino_p_bad * 100)}%
-              </span>
-            </div>
-            <div
-              style={{
-                height: '6px',
-                borderRadius: '3px',
-                background: 'rgba(255,255,255,0.1)',
-                overflow: 'hidden',
-              }}>
-              <div
-                style={{
-                  width: `${Math.round(detail.dino_p_bad * 100)}%`,
-                  height: '100%',
-                  background: detail.dino_p_bad >= 0.5 ? '#f87171' : '#34d399',
-                  transition: 'width 0.3s ease',
-                }}
-              />
-            </div>
-          </div>
-        )}
-
-        {detail.street_view_url && (
-          <a
-            href={detail.street_view_url}
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{
-              marginTop: '14px',
-              width: '100%',
-              boxSizing: 'border-box',
-              padding: '9px',
-              background: 'rgba(59,130,246,0.15)',
-              border: '1px solid rgba(59,130,246,0.4)',
-              borderRadius: '8px',
-              color: '#93c5fd',
-              textDecoration: 'none',
-              fontSize: '0.9rem',
-              fontWeight: 600,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '8px',
-            }}>
-            <span>🛣️</span> Megnyitás Street View-ban
-          </a>
-        )}
-
-        <div
-          style={{
-            marginTop: '15px',
-            paddingTop: '15px',
-            borderTop: '1px solid rgba(255,255,255,0.1)',
-            fontSize: '0.9rem',
-            color: 'var(--text-dim)',
-          }}>
-          {/* The RQI is as current as the Street View image, not our download. */}
-          <div data-testid="capture-date">
-            Kép készült:{' '}
-            <span style={{ color: staleCapture ? '#fbbf24' : 'var(--text-main)', fontWeight: 600 }}>
-              {formatCaptureDate(detail.capture_date)}
+      {loading ? (
+        <div className="road-card__body sr-muted" role="status">Részletek betöltése…</div>
+      ) : detail && (
+        <div className="road-card__body">
+          {imgUrl && imgUrl !== failedImage ? (
+            <img className="road-card__image" src={imgUrl} alt="Utcaképfelvétel az útfelületről" onError={() => setFailedImage(imgUrl)} />
+          ) : (
+            <div className="sr-stat sr-muted">A felvétel nem érhető el.</div>
+          )}
+          <div className="road-card__row">
+            <span className="sr-badge" style={{ backgroundColor: color, color: rqiTextColor(color) }}>
+              {rqiScoreLabelHu(score)}
             </span>
-            {captureAge && <span> ({captureAge})</span>}
+            {score != null && <span className="road-card__dim">{formatScaleScore(score)}</span>}
           </div>
-          {staleCapture && (
-            <div
-              role="note"
-              style={{
-                marginTop: '8px',
-                padding: '8px 10px',
-                background: 'rgba(251,191,36,0.12)',
-                border: '1px solid rgba(251,191,36,0.4)',
-                borderRadius: '8px',
-                color: '#fcd34d',
-                fontSize: '0.8rem',
-                lineHeight: 1.35,
-              }}>
-              ⚠️ {STALE_AFTER_YEARS} évnél régebbi kép — az út állapota azóta változhatott.
+          {badProbability != null && (
+            <div>
+              <div className="road-card__row road-card__dim">
+                <span>Rossz út valószínűsége</span>
+                <strong className="road-card__strong">{formatPercent(badProbability)}</strong>
+              </div>
+              <div className="road-meter"><div style={{ width: `${badProbability * 100}%` }} /></div>
             </div>
           )}
-          <div style={{ marginTop: '6px', fontSize: '0.8rem' }}>
-            Letöltve:{' '}
-            {detail.created_at ? new Date(detail.created_at).toLocaleDateString() : 'ismeretlen'}
+          <div className="road-card__stats">
+            <div className="sr-stat">
+              <div className="sr-muted">Megbízhatóság:</div>{' '}
+              <strong>ismeretlen</strong>
+            </div>
+            <div className="sr-stat" data-testid="capture-date">
+              <div className="sr-muted">Felvétel ideje:</div>{' '}
+              <strong>{formatCaptureDate(detail.capture_date)}</strong>
+              {captureAge && <span> ({captureAge})</span>}
+            </div>
           </div>
-          {/* Correction flow is an admin-only surface (backend enforces the same
-              rule); hiding it keeps the public read-only card clean. */}
+          {staleCapture ? (
+            <p role="note" className="road-note">
+              {STALE_AFTER_YEARS} évnél régebbi kép. Az út állapota azóta változhatott.
+            </p>
+          ) : (
+            <p className="road-card__dim">A becslés a felvétel idején látható állapotot mutatja.</p>
+          )}
+          {detail.street_view_url && (
+            <a className="sr-btn road-link" href={detail.street_view_url} target="_blank" rel="noopener noreferrer">
+              <Camera size={18} aria-hidden="true" /> {CAPTURE_LINK_LABEL}
+            </a>
+          )}
           {isAdmin && (
-            <button
-              onClick={() => onTrain(detail.id)}
-              style={{
-                marginTop: '10px',
-                width: '100%',
-                padding: '8px',
-                background: 'rgba(255,255,255,0.1)',
-                border: '1px solid rgba(255,255,255,0.2)',
-                borderRadius: '8px',
-                color: 'white',
-                cursor: 'pointer',
-                fontSize: '0.9rem',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: '8px',
-              }}>
-              <span>✏️</span> Train / Correct
-            </button>
+            <>
+              <div className="road-card__dim">
+                Letöltve: {detail.created_at ? new Date(detail.created_at).toLocaleDateString('hu-HU') : 'ismeretlen'}
+              </div>
+              <button type="button" className="sr-btn sr-btn--block" onClick={() => onTrain(detail.id)}>
+                Címkézés javítása
+              </button>
+            </>
           )}
         </div>
-      </div>
-    </div>
+      )}
+    </section>
   )
 }
-
-export default PointDetailCard

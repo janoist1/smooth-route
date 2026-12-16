@@ -50,7 +50,7 @@ export interface RouteSummary {
  */
 export const rqiClassColor = (score?: number | null): string => {
   if (score == null || !Number.isFinite(score)) return RQI_UNKNOWN.color
-  return rqiLevel(nearestRqiLevel(score))?.color ?? RQI_UNKNOWN.color
+  return getRQIColor(nearestRqiLevel(score))
 }
 
 const nonNegative = (value: unknown): number =>

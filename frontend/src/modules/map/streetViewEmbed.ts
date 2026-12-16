@@ -1,7 +1,10 @@
 import { streetViewEmbedUrl } from './segments/geometry'
 import type { PathMidpoint } from './segments/geometry'
 
-export const STREET_VIEW_TITLE = 'Street View előnézet'
+export const CAPTURE_PREVIEW_TITLE = 'Utcaképfelvétel előnézete'
+export const CAPTURE_LINK_LABEL = 'Felvétel megnyitása'
+
+const STREET_VIEW_TITLE = 'Street View előnézet'
 export const STREET_VIEW_FLIP_LABEL = 'Másik irány'
 export const STREET_VIEW_LINK_LABEL = 'Megnyitás Street View-ban'
 
@@ -22,7 +25,8 @@ export function createStreetViewPreview(key: string, { lat, lng, heading }: Path
   iframe.setAttribute('src', streetViewEmbedUrl(key, lat, lng, heading))
 
   const flip = document.createElement('button')
-  flip.setAttribute('type', 'button')
+  flip.type = 'button'
+  flip.className = 'sr-btn'
   flip.textContent = STREET_VIEW_FLIP_LABEL
   let reversed = false
   flip.addEventListener('click', () => {
