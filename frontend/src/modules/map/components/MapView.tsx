@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { MapContainer, TileLayer, CircleMarker, Polyline, useMapEvents } from 'react-leaflet'
+import { MapContainer, TileLayer, CircleMarker, Polyline, useMapEvents, ZoomControl } from 'react-leaflet'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
-import { useMap } from '../hooks'
+import { useKozutState, useMap } from '../hooks'
 import { useRoadSegments } from '../segments/hooks'
 import { layersForZoom, segmentWeight } from '../segments/style'
 import { pathMidpoint } from '../segments/geometry'
@@ -14,11 +14,9 @@ import { useResearchAccess } from '../../research'
 import SegmentDetailCard from './SegmentDetailCard'
 import SegmentLayer from './SegmentLayer'
 import { KozutLayer, KozutLayerToggle } from './KozutLayer'
-import MapStyleSwitcher from './MapStyleSwitcher'
 import RoutePlanner from './RoutePlanner'
-import type { MapStyle } from './MapStyleSwitcher'
 
-import { getRQIColor, resolveRqi } from '../../ui'
+import { MAP_COLORS, getRQIColor, resolveRqi } from '../../ui'
 import { useRqiDisplaySource } from '../../settings/hooks'
 import QualityGridLayer from './QualityGridLayer'
 import StaleImageToggle from './StaleImageToggle'
@@ -28,8 +26,6 @@ import { BASE_MAPS } from '../baseMaps'
 import { routingAttribution } from '../routingAttribution'
 import { isStaleCapture } from '../captureDate'
 
-// Helper to handle map events
-// Helper to handle map events
 const MapEvents = ({
   onMove,
 }: {
@@ -43,8 +39,6 @@ const MapEvents = ({
       onMove(bbox, [center.lat, center.lng], map.getZoom())
     },
   })
-
-
 
   return null
 }
@@ -147,6 +141,10 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     points,
     grid,
     loading,
+    roadDataRequest,
+    fetchGrid,
+    fetchPoints,
+    fetchKozutSegments,
     selectPoint,
     selectedPointDetail,
     loadingDetail,
@@ -161,6 +159,7 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     segments,
     segmentsLoading,
     segmentsError,
+    retrySegments,
     segmentsEmpty,
     segmentsSupported,
     selectedSegment,
@@ -175,14 +174,13 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
   const canViewKozut = research?.active === true || (isAdmin && viewer?.canViewKozut === true)
   // Optional overlays + the layers popover, remembered per browser.
   const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(loadLayerPrefs)
-  const updateLayerPrefs = (patch: Partial<LayerPrefs>) => setLayerPrefs(prev => {
-    const next = { ...prev, ...patch }
-    saveLayerPrefs(next)
-    return next
-  })
+  const updateLayerPrefs = (patch: Partial<LayerPrefs>) => setLayerPrefs(prev => ({ ...prev, ...patch }))
+  useEffect(() => saveLayerPrefs(layerPrefs), [layerPrefs])
   const showKozut = layerPrefs.kozut
   const dimStale = layerPrefs.dimStale
-  const [mapStyle, setMapStyle] = useState<MapStyle>('dark')
+  const mapStyle = layerPrefs.mapStyle
+  const mapRef = useRef<L.Map>(null)
+  const { status: kozutStatus } = useKozutState()
   // One canvas for every vector layer (segments, dots, route). The tolerance
   // widens the hit area so thin road lines can be tapped on a phone.
   const [renderer] = useState(() => L.canvas({ padding: 0.5, tolerance: 6 }))
@@ -197,12 +195,21 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
   const dots = !isAdmin ? []
     : layers.frames ? points : layers.segments && selectedSegment ? segmentFrames : []
   const pointCardOpen = isAdmin && Boolean(selectedPointDetail || loadingDetail)
+  const frameRoadName = selectedPointDetail && selectedSegment
+    && segmentFrames.some(frame => frame.id === selectedPointDetail.id)
+    ? selectedSegment.roadName?.trim()
+    : undefined
   const showStaleToggle = dots.length > 0 || (layers.segments && segments.length > 0)
+
+  const dismissDetails = React.useCallback(() => {
+    selectPoint(null)
+    selectSegment(null)
+  }, [selectPoint, selectSegment])
 
   // Keyboard: Escape closes the open card (point card first, then segment).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
+      if (e.key !== 'Escape' || e.defaultPrevented) return
       if (pointCardOpen) selectPoint(null)
       else if (selectedSegment) selectSegment(null)
     }
@@ -210,36 +217,43 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
     return () => window.removeEventListener('keydown', onKey)
   }, [pointCardOpen, selectedSegment, selectPoint, selectSegment])
 
-  // The route is drawn UNDER the segments. SegmentLayer re-sorts its lines in
-  // its own effects; this parent effect runs after them on every render and
-  // puts the route back at the very bottom of the shared canvas.
-  const routeCasingRef = useRef<L.Polyline | null>(null)
-  const routeCoreRef = useRef<L.Polyline | null>(null)
-  // The faint alternatives are clickable and mounted after the segments, so
-  // they are pushed down too (just above the route) and segment clicks win.
+  // Share the segment canvas so alternative clicks still work where they
+  // diverge from roads. Keep the route band below the quality-coloured paths.
+  const routeRef = useRef<L.Polyline | null>(null)
   const altLinesRef = useRef(new Map<number, L.Polyline>())
   useEffect(() => {
+    routeRef.current?.bringToBack()
     altLinesRef.current.forEach(line => line.bringToBack())
-    routeCoreRef.current?.bringToBack()
-    routeCasingRef.current?.bringToBack()
   })
 
-  // Unified handler for map moves
-  const handleMapMove = React.useCallback(
-    (bbox: number[], center: [number, number], zoom: number) => {
-      onMapMove(bbox, center, zoom)
-    },
-    [onMapMove],
-  )
+  const viewportRequestVisible =
+    (roadDataRequest?.layer === 'grid' && layers.grid) ||
+    (roadDataRequest?.layer === 'frames' && layers.frames && isAdmin)
+  const roadDataLoading = (viewportRequestVisible && loading) || (layers.segments && segmentsLoading)
+  const segmentLoadFailed = layers.segments && Boolean(segmentsError)
+  const viewportLoadFailed = viewportRequestVisible && roadDataRequest?.failed
+  const kozutLoadFailed = canViewKozut && showKozut && kozutStatus === 'error'
+  const retryViewport = (layer: 'grid' | 'frames' | 'kozut') => {
+    const map = mapRef.current
+    if (!map) return
+    const bounds = map.getBounds()
+    const bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()]
+    const query = { bbox, zoom: map.getZoom() }
+    if (layer === 'grid') fetchGrid(query)
+    else if (layer === 'frames') fetchPoints(bbox)
+    else fetchKozutSegments(query)
+  }
 
   return (
-    <div style={{ height: '100vh', width: '100vw', position: 'relative' }}>
+    <div className="map-view">
       <MapContainer
+        ref={mapRef}
         center={viewport.center}
         zoom={viewport.zoom}
         preferCanvas={true}
         renderer={renderer}
-        style={{ height: '100%', width: '100%', background: '#111' }}>
+        zoomControl={false}>
+        <ZoomControl position="bottomright" zoomInTitle="Nagyítás" zoomOutTitle="Kicsinyítés" />
         {/* Keyed by style: the recolouring className is fixed when a layer is created. */}
         <TileLayer
           key={mapStyle}
@@ -248,16 +262,12 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           maxZoom={BASE_MAPS[mapStyle].maxZoom}
           className={BASE_MAPS[mapStyle].className}
         />
-        <MapEvents onMove={handleMapMove} />
+        <MapEvents onMove={onMapMove} />
         <MapController viewport={viewport} />
         <MapClickHandler />
 
         <SegmentFocusController focus={segmentFocus} selected={selectedSegment} />
 
-        {/* Route. With road segments on screen it is a blue "tube" with a dark
-            core: the coloured segments sit in the core, and a stretch without
-            quality data stays visibly blue-and-dark. */}
-        {/* Other alternatives: faint, tap one to select it. */}
         {routeAlternatives
           ?.filter(r => r.index !== selectedRouteIndex)
           .map(r => (
@@ -268,47 +278,23 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
                 else altLinesRef.current.delete(r.index)
               }}
               positions={r.points}
-              eventHandlers={{ click: () => selectRouteAlternative(r.index) }}
-              pathOptions={{ color: '#94a3b8', weight: 6, opacity: 0.35, lineCap: 'round' }}
+              eventHandlers={{ click: () => {
+                if (!pickingLocationFor) selectRouteAlternative(r.index)
+              } }}
+              pathOptions={{ color: MAP_COLORS.routeAlt, weight: 6, opacity: 0.8, lineCap: 'round' }}
             />
           ))}
 
-        {routePoints && layers.segments && (
-          <>
-            <Polyline
-              ref={routeCasingRef}
-              positions={routePoints}
-              attribution={routingAttribution(routeAlternatives?.find(r => r.index === selectedRouteIndex)?.provider)}
-              interactive={false}
-              pathOptions={{
-                color: '#3b82f6', // blue-500
-                weight: segmentWeight(viewport.zoom) + 8,
-                opacity: 0.9,
-                lineCap: 'round',
-              }}
-            />
-            <Polyline
-              ref={routeCoreRef}
-              positions={routePoints}
-              interactive={false}
-              pathOptions={{
-                color: '#0b1220',
-                weight: segmentWeight(viewport.zoom) + 2,
-                opacity: 1,
-                lineCap: 'round',
-              }}
-            />
-          </>
-        )}
-        {routePoints && !layers.segments && (
+        {routePoints && (
           <Polyline
+            ref={routeRef}
             positions={routePoints}
             attribution={routingAttribution(routeAlternatives?.find(r => r.index === selectedRouteIndex)?.provider)}
             interactive={false}
             pathOptions={{
-              color: '#3b82f6', // blue-500
-              weight: 6,
-              opacity: 0.6,
+              color: MAP_COLORS.route,
+              weight: layers.segments ? segmentWeight(viewport.zoom) + 8 : 6,
+              opacity: 0.85,
               lineCap: 'round',
             }}
           />
@@ -329,7 +315,13 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           />
         )}
 
-        {canViewKozut && showKozut && <KozutLayer interactive={!pickingLocationFor} />}
+        {canViewKozut && showKozut && (
+          <KozutLayer
+            interactive={!pickingLocationFor}
+            detailOpen={Boolean(selectedSegment) || pointCardOpen}
+            onOpen={dismissDetails}
+          />
+        )}
 
         {/* Frame dots: the whole viewport at street level, otherwise only the
             frames of the selected segment. */}
@@ -338,52 +330,46 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           const faded = dimStale && isStaleCapture(point.capture_date)
 
           return (
-          <CircleMarker
-            key={point.id}
-            center={[point.latitude, point.longitude]}
-            radius={layers.segments ? 5 : 6}
-            pathOptions={{
-              // On top of a same-coloured road line a dot needs a dark rim.
-              color: layers.segments ? '#0b1220' : getRQIColor(score),
-              fillColor: getRQIColor(score),
-              fillOpacity: faded ? 0.12 : layers.segments ? 0.95 : 0.7,
-              opacity: faded ? 0.25 : 1,
-              weight: layers.segments ? 1.5 : 1
-            }}
-            eventHandlers={{
-              click: () => {
-                  if (!pickingLocationFor) {
-                      selectPoint(point.id)
-                  }
-              },
-            }}
-          />
-        )})}
+            <CircleMarker
+              key={point.id}
+              center={[point.latitude, point.longitude]}
+              radius={layers.segments ? 5 : 6}
+              pathOptions={{
+                // On top of a same-coloured road line a dot needs a dark rim.
+                color: layers.segments ? MAP_COLORS.casing : getRQIColor(score),
+                fillColor: getRQIColor(score),
+                fillOpacity: faded ? 0.12 : layers.segments ? 0.95 : 0.7,
+                opacity: faded ? 0.25 : 1,
+                weight: layers.segments ? 1.5 : 1,
+              }}
+              eventHandlers={{
+                click: () => {
+                  if (!pickingLocationFor) selectPoint(point.id)
+                },
+              }}
+            />
+          )
+        })}
       </MapContainer>
 
       <RoutePlanner />
 
-      <MapStyleSwitcher currentStyle={mapStyle} onChange={setMapStyle} />
+      <MapLayersControl
+        mapStyle={mapStyle}
+        onMapStyleChange={style => updateLayerPrefs({ mapStyle: style })}
+        open={layerPrefs.open}
+        onOpenChange={open => updateLayerPrefs({ open })}
+        activeCount={(canViewKozut && showKozut ? 1 : 0) + (showStaleToggle && dimStale ? 1 : 0)}
+      >
+        {canViewKozut && (
+          <KozutLayerToggle enabled={showKozut} onChange={kozut => updateLayerPrefs({ kozut })} zoom={viewport.zoom} />
+        )}
+        {showStaleToggle && (
+          <StaleImageToggle enabled={dimStale} onChange={value => updateLayerPrefs({ dimStale: value })} />
+        )}
+      </MapLayersControl>
 
-      {/* Optional overlays behind one small layers button. Capture dates exist
-          for frame dots and road segments (not the grid). */}
-      {(canViewKozut || showStaleToggle) && (
-        <MapLayersControl
-          open={layerPrefs.open}
-          onOpenChange={open => updateLayerPrefs({ open })}
-          activeCount={(canViewKozut && showKozut ? 1 : 0) + (dimStale ? 1 : 0)}
-        >
-          {canViewKozut && (
-            <KozutLayerToggle enabled={showKozut} onChange={kozut => updateLayerPrefs({ kozut })} zoom={viewport.zoom} />
-          )}
-          {showStaleToggle && (
-            <StaleImageToggle enabled={dimStale} onChange={value => updateLayerPrefs({ dimStale: value })} />
-          )}
-        </MapLayersControl>
-      )}
-
-      {/* Segment detail. A frame's own card (below) can open next to it; on a
-          phone the segment sheet steps aside until that card is closed. */}
+      {/* Both detail cards share the same slot. A frame takes priority when open. */}
       {selectedSegment && (
         <SegmentDetailCard
           segment={selectedSegment}
@@ -396,30 +382,50 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
           a frame of the selected segment is not part of that list. */}
       {pointCardOpen && (
         <PointDetailCard
-          detail={selectedPointDetail!}
+          detail={selectedPointDetail}
+          roadName={frameRoadName}
           loading={loadingDetail}
           onClose={() => selectPoint(null)}
           onTrain={onTrain}
         />
       )}
 
-      {/* Nothing to draw here: say so instead of showing a bare map. With the
-          Közút layer on, the map is not bare (its lines cover the area), so
-          "no measured road" would be misleading: only errors are shown then. */}
-      {layers.segments && !loading && !segmentsLoading
-        && (segmentsError || (segmentsEmpty && !(canViewKozut && showKozut))) && (
-        <div className="map-notice" role="status">
-          {segmentsError
-            ? 'Az útszakaszok betöltése nem sikerült.'
-            : 'Ezen a területen még nincs felmért út.'}
-        </div>
-      )}
+      <div className="map-notices">
+        {segmentLoadFailed && (
+          <MapLoadError message="Az útszakaszok betöltése nem sikerült." onRetry={retrySegments} />
+        )}
+        {viewportLoadFailed && (
+          <MapLoadError
+            message={roadDataRequest.layer === 'grid'
+              ? 'Az útminőségi áttekintés betöltése nem sikerült.'
+              : 'A felvételek betöltése nem sikerült.'}
+            onRetry={() => retryViewport(roadDataRequest.layer)}
+          />
+        )}
+        {kozutLoadFailed && (
+          <MapLoadError message="A mérések betöltése nem sikerült." onRetry={() => retryViewport('kozut')} />
+        )}
+        {roadDataLoading && (
+          <div className="map-notice sr-panel" role="status">
+            <span className="map-notice__spinner" aria-hidden="true" />
+            Útadatok betöltése…
+          </div>
+        )}
+        {layers.segments && segmentsEmpty && !roadDataLoading && !viewportLoadFailed && !kozutLoadFailed && (
+          <div className="map-notice sr-panel" role="status">
+            Erről a környékről még nincs értékelésünk.
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
 
-      {(loading || (layers.segments && segmentsLoading)) && (
-        <div className="map-notice" role="status">
-          Útadatok betöltése…
-        </div>
-      )}
+function MapLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="map-notice--error sr-panel">
+      <div role="alert">{message}</div>
+      <button type="button" className="sr-btn" onClick={onRetry}>Újrapróbálás</button>
     </div>
   )
 }

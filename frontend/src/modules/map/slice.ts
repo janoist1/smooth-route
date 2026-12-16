@@ -6,6 +6,9 @@ import type { KozutSegment, MapState, RoadPoint, RoadPointDetail } from './types
 import type { QualityGrid } from './aggregation'
 import type { SerializedError } from '@reduxjs/toolkit'
 
+const isRequestFailure = (error: SerializedError) =>
+  error.name !== 'AbortError' && error.message !== 'Aborted'
+
 type SagaRejectedAction = PayloadAction<unknown, string, never, SerializedError>
 
 export const initialState: MapState = {
@@ -14,6 +17,7 @@ export const initialState: MapState = {
   grid: null,
   loading: false,
   error: null,
+  roadDataRequest: null,
   selectedPointId: null,
   selectedPointDetail: null,
   loadingDetail: false,
@@ -27,8 +31,8 @@ export const initialState: MapState = {
   isPlanningRoute: false,
   isAnalyzingRoute: false,
   routeAnalysisJobId: null,
-  origin: 'Budapest, Aulich utca 1.',
-  destination: 'Székesfehérvár',
+  origin: '',
+  destination: '',
   pickingLocationFor: null,
 }
 
@@ -145,41 +149,38 @@ const mapSlice = createSlice({
         state.kozut.status = 'error'
       })
 
-      .addCase(fetchPoints.pending, state => {
+      .addCase(fetchPoints.pending, (state, action) => {
         state.loading = true
-        state.error = null
+        state.roadDataRequest = { layer: 'frames', id: action.meta.requestId, failed: false }
       })
-      .addCase(fetchPoints.fulfilled, (state, action: PayloadAction<RoadPoint[]>) => {
+      .addCase(fetchPoints.fulfilled, (state, action) => {
+        if (state.roadDataRequest?.id !== action.meta.requestId) return
         state.loading = false
         state.points = action.payload
         // Raw points and the quality grid are mutually exclusive views.
         state.grid = null
       })
-      .addCase(fetchPoints.rejected, (state, _action) => {
+      .addCase(fetchPoints.rejected, (state, action) => {
+        if (state.roadDataRequest?.id !== action.meta.requestId) return
         state.loading = false
-        const action = _action as SagaRejectedAction
-        // Ignore AbortErrors (cancelled requests)
-        if (action.error.name !== 'AbortError' && action.error.message !== 'Aborted') {
-          state.error = action.error.message || 'Failed to fetch points'
-        }
+        state.roadDataRequest.failed = isRequestFailure(action.error)
       })
 
       // Quality-grid overview (zoomed out)
-      .addCase(fetchGrid.pending, state => {
+      .addCase(fetchGrid.pending, (state, action) => {
         state.loading = true
-        state.error = null
+        state.roadDataRequest = { layer: 'grid', id: action.meta.requestId, failed: false }
       })
-      .addCase(fetchGrid.fulfilled, (state, action: PayloadAction<QualityGrid>) => {
+      .addCase(fetchGrid.fulfilled, (state, action) => {
+        if (state.roadDataRequest?.id !== action.meta.requestId) return
         state.loading = false
         state.grid = action.payload
         state.points = []
       })
-      .addCase(fetchGrid.rejected, (state, _action) => {
+      .addCase(fetchGrid.rejected, (state, action) => {
+        if (state.roadDataRequest?.id !== action.meta.requestId) return
         state.loading = false
-        const action = _action as SagaRejectedAction
-        if (action.error.name !== 'AbortError' && action.error.message !== 'Aborted') {
-          state.error = action.error.message || 'Failed to fetch overview'
-        }
+        state.roadDataRequest.failed = isRequestFailure(action.error)
       })
       .addCase(fetchPointDetail.pending, state => {
         state.loadingDetail = true
@@ -209,7 +210,7 @@ const mapSlice = createSlice({
         const action = _action as SagaRejectedAction
         if (action.error.name === 'AbortError' || action.error.message === 'Aborted') return
         state.isPlanningRoute = false
-        state.error = action.error.message || 'Route planning failed'
+        state.error = action.error.message || 'Az útvonaltervezés nem sikerült.'
       })
 
       // Route Analysis
@@ -224,7 +225,7 @@ const mapSlice = createSlice({
       .addCase(analyzeRoute.rejected, (state, _action) => {
         state.isAnalyzingRoute = false
         const action = _action as SagaRejectedAction
-        state.error = action.error.message || 'Analysis start failed'
+        state.error = action.error.message || 'Az elemzés indítása nem sikerült.'
       })
   },
 })

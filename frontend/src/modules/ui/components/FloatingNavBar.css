@@ -1,4 +1,4 @@
-.fnav {
+.fnav--legacy {
   --fnav-gap: 8px;
   position: fixed;
   top: 24px;
@@ -12,7 +12,7 @@
   pointer-events: none;
 }
 
-.fnav-links {
+.fnav--legacy .fnav-links {
   display: flex;
   gap: var(--fnav-gap);
   min-width: 0;
@@ -22,8 +22,8 @@
   pointer-events: auto;
 }
 
-.fnav-brand,
-.fnav-link {
+.fnav--legacy .fnav-brand,
+.fnav--legacy .fnav-link {
   display: flex;
   flex: none;
   align-items: center;
@@ -35,23 +35,23 @@
   text-decoration: none;
 }
 
-.fnav-brand {
+.fnav--legacy .fnav-brand {
   margin-top: 3px;
   padding: 5px 10px;
   border-radius: 12px;
   pointer-events: auto;
 }
 
-.fnav-brand img,
-.fnav-icon {
+.fnav--legacy .fnav-brand img,
+.fnav--legacy .fnav-icon {
   display: block;
 }
 
-.fnav-icon {
+.fnav--legacy .fnav-icon {
   line-height: 0;
 }
 
-.fnav-link {
+.fnav--legacy .fnav-link {
   gap: 8px;
   padding: 0 14px;
   border-radius: 9999px;
@@ -59,60 +59,136 @@
   font-weight: 500;
 }
 
-.fnav-link[aria-current="page"] {
+.fnav--legacy .fnav-link[aria-current="page"] {
   background: #0b63c5;
   color: #fff;
 }
 
-.fnav-brand:hover,
-.fnav-link:hover {
+.fnav--legacy .fnav-brand:hover,
+.fnav--legacy .fnav-link:hover {
   border-color: #93c5fd;
   color: #fff;
 }
 
-.fnav-brand:focus-visible,
-.fnav-link:focus-visible {
+.fnav--legacy .fnav-brand:focus-visible,
+.fnav--legacy .fnav-link:focus-visible {
   outline: 2px solid #93c5fd;
   outline-offset: 1px;
 }
 
 @media (min-width: 881px) {
-  .fnav-brand img {
+  .fnav--legacy .fnav-brand img {
     width: 148px;
     height: auto;
   }
 }
 
 @media (max-width: 880px) {
-  .fnav {
+  .fnav--legacy {
     --fnav-gap: 6px;
     top: 12px;
     right: 12px;
     max-width: calc(100% - 408px);
   }
 
-  .fnav .fnav-label {
+  .fnav--legacy .fnav-label {
     display: none;
   }
 
-  .fnav-brand {
+  .fnav--legacy .fnav-brand {
     padding: 5px;
   }
 
-  .fnav-link {
+  .fnav--legacy .fnav-link {
     width: 44px;
     padding: 0;
   }
 
   /* Clerk renders its sign-in button with inline padding. */
-  .fnav .fnav-btn:not(.fnav-link) {
+  .fnav--legacy .fnav-btn:not(.fnav-link) {
     padding: 9px !important;
   }
 }
 
 @media (max-width: 600px) {
-  .fnav {
+  .fnav--legacy {
     /* The planner moves below the nav. Reserve the top-left for Leaflet zoom. */
     max-width: calc(100% - 76px);
+  }
+}
+
+.fnav--public {
+  position: fixed;
+  top: var(--sr-gutter);
+  left: var(--sr-gutter);
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  gap: var(--sr-space-1);
+  max-width: calc(100% - 2 * var(--sr-gutter));
+  padding: var(--sr-space-1);
+}
+
+.fnav--public .fnav-links {
+  display: flex;
+  gap: var(--sr-space-1);
+  min-width: 0;
+  overflow-x: auto;
+  padding: var(--sr-space-1);
+  scrollbar-width: none;
+}
+
+.fnav--public :is(.fnav-brand, .fnav-link) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sr-space-2);
+  min-height: var(--sr-target);
+  padding-inline: var(--sr-space-3);
+  border-radius: var(--sr-radius);
+  color: var(--sr-ink);
+  text-decoration: none;
+  font-size: var(--sr-text-md);
+  font-weight: 600;
+}
+
+.fnav--public .fnav-brand {
+  padding-inline: var(--sr-space-2);
+}
+
+.fnav--public :is(.fnav-icon, .fnav-brand img) {
+  display: block;
+  line-height: 0;
+}
+
+.fnav--public .fnav-link:is(:hover, [aria-current='page']) {
+  background: var(--sr-brand-tint);
+  color: var(--sr-brand-strong);
+}
+
+@media (min-width: 881px) {
+  .fnav--public .fnav-brand img {
+    width: 148px;
+    height: 37px;
+  }
+}
+
+@media (max-width: 600px) {
+  .fnav--public {
+    right: var(--sr-gutter);
+  }
+
+  .fnav--public .fnav-label {
+    display: none;
+  }
+
+  .fnav--public .fnav-link {
+    min-width: var(--sr-target);
+    padding: 0;
+  }
+
+  .fnav--public .fnav-btn:not(.fnav-link) {
+    padding: var(--sr-space-2) !important;
   }
 }

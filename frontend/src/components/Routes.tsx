@@ -2,9 +2,10 @@ import React, { Suspense, lazy } from 'react'
 import { Routes as RouterRoutes, Route } from 'react-router-dom'
 import { RequireAdmin } from 'modules/auth'
 import HomePage from './HomePage'
+import NotFoundPage from './pages/NotFoundPage'
 import { ROUTES } from '../routes'
 
-// Only the map (HomePage) is in the initial bundle. Other pages load on navigation.
+// Home and the small 404 page are eager. Other pages load on navigation.
 const AboutPage = lazy(() => import('./pages/AboutPage'))
 
 const adminPages = [
@@ -76,11 +77,12 @@ const Routes: React.FC = () => {
       <Route path={ROUTES.HOME.path} element={<HomePage />} />
       <Route
         path={ROUTES.ABOUT.path}
-        element={<Suspense fallback={<PageFallback />}><AboutPage /></Suspense>}
+        element={<Suspense fallback={<main className="sr-page" role="status">Betöltés…</main>}><AboutPage /></Suspense>}
       />
       {adminPages.map(([route, Page]) => (
         <Route key={route.path} path={route.path} element={<AdminPage><Page /></AdminPage>} />
       ))}
+      <Route path="*" element={<NotFoundPage />} />
     </RouterRoutes>
   )
 }

@@ -6,15 +6,15 @@ interface StaleImageToggleProps {
   onChange: (enabled: boolean) => void
 }
 
-// Map filter (a row of the layers popover): dim points whose Street View image
+// Map filter (a row of the layers popover): dim points whose street-level image
 // is older than the threshold, so the user sees where quality may be outdated.
 const StaleImageToggle: React.FC<StaleImageToggleProps> = ({ enabled, onChange }) => (
   <label
     className="map-layers__item"
-    title={`${STALE_AFTER_YEARS} évnél régebbi Street View-képből becsült pontok halványítása`}
+    title={`${STALE_AFTER_YEARS} évnél régebbi felvételeken alapuló becslések halványítása`}
   >
     <input type="checkbox" checked={enabled} onChange={e => onChange(e.target.checked)} />
-    Régi képek halványítása (&gt;{STALE_AFTER_YEARS} év)
+    Régi felvételek halványítása
   </label>
 )
 

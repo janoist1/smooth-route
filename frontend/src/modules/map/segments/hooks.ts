@@ -2,8 +2,9 @@ import { useMemo } from 'react'
 import { useDispatch, useSelector } from 'react-redux'
 import { actions } from './slice'
 import * as selectors from './selectors'
+import type { AppDispatch } from '../../../store'
 import type { RoadPoint } from '../types'
-import type { Bounds, RoadSegment, RouteQuality } from './types'
+import type { Bounds, LatLng, RoadSegment, RouteQuality } from './types'
 
 // Controller hook: the only way components reach the road-segment state.
 export interface UseRoadSegments {
@@ -25,13 +26,15 @@ export interface UseRoadSegments {
   /** One-shot request to fit the map to a segment. */
   segmentFocus: { bounds: Bounds; seq: number } | null
 
+  retrySegments: () => void
+  refreshRouteQuality: (path: LatLng[]) => void
   selectSegment: (segment: RoadSegment | null) => void
   /** Select + fit the map to the segment (used by the route summary list). */
   focusSegment: (segment: RoadSegment) => void
 }
 
 export const useRoadSegments = (): UseRoadSegments => {
-  const dispatch = useDispatch()
+  const dispatch = useDispatch<AppDispatch>()
 
   const segments = useSelector(selectors.selectSegments)
   const segmentsLoading = useSelector(selectors.selectSegmentsLoading)
@@ -47,6 +50,7 @@ export const useRoadSegments = (): UseRoadSegments => {
 
   const bound = useMemo(
     () => ({
+      refreshRouteQuality: (path: LatLng[]) => { dispatch(actions.fetchRouteQuality(path)) },
       selectSegment: (segment: RoadSegment | null) => {
         dispatch(actions.selectSegment(segment))
       },
@@ -63,6 +67,7 @@ export const useRoadSegments = (): UseRoadSegments => {
     segmentsError,
     segmentsEmpty:
       lastQuery !== null && !segmentsLoading && !segmentsError && segments.length === 0,
+    retrySegments: () => { if (lastQuery) dispatch(actions.fetchSegments(lastQuery)) },
     segmentsSupported,
     selectedSegment,
     segmentFrames,

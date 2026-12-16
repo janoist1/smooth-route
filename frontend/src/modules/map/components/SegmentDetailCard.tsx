@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
+import { Camera, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useViewer } from '../../auth'
-import { RQI_LEVELS, RQI_UNKNOWN, getRQIColor } from '../../ui'
+import { RQI_UNKNOWN, getRQIColor, rqiTextColor } from '../../ui'
 import { STALE_AFTER_YEARS } from '../captureDate'
 import { KOZUT_ATTRIBUTION } from '../kozutStyle'
 import type { RoadSegment } from '../segments/types'
@@ -14,18 +15,14 @@ import {
   formatCaptureRange,
   formatLength,
   formatPercent,
+  formatScaleScore,
   formatScore,
   highwayLabelHu,
   rqiLabelHu,
   segmentTitle,
 } from '../segments/labels'
-import { getStreetViewEmbedKey, STREET_VIEW_FLIP_LABEL, STREET_VIEW_LINK_LABEL, STREET_VIEW_TITLE } from '../streetViewEmbed'
+import { getStreetViewEmbedKey, STREET_VIEW_FLIP_LABEL, CAPTURE_LINK_LABEL, CAPTURE_PREVIEW_TITLE } from '../streetViewEmbed'
 import './roadCards.css'
-
-// "5 = kiváló, 1 = nagyon rossz" — read from the canonical scale, best first.
-const SCALE_HINT = `${RQI_LEVELS[0].value} = ${RQI_LEVELS[0].label_hu.toLowerCase()}, ${
-  RQI_LEVELS[RQI_LEVELS.length - 1].value
-} = ${RQI_LEVELS[RQI_LEVELS.length - 1].label_hu.toLowerCase()}`
 
 interface SegmentDetailCardProps {
   segment: RoadSegment
@@ -44,12 +41,12 @@ function StreetViewPreview({ embedKey, midpoint }: { embedKey: string; midpoint:
     <div className="street-view-preview">
       <iframe
         src={streetViewEmbedUrl(embedKey, lat, lng, heading + (reversed ? 180 : 0))}
-        title={STREET_VIEW_TITLE}
+        title={CAPTURE_PREVIEW_TITLE}
         loading="lazy"
         allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
       />
-      <button type="button" onClick={() => setReversed(value => !value)}>{STREET_VIEW_FLIP_LABEL}</button>
+      <button className="sr-btn" type="button" onClick={() => setReversed(value => !value)}>{STREET_VIEW_FLIP_LABEL}</button>
     </div>
   )
 }
@@ -77,29 +74,27 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
 
   return (
     <section
-      className={`road-card${behind ? ' road-card--behind' : ''}`}
-      aria-label="Útszakasz részletei"
-      style={{ '--road-color': color } as React.CSSProperties}>
+      className={`road-card sr-panel${behind ? ' road-card--behind' : ''}`}
+      aria-label="Útszakasz részletei">
       <header className="road-card__header">
-        <div style={{ minWidth: 0 }}>
-          <h2 className="road-card__title">{title}</h2>
+        <div>
+          <h2 className="sr-title road-card__title">{title}</h2>
           <div className="road-card__subtitle" data-testid="segment-subtitle">
             {subtitle}
           </div>
         </div>
-        <button className="road-card__close" onClick={onClose} aria-label="Bezárás">
-          ×
+        <button type="button" className="sr-icon-btn road-card__close" onClick={onClose} aria-label="Bezárás">
+          <X size={20} aria-hidden="true" />
         </button>
       </header>
 
       <div className="road-card__body">
         {/* Quality: class label + the continuous score behind it */}
         <div className="road-card__row" data-testid="segment-quality">
-          <span className="road-badge">{rqiLabelHu(segment.rqi)}</span>
+          <span className="sr-badge" style={{ backgroundColor: color, color: rqiTextColor(color) }}>{rqiLabelHu(segment.rqi)}</span>
           {!measured && segment.score != null && (
             <span className="road-card__dim">
-              Pontszám: <span className="road-card__strong">{formatScore(segment.score)}</span>{' '}
-              ({SCALE_HINT})
+              {formatScaleScore(segment.score)}
             </span>
           )}
         </div>
@@ -130,62 +125,51 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
               <span className="road-card__strong">{formatPercent(segment.pBad)}</span>
             </div>
             <div className="road-meter">
-              <div
-                style={{
-                  width: formatPercent(segment.pBad),
-                  background: segment.pBad >= 0.5 ? '#f87171' : '#34d399',
-                }}
-              />
+              <div style={{ width: `${segment.pBad * 100}%` }} />
             </div>
           </div>
         )}
 
-        {!measured && <div data-testid="segment-confidence">
-          <div className="road-card__row">
-            <span>
-              Megbízhatóság:{' '}
-              <span className="road-card__strong">
-                {confidenceLabelHu(segment.confidenceLevel)}
-              </span>{' '}
-              <span className="road-card__dim">({formatPercent(segment.confidence)})</span>
-            </span>
-            <span className="road-confidence-steps" aria-hidden="true">
-              {[1, 2, 3].map(step => (
-                <span key={step} className={step <= steps ? 'is-on' : undefined} />
-              ))}
-            </span>
-          </div>
-          <div className="road-card__dim" style={{ marginTop: 2 }}>
-            {segment.humanChecked
-              ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
-              : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
-          </div>
-        </div>}
-
-        {/* The estimate is as current as the Street View images it is based on. */}
-        {!measured && <div>
-          <div data-testid="segment-capture">
-            Képek készültek:{' '}
-            <span
-              className="road-card__strong"
-              style={staleness === 'all' ? { color: '#fbbf24' } : undefined}>
-              {formatCaptureRange(segment.captureDateMin, segment.captureDateMax)}
-            </span>
-          </div>
-          {staleness === 'all' && (
-            <div role="note" className="road-note" style={{ marginTop: 8 }}>
-              ⚠️ {STALE_AFTER_YEARS} évnél régebbi képek — az út állapota azóta változhatott.
+        {!measured && (
+          <>
+            <div className="road-card__stats">
+              <div className="sr-stat" data-testid="segment-confidence">
+                <div className="sr-muted">Megbízhatóság:</div>{' '}
+                <strong>{confidenceLabelHu(segment.confidenceLevel)}</strong>{' '}
+                <span className="sr-muted">({formatPercent(segment.confidence)})</span>
+                <div className="road-confidence-steps" aria-hidden="true">
+                  {[1, 2, 3].map(step => (
+                    <span key={step} className={step <= steps ? 'is-on' : undefined} />
+                  ))}
+                </div>
+              </div>
+              <div className="sr-stat" data-testid="segment-capture">
+                <div className="sr-muted">Felvétel ideje:</div>{' '}
+                <strong>{formatCaptureRange(segment.captureDateMin, segment.captureDateMax)}</strong>
+              </div>
             </div>
-          )}
-          {staleness === 'some' && (
-            <div className="road-card__dim" style={{ marginTop: 4 }} data-testid="segment-partly-stale">
-              A képek egy része {STALE_AFTER_YEARS} évnél régebbi.
-            </div>
-          )}
-        </div>}
+            <p className="road-card__dim" data-testid="segment-confidence-explanation">
+              {segment.humanChecked
+                ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
+                : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
+            </p>
+            {staleness === 'all' ? (
+              <p role="note" className="road-note">
+                {STALE_AFTER_YEARS} évnél régebbi képek. Az út állapota azóta változhatott.
+              </p>
+            ) : (
+              <p className="road-card__dim">
+                A becslés a felvételek idején látható állapotot mutatja.
+                {staleness === 'some' && (
+                  <span data-testid="segment-partly-stale"> A képek egy része {STALE_AFTER_YEARS} évnél régebbi.</span>
+                )}
+              </p>
+            )}
+          </>
+        )}
 
         {isAdmin && !loading && (!measured || segment.nImages > 0) && (
-          <Link className="road-link" to={`/training/quick?segment=${encodeURIComponent(segment.id)}`}>
+          <Link className="sr-btn road-link" to={`/training/quick?segment=${encodeURIComponent(segment.id)}`}>
             Képek címkézése
           </Link>
         )}
@@ -196,11 +180,11 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
 
         {midpoint && (
           <a
-            className="road-link"
+            className="sr-btn road-link"
             href={streetViewUrl(midpoint.lat, midpoint.lng, midpoint.heading)}
             target="_blank"
             rel="noopener noreferrer">
-            <span aria-hidden="true">🛣️</span> {STREET_VIEW_LINK_LABEL}
+            <Camera size={18} aria-hidden="true" /> {CAPTURE_LINK_LABEL}
           </a>
         )}
       </div>

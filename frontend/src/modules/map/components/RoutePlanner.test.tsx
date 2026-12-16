@@ -46,19 +46,19 @@ describe('RoutePlanner analyze button', () => {
   it('is hidden for anonymous visitors (processRoute needs an admin)', () => {
     viewer = null
     render(<RoutePlanner />)
-    expect(screen.getByRole('button', { name: /Útvonal Mutatása/ })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /Elemzés Indítása/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Útvonal keresése/ })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Elemzés indítása/ })).not.toBeInTheDocument()
   })
 
   it('is hidden for a signed-in non-admin', () => {
     viewer = { clerkId: 'user_1', email: null, role: 'user' }
     render(<RoutePlanner />)
-    expect(screen.queryByRole('button', { name: /Elemzés Indítása/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Elemzés indítása/ })).not.toBeInTheDocument()
   })
 
   it('is shown to an admin once a route is planned', () => {
     viewer = { clerkId: 'user_1', email: null, role: 'admin' }
     render(<RoutePlanner />)
-    expect(screen.getByRole('button', { name: /Elemzés Indítása/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Elemzés indítása/ })).toBeInTheDocument()
   })
 })

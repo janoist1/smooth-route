@@ -56,34 +56,44 @@ describe('Simaút storefront', () => {
 
   it('lets visitors learn more from the welcome card and return to the map', async () => {
     renderRoute()
-    const about = within(screen.getByRole('region', welcome)).getByRole('link', { name: 'Mi ez?' })
+    const about = within(screen.getByRole('region', welcome)).getByRole('link', { name: 'Mi ez a térkép?' })
     expect(about).toHaveAttribute('href', '/rolunk')
     fireEvent.click(about)
-    expect(await screen.findByRole('heading', { name: 'Mi ez?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Rólunk' })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('link', { name: 'Vissza a térképhez' }))
     expect(screen.getByText('Térkép betöltve')).toBeInTheDocument()
     expect(screen.queryByRole('region', welcome)).not.toBeInTheDocument()
   })
 
-  it('provides a Névjegy link and a logo link in the floating nav', async () => {
+  it('provides a Rólunk link and a logo link in the floating nav', async () => {
     renderRoute()
     const nav = within(screen.getByRole('navigation', { name: 'Fő navigáció' }))
     expect(nav.getByRole('link', { name: 'Simaút – térkép' })).toHaveAttribute('href', '/')
     expect(nav.getByRole('link', { name: 'Térkép' })).toHaveAttribute('aria-current', 'page')
-    const about = nav.getByRole('link', { name: 'Névjegy' })
+    const about = nav.getByRole('link', { name: 'Rólunk' })
     expect(about).toHaveAttribute('href', '/rolunk')
     fireEvent.click(about)
-    expect(await screen.findByRole('link', { name: 'Névjegy' })).toHaveAttribute('aria-current', 'page')
+    expect(await screen.findByRole('link', { name: 'Rólunk' })).toHaveAttribute('aria-current', 'page')
   })
 
   it('renders the public About headings and scale on a direct visit', async () => {
     renderRoute('/rolunk')
-    expect(await screen.findByRole('heading', { level: 1, name: 'Mi ez?' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Rólunk' })).toBeInTheDocument()
     for (const name of ['Hogyan működik?', 'Célunk', 'GYIK']) {
       expect(screen.getByRole('heading', { level: 2, name })).toBeInTheDocument()
     }
-    expect(screen.getByText(/Kiváló, Jó, Közepes, Rossz, Nagyon rossz/)).toBeInTheDocument()
+    const legend = within(screen.getByRole('list', { name: 'Útminőségi szintek' }))
+    expect(legend.getAllByRole('listitem').map(chip => chip.textContent)).toEqual([
+      'Kiváló', 'Jó', 'Közepes', 'Rossz', 'Nagyon rossz',
+    ])
     expect(screen.queryByRole('region', welcome)).not.toBeInTheDocument()
+  })
+
+  it('renders the public 404 and lets the visitor return to the map', () => {
+    renderRoute('/ismeretlen')
+    expect(screen.getByRole('heading', { name: 'Ilyen oldal nincs.' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('link', { name: 'Vissza a térképhez' }))
+    expect(screen.getByText('Térkép betöltve')).toBeInTheDocument()
   })
 
   it('does not show the welcome card on admin routes', async () => {

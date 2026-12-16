@@ -36,15 +36,15 @@ export default function WelcomeCard() {
   if (!visible) return null
 
   return (
-    <section className="map-welcome" aria-labelledby={headingId}>
-      <h1 id={headingId}>Jó tudni, merre simább.</h1>
+    <section className="map-welcome sr-panel" aria-labelledby={headingId}>
+      <h1 className="sr-title" id={headingId}>Jó tudni, merre simább.</h1>
       <p>
         Nézd meg a már elemzett utak becsült állapotát indulás előtt.
         Hasonlítsd össze a térképen látható utakat, és keress simább lehetőséget.
       </p>
       <div className="map-welcome__actions">
-        <button type="button" onClick={() => setVisible(false)}>Vágjunk bele</button>
-        <Link to={ROUTES.ABOUT.path}>Mi ez?</Link>
+        <button className="sr-btn sr-btn--primary" type="button" onClick={() => setVisible(false)}>Vágjunk bele</button>
+        <Link to={ROUTES.ABOUT.path}>Mi ez a térkép?</Link>
       </div>
     </section>
   )
