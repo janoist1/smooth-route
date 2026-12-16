@@ -22,7 +22,7 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | **RQI model / `ml/`** | [ml/README.md](ml/README.md), [docs/GLOSSARY.md](docs/GLOSSARY.md) | `frontend/**` |
 | **Road segments / route quality** | [docs/API_SURFACE.md](docs/API_SURFACE.md) (road-segment layer); per-side (travel-direction) quality: [docs/ROAD_SIDES.md](docs/ROAD_SIDES.md); config `backend/config/segment_aggregation.json` ([DEVELOPMENT.md](DEVELOPMENT.md#segment-aggregation-config)); ML recipe: [ml/README.md](ml/README.md#segment-evaluation) | `frontend/**` unless UI |
 | **Collecting frames** (Street View quota, network collection, post-processing) | [DEVELOPMENT.md — Collecting Street View frames safely](DEVELOPMENT.md#collecting-street-view-frames-safely) | `ml/**` |
-| **Frontend UI** | [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md) | `ml/**` |
+| **Frontend UI** | [frontend/ARCHITECTURE.md](frontend/ARCHITECTURE.md); public-surface look: [docs/BRAND.md](docs/BRAND.md#components-and-layout) | `ml/**` |
 | **Backend API / GraphQL** | [docs/API_SURFACE.md](docs/API_SURFACE.md); config, tables, deps: [DEVELOPMENT.md](DEVELOPMENT.md) | `ml/**`, `frontend/**` |
 | **Publishing / deploy / auth / queue / quotas** | [docs/PUBLISH_PLAN.md](docs/PUBLISH_PLAN.md) — strategy + your phase only | other phases |
 | **Releasing** (Neon publish + `master` deploy, rollback, smoke) | [docs/RELEASE.md](docs/RELEASE.md); `backend/scripts/publish.py`, `smoke_public_api.py`, `release_rehearsal.sh` | `ml/**`, `frontend/**` |
@@ -36,7 +36,7 @@ public site is read-only (Vercel + Neon); analysis runs locally.
 | **Team, briefs, merge/push flow** | [docs/TEAM.md](docs/TEAM.md) | — |
 | **Ticket board** (what's in progress, your ticket) | `python3 tools/board.py list` — rules in [docs/TEAM.md](docs/TEAM.md#ticket-board) | — |
 | **Launch copy / name / checklist** | [docs/LAUNCH.md](docs/LAUNCH.md); Hungarian brand copy: [brand/copy.md](brand/copy.md) | — |
-| **Logo / visual identity** | [docs/BRAND.md](docs/BRAND.md); Hungarian road visuals (facts, sources): [docs/research/hu-road-visuals.md](docs/research/hu-road-visuals.md); offline comparison: [brand/preview.html](brand/preview.html); tokens: [brand/palette.json](brand/palette.json); palette check: [brand/check_palettes.py](brand/check_palettes.py); rounds 1–2: [brand/archive/round-2/BRAND.md](brand/archive/round-2/BRAND.md) | `ml/**`, `frontend/**` |
+| **Logo / visual identity / UI tokens** | [docs/BRAND.md](docs/BRAND.md) (live identity "Kék tábla 2.0": colour families, tokens, type, layout); tokens: [brand/palette.json](brand/palette.json) → `frontend/src/styles/tokens.css` + `modules/ui/brand.ts`; logo/icon sources: `brand/t6/`; palette check: [brand/check_palettes.py](brand/check_palettes.py); Hungarian road visuals: [docs/research/hu-road-visuals.md](docs/research/hu-road-visuals.md); old rounds: `brand/archive/` | `ml/**` |
 | **Product context / similar initiatives** (competitors, reusable datasets, OSM smoothness routing, partners) | [docs/LANDSCAPE.md](docs/LANDSCAPE.md) | — |
 
 Never load `docs/archive/**`, `ml/legacy/`, `scripts/legacy/` — history only.
