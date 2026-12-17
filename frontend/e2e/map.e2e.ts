@@ -50,10 +50,29 @@ test('map loads with the road-quality grid when zoomed out', async ({ page }) =>
   await page.goto(mapUrl(BUDAPEST, 12))
 
   await expect(page.locator('.leaflet-container')).toBeVisible()
-  await expect(page.getByText('Jelmagyarázat')).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Jelmagyarázat' })).toBeVisible()
   await grid
   // OpenStreetMap attribution is required wherever road geometry is drawn.
   await expect(page.locator('.leaflet-control-attribution')).toContainText('OpenStreetMap')
+})
+
+test('a failed segment query can be retried and an empty response gets a hint', async ({ page }) => {
+  let recover = false
+  await page.route('**/graphql', route => {
+    const body = route.request().postDataJSON() as { operationName?: string }
+    if (body.operationName !== 'GetRoadSegments') return route.fallback()
+    return route.fulfill({
+      json: recover
+        ? { data: { roadSegments: [] } }
+        : { errors: [{ message: 'Test failure' }] },
+    })
+  })
+
+  await page.goto(mapUrl(BUDAPEST, 13))
+  await expect(page.getByRole('alert')).toContainText('Az útszakaszok betöltése nem sikerült.')
+  recover = true
+  await page.getByRole('button', { name: 'Újrapróbálás' }).click()
+  await expect(page.getByRole('status')).toContainText('Erről a környékről még nincs értékelésünk.')
 })
 
 test('zooming in switches grid → road segments → frame dots', async ({ page }) => {
@@ -91,10 +110,10 @@ test('clicking a road segment opens its card', async ({ page, isMobile }) => {
 
   const card = page.getByRole('region', { name: 'Útszakasz részletei' })
   await expect(card).toBeVisible()
-  await expect(card.getByTestId('segment-quality')).toContainText('Pontszám')
+  await expect(card.getByTestId('segment-quality')).toContainText('skálán')
   await expect(card.getByTestId('segment-pbad')).toContainText('%')
   await expect(card.getByTestId('segment-confidence')).toContainText('Megbízhatóság')
-  await expect(card.getByRole('link', { name: /Street View/ })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: 'Helyszín megtekintése a Google Térképen' })).toHaveAttribute(
     'href',
     /^https:\/\/www\.google\.com\/maps\//,
   )
@@ -103,11 +122,15 @@ test('clicking a road segment opens its card', async ({ page, isMobile }) => {
   await expect(card).toBeHidden()
 })
 
-test('clicking a frame dot opens the point card', async ({ page, isMobile }) => {
+test('clicking a frame dot opens the point card for an admin', async ({ page, isMobile }) => {
+  await mockGql(page, 'Viewer', { me: { clerkId: 'map-test', email: null, role: 'admin' } })
+  await mockGql(page, 'ViewerKozutAccess', { me: { canViewKozut: false } })
   const pointsResponse = waitForGql<PointsData>(page, 'GetPoints', hasPoints)
   await page.goto(mapUrl(BUDAPEST, 17))
   const { points } = ((await (await pointsResponse).json()) as { data: PointsData }).data
   await expect(page).toHaveURL(/[?&]z=17\b/)
+
+  await expect(page.getByRole('link', { name: 'Admin', exact: true })).toBeAttached()
 
   // Nearest dot to the middle of the map that no floating panel covers.
   const { centre, toScreen } = await screenProjector(page)
@@ -121,8 +144,8 @@ test('clicking a frame dot opens the point card', async ({ page, isMobile }) => 
   await press(page, isMobile, target)
   await detail
 
-  await expect(page.getByTestId('capture-date')).toContainText('Kép készült:')
-  await expect(page.getByRole('link', { name: /Street View/ })).toHaveAttribute(
+  await expect(page.getByTestId('capture-date')).toContainText('Felvétel ideje:')
+  await expect(page.getByRole('link', { name: 'Felvétel megnyitása' })).toHaveAttribute(
     'href',
     /^https:\/\/www\.google\.com\/maps\//,
   )
@@ -172,28 +195,36 @@ test('route planner: alternatives, selection and quality summary', async ({ page
     },
   })
 
-  // Zoom 12 (grid level): routes are plain lines, not the "tube" over segments.
+  // Zoom 12 (grid level): the selected route uses a narrower violet line.
   await page.goto(mapUrl(BALATON, 12))
   await expect(page).toHaveURL(/[?&]z=12\b/)
 
   // On a phone the planner starts folded into its round button.
-  const origin = page.getByPlaceholder('pl. Budapest, Hősök tere')
+  const origin = page.getByRole('textbox', { name: 'Honnan' })
   if (isMobile && !(await origin.isVisible())) {
-    await page.getByTitle('Útvonaltervezés és Elemzés').click()
+    await page.getByRole('button', { name: 'Útvonaltervező megnyitása' }).click()
   }
   await origin.fill('Siófok')
-  await page.getByPlaceholder('pl. Szeged, Dóm tér').fill('Balatonfüred')
+  await page.getByRole('textbox', { name: 'Hová' }).fill('Balatonfüred')
   const request = page.waitForRequest(r => {
     if (!r.url().endsWith('/graphql')) return false
     return (r.postDataJSON() as { operationName?: string } | null)?.operationName === 'RouteAlternatives'
   })
   const firstQuality = page.waitForResponse(r => gqlOperation(r) === 'GetRouteQuality')
-  await page.getByRole('button', { name: /Útvonal Mutatása/ }).click()
+  await page.getByRole('button', { name: /Útvonal keresése/ }).click()
 
   expect((await request).postDataJSON().variables).toEqual({
     origin: 'Siófok',
     destination: 'Balatonfüred',
   })
+
+  // Phone: the bottom sheet drops to its peek summary so the route shows on
+  // the map; tapping it opens the alternatives.
+  if (isMobile) {
+    const peek = page.getByRole('button', { name: 'Útvonal részletei' })
+    await expect(peek).toContainText('2 változat')
+    await peek.click()
+  }
 
   // Both alternatives, badged; the confident smoothest one is selected by default.
   const alternatives = page.getByRole('region', { name: 'Útvonal-változatok' })
@@ -214,12 +245,14 @@ test('route planner: alternatives, selection and quality summary', async ({ page
   const path = (await nextQuality).postDataJSON().variables.path as [number, number][]
   expect(path[0][0]).toBeCloseTo(BALATON.lat, 5)
 
-  // The selected route crosses the map centre: the vector canvas turns blue there.
-  const { centre } = await screenProjector(page)
+  // The map fits the planned routes; the selected one turns the vector canvas
+  // violet at its midpoint.
   await expect
     .poll(async () => {
-      const px = await canvasPixel(page, centre.x, centre.y)
-      return px !== null && px.a > 0 && px.b > px.r + 40 && px.b > px.g
+      const { toScreen } = await screenProjector(page)
+      const mid = toScreen(BALATON.lat, BALATON.lng)
+      const px = await canvasPixel(page, mid.x, mid.y)
+      return px !== null && px.a > 0 && px.b > px.r + 40 && px.r > px.g + 30
     })
     .toBe(true)
 
@@ -227,5 +260,5 @@ test('route planner: alternatives, selection and quality summary', async ({ page
   await expect(summary.getByTestId('route-total')).toContainText('km')
 
   // Anonymous visitors only get the preview, not the (auth-only) analysis.
-  await expect(page.getByRole('button', { name: /Elemzés Indítása/ })).toBeHidden()
+  await expect(page.getByRole('button', { name: /Elemzés indítása/ })).toBeHidden()
 })

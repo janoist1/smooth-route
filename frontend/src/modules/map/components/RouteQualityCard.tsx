@@ -1,5 +1,6 @@
 import React from 'react'
-import { getRQIColor } from '../../ui'
+import { getRQIColor, RQI_UNKNOWN, rqiTextColor } from '../../ui'
+import { formatDuration, type RouteAlternative } from '../alternatives'
 import type { RoadSegment, RouteQuality } from '../segments/types'
 import {
   formatKm,
@@ -10,14 +11,17 @@ import {
   segmentTitle,
 } from '../segments/labels'
 import { summarizeRouteQuality } from '../segments/routeSummary'
+import RouteQualityBar from './RouteQualityBar'
 import './roadCards.css'
 
 interface RouteQualityCardProps {
   quality: RouteQuality | null
+  route?: Pick<RouteAlternative, 'summary' | 'durationS'>
   loading: boolean
   error: string | null
   /** A "worst segment" was clicked: show it on the map. */
   onSelectSegment: (segment: RoadSegment) => void
+  onRetry?: () => void
 }
 
 /** How many of the worst segments the compact card lists. */
@@ -33,14 +37,16 @@ const roadColor = (color: string) => ({ '--road-color': color }) as React.CSSPro
  */
 const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
   quality,
+  route,
   loading,
   error,
   onSelectSegment,
+  onRetry,
 }) => {
   if (loading) {
     return (
       <section className="route-quality" aria-label="Útvonal minősége" aria-busy="true">
-        <h4 className="route-quality__title">Útvonal minősége</h4>
+        <h3 className="sr-title route-quality__title">Útvonal minősége</h3>
         <div className="road-card__dim">Útminőség számítása…</div>
       </section>
     )
@@ -49,10 +55,11 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
   if (error) {
     return (
       <section className="route-quality" aria-label="Útvonal minősége">
-        <h4 className="route-quality__title">Útvonal minősége</h4>
-        <div role="alert" style={{ color: '#fca5a5' }}>
+        <h3 className="sr-title route-quality__title">Útvonal minősége</h3>
+        <div role="alert" className="sr-alert">
           Az útvonal minősége most nem érhető el.
         </div>
+        {onRetry && <button type="button" className="sr-btn" onClick={onRetry}>Újrapróbálás</button>}
       </section>
     )
   }
@@ -64,14 +71,19 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
 
   return (
     <section className="route-quality" aria-label="Útvonal minősége">
-      <h4 className="route-quality__title">Útvonal minősége</h4>
+      <h3 className="sr-title route-quality__title">Útvonal minősége</h3>
+      {route && (
+        <div className="road-card__dim">
+          {route.summary && `${route.summary} · `}{formatDuration(route.durationS)}
+        </div>
+      )}
 
       <div className="route-quality__stats">
-        <div data-testid="route-total">
+        <div className="sr-stat" data-testid="route-total">
           <div className="route-quality__stat-value">{formatKm(summary.totalLengthM)}</div>
           <div className="road-card__dim">teljes hossz</div>
         </div>
-        <div data-testid="route-coverage" style={{ textAlign: 'right' }}>
+        <div className="sr-stat" data-testid="route-coverage">
           <div className="route-quality__stat-value">{formatPercent(summary.coverage)}</div>
           <div className="road-card__dim">
             felmérve{summary.hasData ? ` (${formatKm(summary.coveredLengthM)})` : ''}
@@ -79,37 +91,17 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
         </div>
       </div>
 
+      <RouteQualityBar summary={summary} />
+
       {!summary.hasData ? (
         <div className="route-quality__empty" role="status">
           <strong>Nincs adat erre az útvonalra.</strong>
-          <div className="road-card__dim" style={{ marginTop: 2 }}>
-            Az útvonal menti utakat még nem mértük fel, ezért a minőségéről nem tudunk mit mondani.
+          <div className="road-card__dim">
+            Az útvonal menti utakról még nincs értékelésünk.
           </div>
         </div>
       ) : (
         <>
-          <div
-            className="route-quality__bar"
-            role="img"
-            aria-label={
-              summary.classes
-                .filter(c => c.lengthM > 0)
-                .map(c => `${c.label}: ${formatKm(c.lengthM)}`)
-                .join(', ') +
-              (summary.unknownShare > 0.005 ? `, nincs adat: ${formatPercent(summary.unknownShare)}` : '')
-            }>
-            {summary.classes
-              .filter(c => c.share > 0)
-              .map(c => (
-                <span
-                  key={c.rqi}
-                  data-testid={`route-bar-${c.key}`}
-                  title={`${c.label}: ${formatKm(c.lengthM)}`}
-                  style={{ width: `${(c.share * 100).toFixed(2)}%`, background: c.color }}
-                />
-              ))}
-          </div>
-
           <ul className="route-quality__legend">
             {summary.classes
               .filter(c => c.lengthM > 0)
@@ -121,8 +113,8 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
               ))}
             {summary.unknownShare > 0.005 && (
               <li data-testid="route-class-unknown">
-                <span className="route-quality__dot" style={roadColor('rgba(255,255,255,0.25)')} />
-                nincs adat {formatPercent(summary.unknownShare)}
+                <span className="route-quality__dot" style={roadColor(RQI_UNKNOWN.color)} />
+                {RQI_UNKNOWN.label_hu} {formatPercent(summary.unknownShare)}
               </li>
             )}
           </ul>
@@ -130,9 +122,9 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
           <div data-testid="route-mean">
             Átlagos minőség:{' '}
             <span
-              className="road-badge"
+              className="sr-badge"
               data-testid="route-mean-badge"
-              style={roadColor(summary.meanColor)}>
+              style={{ backgroundColor: summary.meanColor, color: rqiTextColor(summary.meanColor) }}>
               {summary.meanLabel}
             </span>{' '}
             <span className="road-card__dim">({formatScore(summary.meanScore)}, hosszal súlyozva)</span>
@@ -146,8 +138,8 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
 
           {worst.length > 0 && (
             <div>
-              <div className="road-card__dim" style={{ marginBottom: 4 }}>
-                Legrosszabb szakaszok
+              <div className="road-card__dim">
+                Figyelmet érdemlő szakaszok
               </div>
               <ul className="route-quality__worst">
                 {worst.map(segment => (
@@ -168,6 +160,7 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
           )}
         </>
       )}
+      <p className="road-card__dim" data-testid="route-disclaimer">Tájékoztató jellegű becslés.</p>
     </section>
   )
 }

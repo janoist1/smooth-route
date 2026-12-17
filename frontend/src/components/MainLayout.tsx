@@ -3,12 +3,13 @@ import FloatingNav from './FloatingNav'
 
 interface MainLayoutProps {
   children: React.ReactNode
+  publicSurface?: boolean
 }
 
-const MainLayout: React.FC<MainLayoutProps> = ({ children }) => {
+const MainLayout: React.FC<MainLayoutProps> = ({ children, publicSurface = false }) => {
   return (
     <>
-      <FloatingNav />
+      <FloatingNav publicSurface={publicSurface} />
       {children}
     </>
   )

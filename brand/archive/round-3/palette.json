@@ -1,0 +1,106 @@
+{
+  "schema_version": 3,
+  "ticket": "T-122",
+  "date": "2026-12-02",
+  "status": "Design proposals; no runtime scale change",
+  "scale_source": "../shared/rqi_scale.json",
+  "map_order": "Best to worst, matching canonical level keys",
+  "palette_check": "check_palettes.py: normal >= 20, full-severity Machado deutan/protan >= 12; all pairs, CIELAB dE76, D65, display-gamut clipping",
+  "map_casing": "#302e2a",
+  "directions": [
+    {
+      "id": "1",
+      "name": "Országút",
+      "idea": "National-road wayfinding, opened into an independent identity.",
+      "colors": {
+        "primary": "#14633d",
+        "secondary": "#266da6",
+        "canvas": "#f2f1e7",
+        "surface": "#e1e5d6",
+        "ink": "#172c22",
+        "muted": "#58675b",
+        "dark": "#172c22",
+        "inverse": "#fcfbf2",
+        "border": "#c6cfc0",
+        "accent": "#266da6"
+      },
+      "typography": {
+        "display": "Archivo",
+        "display_weight": 650,
+        "display_width": 85,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
+      },
+      "map_levels": {
+        "excellent": "#0f6b5c",
+        "good": "#2fae8f",
+        "fair": "#e0a400",
+        "poor": "#e8632b",
+        "very_poor": "#b3172c"
+      },
+      "map_unknown": "#848882"
+    },
+    {
+      "id": "2",
+      "name": "Aszfalt és festék",
+      "idea": "Patched asphalt, bold white paint and a small yellow repair seam.",
+      "colors": {
+        "primary": "#242726",
+        "secondary": "#f2ca30",
+        "canvas": "#f4f3ec",
+        "surface": "#e0e0d7",
+        "ink": "#202322",
+        "muted": "#62665e",
+        "dark": "#202322",
+        "inverse": "#faf9f0",
+        "border": "#c3c6ba",
+        "accent": "#f2ca30"
+      },
+      "typography": {
+        "display": "Inter",
+        "display_weight": 850,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
+      },
+      "map_levels": {
+        "excellent": "#12675e",
+        "good": "#3cab91",
+        "fair": "#dfac16",
+        "poor": "#df672b",
+        "very_poor": "#ac1836"
+      },
+      "map_unknown": "#848882"
+    },
+    {
+      "id": "3",
+      "name": "Kátyú és kockakő",
+      "idea": "Budapest setts and two original surface profiles, rough above smooth.",
+      "colors": {
+        "primary": "#6e503d",
+        "secondary": "#b76a43",
+        "canvas": "#f3eee4",
+        "surface": "#e5dccd",
+        "ink": "#302e2a",
+        "muted": "#726453",
+        "dark": "#302e2a",
+        "inverse": "#faf3e6",
+        "border": "#cfc3b0",
+        "accent": "#e2bfa5"
+      },
+      "typography": {
+        "display": "Instrument Serif",
+        "display_weight": 400,
+        "body": "Inter",
+        "license": "SIL OFL 1.1"
+      },
+      "map_levels": {
+        "excellent": "#155e60",
+        "good": "#3fa68c",
+        "fair": "#dca51d",
+        "poor": "#e26a36",
+        "very_poor": "#a71932"
+      },
+      "map_unknown": "#848882"
+    }
+  ]
+}

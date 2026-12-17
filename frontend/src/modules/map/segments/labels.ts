@@ -39,8 +39,8 @@ export const confidenceExplanation = (
   reason?: string | null,
 ): string => {
   const n = Math.max(0, Math.round(nImages))
-  if (n === 0) return 'Nincs hozzá képkocka – a becslés nem ellenőrizhető.'
-  const basis = `${n} képkocka alapján`
+  if (n === 0) return 'Nincs hozzá fotófelvétel – a becslés nem ellenőrizhető.'
+  const basis = `${n} fotófelvétel alapján`
   if (reason === 'unlabelled_area' && level !== 'high') return `${basis}. ${UNLABELLED_AREA_HU}`
   switch (level) {
     case 'high':
@@ -119,6 +119,9 @@ export const formatPercent = (ratio?: number | null): string => {
 /** "2,3" — the continuous RQI score, one decimal; "–" when missing. */
 export const formatScore = (score?: number | null): string =>
   score == null || !Number.isFinite(score) ? '–' : formatDecimal(score, 1)
+
+export const formatScaleScore = (score: number): string =>
+  `${formatScore(score)} az ${Math.max(...RQI_CLASSES)}-ös skálán`
 
 /** "2019-06 – 2023-08", a single month when both ends match, "ismeretlen" when unknown. */
 export const formatCaptureRange = (min?: string | null, max?: string | null): string => {

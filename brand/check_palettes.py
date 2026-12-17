@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Check every map-colour pair in palette.json; standard library only.
+"""Check the live road-quality colours (shared/rqi_scale.json) and that the brand
+and route colours (palette.json) stay distinct from every level; standard library only.
 
 sRGB -> linear RGB -> Machado (severity 1.0) -> clip to display gamut ->
 D65 XYZ -> CIELAB -> Euclidean dE76. Normal vision skips the Machado matrix.
@@ -76,26 +77,34 @@ def main():
     args = parser.parse_args()
     palette = json.loads((ROOT / "palette.json").read_text())
     scale = json.loads((ROOT.parent / "shared/rqi_scale.json").read_text())
-    keys = [level["key"] for level in scale["levels"]]
+    levels = {level["key"]: level["color"] for level in scale["levels"]}
     labels = {level["key"]: level["label_en"] for level in scale["levels"]}
-    print("| Direction | Normal min dE76 | Deutan min dE76 | Protan min dE76 | Gate |")
-    print("|---|---:|---:|---:|---|")
+    # Non-data colours that sit on or next to the map must never be mistaken for a level.
+    others = {"brand": palette["colors"]["brand"], "route": palette["map"]["route"]}
+    labels.update({k: k for k in others})
     passed = True
     details = []
-    for direction in palette["directions"]:
-        colors = direction["map_levels"]
-        if list(colors) != keys:
-            raise ValueError(f"{direction['name']}: map keys/order must match shared/rqi_scale.json")
-        results = {vision: pairs(colors, vision) for vision in MATRICES}
+    print("| Check | Normal min dE76 | Deutan min dE76 | Protan min dE76 | Gate |")
+    print("|---|---:|---:|---:|---|")
+
+    def row(name, results):
+        nonlocal passed
         okay = all(results[v][0][0] >= THRESHOLDS[v] for v in MATRICES)
         passed &= okay
         minima = " | ".join(f"{results[v][0][0]:.2f}" for v in MATRICES)
-        print(f"| {direction['id']}. {direction['name']} | {minima} | {'PASS' if okay else 'FAIL'} |")
+        print(f"| {name} | {minima} | {'PASS' if okay else 'FAIL'} |")
         for vision, comparisons in results.items():
-            shown = comparisons if args.all_pairs else comparisons[:1]
-            for distance, a, b in shown:
-                details.append(f"{direction['id']} / {vision}: {labels[a]} - {labels[b]} = {distance:.4f}")
-    print("\nThresholds: normal >= 20; deutan >= 12; protan >= 12. All pairs, full severity.")
+            for distance, a, b in comparisons if args.all_pairs else comparisons[:1]:
+                details.append(f"{name} / {vision}: {labels[a]} - {labels[b]} = {distance:.4f}")
+
+    row("Quality levels (all pairs)", {v: pairs(levels, v) for v in MATRICES})
+    for key, color in others.items():
+        results = {}
+        for vision in MATRICES:
+            own = lab(color, vision)
+            results[vision] = sorted((math.dist(own, lab(c, vision)), key, k) for k, c in levels.items())
+        row(f"{key} {color} vs every level", results)
+    print("\nThresholds: normal >= 20; deutan >= 12; protan >= 12. Full severity.")
     print("\n".join(details))
     return 0 if passed else 1
 

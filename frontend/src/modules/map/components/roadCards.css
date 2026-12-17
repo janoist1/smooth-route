@@ -1,286 +1,462 @@
-/* Road-segment UI: segment detail card, route quality summary, legend.
-   Layout lives here (not inline) because it changes with the screen width:
-   the owner checks the site from a phone, so everything must work at 375 px. */
+.map-page {
+  --map-control-bottom: 44px;
+  --map-legend-bottom: var(--map-control-bottom);
+  --map-legend-height: 54px;
+  --map-zoom-height: calc(2 * var(--sr-target) + 2px);
+  --map-sheet-height: clamp(120px, calc(100dvh - 260px), 48dvh);
+  --map-sheet-offset: 0px;
+  position: relative;
+  height: 100dvh;
+}
 
-/* ---------- Segment detail card ---------- */
+.map-view,
+.map-view > .leaflet-container {
+  width: 100%;
+  height: 100%;
+}
 
-/* A frame's own card (admins only) takes the same slot; the segment card
-   steps aside until it is closed, so the two never overlap. */
+.map-view > .leaflet-container {
+  z-index: 0;
+}
+
 .road-card--behind {
   display: none;
 }
 
-.road-card {
+.road-card,
+.leaflet-pane .map-kozut-popup {
   position: absolute;
-  top: 84px; /* below the floating nav pills */
-  right: 24px;
+  top: var(--sr-public-top);
+  right: var(--sr-gutter);
   width: 320px;
-  max-height: calc(100vh - 230px); /* stays clear of the bottom-right controls */
-  max-height: calc(100dvh - 230px);
+  max-height: calc(100dvh - var(--sr-public-top) - var(--map-control-bottom) - var(--map-zoom-height) - var(--sr-target) - var(--sr-space-5));
   overflow-y: auto;
-  z-index: 1000;
-  background: var(--bg-panel);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: var(--glass-border);
-  border-radius: 16px;
-  box-shadow: var(--glass-shadow);
-  color: var(--text-main);
-  font-size: 0.9rem;
-  line-height: 1.35;
+  overscroll-behavior: contain;
+  z-index: 1050;
+  font-size: var(--sr-text-md);
+  line-height: 1.4;
+}
+
+.road-card__header,
+.route-planner__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sr-space-2);
 }
 
 .road-card__header {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 14px 14px 12px 16px;
-  border-left: 6px solid var(--road-color, #888);
-  border-radius: 16px 16px 0 0;
+  padding: var(--sr-space-4);
+  padding-block-end: var(--sr-space-3);
 }
 
 .road-card__title {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: var(--sr-text-lg);
   overflow-wrap: anywhere;
 }
 
+.road-card__subtitle,
+.road-card__dim {
+  color: var(--sr-muted);
+  font-size: var(--sr-text-sm);
+}
+
 .road-card__subtitle {
-  margin-top: 2px;
-  color: var(--text-dim);
-  font-size: 0.82rem;
+  margin-top: var(--sr-space-1);
 }
 
 .road-card__close {
   flex: none;
-  margin-left: auto;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.1);
-  color: #fff;
-  font-size: 20px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  margin: calc(-1 * var(--sr-space-2)) calc(-1 * var(--sr-space-2)) 0 0;
 }
 
 .road-card__body {
-  padding: 4px 16px 16px;
+  padding: 0 var(--sr-space-4) var(--sr-space-4);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--sr-space-3);
+}
+
+.road-card__body p,
+.route-alternatives p {
+  margin: 0;
 }
 
 .road-card__row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: var(--sr-space-2);
 }
 
-.road-card__dim {
-  color: var(--text-dim);
-  font-size: 0.8rem;
+.road-card__row .road-card__dim {
+  text-align: right;
+}
+
+.road-card__stats,
+.route-quality__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sr-space-2);
 }
 
 .road-card__strong {
-  color: var(--text-main);
+  color: var(--sr-ink);
   font-weight: 700;
 }
 
-.road-badge {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 20px;
-  background: var(--road-color, #888);
-  color: #000;
-  font-weight: 700;
-  font-size: 0.85rem;
-  white-space: nowrap;
+.road-card__image {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  object-fit: cover;
+  border-radius: var(--sr-radius);
 }
 
 .road-meter {
   height: 6px;
-  margin-top: 4px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.1);
+  margin-top: var(--sr-space-1);
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-border);
   overflow: hidden;
 }
 
 .road-meter > div {
   height: 100%;
+  background: var(--sr-brand);
 }
 
-/* Confidence: three steps, filled up to the level. */
 .road-confidence-steps {
-  display: inline-flex;
-  gap: 3px;
-  vertical-align: middle;
+  display: flex;
+  gap: var(--sr-space-1);
+  margin-top: var(--sr-space-1);
 }
 
 .road-confidence-steps > span {
   width: 14px;
   height: 6px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.18);
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-border-strong);
 }
 
-.road-confidence-steps > span.is-on {
-  background: #93c5fd;
+.road-confidence-steps > .is-on {
+  background: var(--sr-brand);
 }
 
 .road-note {
-  padding: 8px 10px;
-  background: rgba(251, 191, 36, 0.12);
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  border-radius: 8px;
-  color: #fcd34d;
-  font-size: 0.8rem;
+  padding: var(--sr-space-2);
+  border-radius: var(--sr-radius-sm);
+  background: var(--sr-canvas);
+  color: var(--sr-muted);
+  font-size: var(--sr-text-sm);
 }
 
-.road-link {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px; /* comfortable touch target */
-  padding: 9px;
-  background: rgba(59, 130, 246, 0.15);
-  border: 1px solid rgba(59, 130, 246, 0.4);
-  border-radius: 8px;
-  color: #93c5fd;
-  text-decoration: none;
-  font-weight: 600;
+.sr-btn.road-link {
+  color: var(--sr-brand-strong);
 }
 
 .street-view-preview {
   display: grid;
   justify-items: start;
-  gap: 6px;
+  gap: var(--sr-space-2);
 }
 
 .street-view-preview iframe {
   width: 100%;
   height: 200px; /* Minimum height supported by the Maps Embed API. */
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--sr-radius);
 }
 
-.street-view-preview button {
-  padding: 6px 10px;
-  border: 1px solid rgba(148, 163, 184, 0.55);
-  border-radius: 6px;
+.leaflet-kozutDetail-pane {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1050;
+}
+
+.leaflet-pane .map-kozut-popup {
+  pointer-events: auto;
+  /* Leaflet normally positions the popup next to its geographic anchor. */
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: 0;
+}
+
+.map-kozut-popup .leaflet-popup-content-wrapper {
   background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: 0.85em;
+  box-shadow: none;
+  padding: 0;
 }
 
-.kozut-popup .street-view-preview,
-.kozut-popup .road-link {
-  margin-top: 8px;
+.map-kozut-popup .leaflet-popup-content {
+  width: auto !important;
+  margin: 0;
 }
 
-/* ---------- Route quality summary (inside the route planner) ---------- */
+.map-kozut-popup .leaflet-popup-tip-container {
+  display: none;
+}
 
-.route-quality {
-  padding: 12px;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  font-size: 0.85rem;
-  line-height: 1.35;
+.kozut-popup {
+  display: grid;
+  gap: var(--sr-space-2);
+  padding: var(--sr-space-4);
+}
+
+.kozut-popup .sr-title {
+  padding-right: var(--sr-target);
+}
+
+.map-kozut-popup .leaflet-popup-close-button {
+  position: sticky;
+  top: 0;
+  float: right;
+}
+
+/* Route planner and summaries. */
+.route-planner,
+.route-planner-toggle {
+  position: absolute;
+  top: var(--sr-public-top);
+  left: var(--sr-gutter);
+  z-index: 1000;
+}
+
+.route-planner {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--sr-space-3);
+  width: 340px;
+  max-height: calc(100dvh - var(--sr-public-top) - var(--map-legend-bottom) - var(--map-legend-height) - var(--sr-space-2));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sr-space-4);
 }
 
-.route-quality__title {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: #9ca3af;
+.route-planner > * {
+  flex-shrink: 0;
 }
 
-.route-quality__stats {
+.route-planner__header {
+  align-items: center;
+  border-bottom: 1px solid var(--sr-border);
+  padding-bottom: var(--sr-space-1);
+}
+
+.route-planner__header .sr-title,
+.route-planner__header-actions {
   display: flex;
-  justify-content: space-between;
-  gap: 12px;
+  align-items: center;
+  gap: var(--sr-space-2);
 }
 
+.route-planner__header .sr-title {
+  font-size: var(--sr-text-xl);
+}
+
+.route-planner__header .sr-title svg {
+  color: var(--sr-brand);
+}
+
+.route-planner__field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--sr-target);
+  align-items: end;
+  gap: var(--sr-space-2);
+}
+
+.route-planner__field > button {
+  border: 1px solid var(--sr-border-strong);
+}
+
+.sr-panel.route-planner-toggle {
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--sr-border);
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-surface);
+  color: var(--sr-brand);
+}
+
+.sr-panel.route-planner-toggle:hover {
+  background: var(--sr-brand-tint);
+}
+
+.route-peek {
+  display: grid;
+  gap: var(--sr-space-2);
+  width: 100%;
+  min-height: var(--sr-target);
+  padding: var(--sr-space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--sr-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-peek__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sr-space-2);
+  font-size: var(--sr-text-md);
+}
+
+.route-peek__more {
+  margin-left: auto;
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.route-planner__grabber {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  margin: 0 calc(-1 * var(--sr-space-4)) calc(-1 * var(--sr-space-2));
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.route-planner__grabber span {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-border-strong);
+}
+
+.route-planner__job progress {
+  display: block;
+  width: 100%;
+  accent-color: var(--sr-brand);
+}
+
+.route-alternatives,
+.route-quality {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sr-space-2);
+  font-size: var(--sr-text-sm);
+  line-height: 1.4;
+}
+
+.route-alternative,
+.route-quality {
+  padding: var(--sr-space-3);
+  background: var(--sr-surface);
+  border: 1px solid var(--sr-border);
+  border-radius: var(--sr-radius);
+  color: var(--sr-ink);
+}
+
+.route-alternative {
+  display: grid;
+  gap: var(--sr-space-1);
+  text-align: left;
+}
+
+.route-alternative:hover {
+  background: var(--sr-canvas);
+}
+
+.route-alternative[aria-pressed='true'] {
+  border-color: var(--sr-route);
+  box-shadow: inset 0 0 0 1px var(--sr-route);
+}
+
+.route-alternative__heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sr-space-1) var(--sr-space-2);
+  overflow-wrap: anywhere;
+}
+
+.route-alternative__tag {
+  padding: var(--sr-space-1) var(--sr-space-2);
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-brand-tint);
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-xs);
+  font-weight: 600;
+}
+
+.route-alternative__tag[title] {
+  background: var(--sr-canvas);
+  color: var(--sr-muted);
+}
+
+.route-alternative__metrics {
+  font-size: var(--sr-text-md);
+  font-weight: 600;
+}
+
+.route-quality__title,
 .route-quality__stat-value {
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--sr-text-lg);
+  font-weight: 700;
 }
 
 .route-quality__bar {
   display: flex;
-  height: 14px;
-  border-radius: 7px;
+  height: 8px;
+  border-radius: var(--sr-radius-pill);
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.12); /* the unmeasured part shows through */
 }
 
-.route-quality__bar > span {
-  height: 100%;
-  min-width: 2px;
-  box-shadow: inset -1px 0 0 rgba(0, 0, 0, 0.45); /* divider: classes 1 and 2 share a colour */
+.route-quality__legend,
+.route-quality__worst {
+  list-style: none;
+  margin: 0;
+  padding: 0;
 }
 
 .route-quality__legend {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: 0.78rem;
-  color: var(--text-dim);
+  gap: var(--sr-space-1) var(--sr-space-3);
+  color: var(--sr-muted);
 }
 
 .route-quality__dot {
   display: inline-block;
   width: 9px;
   height: 9px;
-  margin-right: 5px;
+  margin-right: var(--sr-space-1);
   border-radius: 50%;
-  background: var(--road-color, #888);
+  background: var(--road-color);
 }
 
 .route-quality__worst {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+  display: grid;
+  gap: var(--sr-space-1);
+  margin-top: var(--sr-space-1);
 }
 
 .route-quality__worst button {
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 8px;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sr-space-2);
+  width: 100%;
+  min-height: var(--sr-target);
+  padding: var(--sr-space-1) var(--sr-space-2);
   text-align: left;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 4px solid var(--road-color, #888);
-  border-radius: 6px;
-  color: var(--text-main);
-  font-size: 0.82rem;
+  background: var(--sr-canvas);
+  border: 1px solid var(--sr-border);
+  border-left: 4px solid var(--road-color);
+  border-radius: var(--sr-radius-sm);
+  color: var(--sr-ink);
+  font-size: var(--sr-text-sm);
 }
 
-.route-quality__worst button:hover,
-.route-quality__worst button:focus-visible {
-  background: rgba(255, 255, 255, 0.14);
+.route-quality__worst button:hover {
+  background: var(--sr-brand-tint);
 }
 
 .route-quality__worst-name {
@@ -292,203 +468,224 @@
 }
 
 .route-quality__empty {
-  padding: 10px;
-  border-radius: 6px;
-  background: rgba(148, 163, 184, 0.12);
-  border: 1px dashed rgba(148, 163, 184, 0.5);
-  color: var(--text-main);
+  padding: var(--sr-space-2);
+  border-radius: var(--sr-radius-sm);
+  background: var(--sr-canvas);
 }
 
-/* ---------- Route planner panel (position only; the rest stays inline) ---------- */
-
-.route-planner {
-  position: absolute;
-  top: 20px;
-  left: 60px;
-  z-index: 1000;
-  width: 320px;
-  /* Stops above the (collapsed) legend button in the bottom-left corner. */
-  max-height: calc(100vh - 100px);
-  max-height: calc(100dvh - 100px);
-  overflow-y: auto;
-}
-
-.route-planner-toggle {
-  position: absolute;
-  top: 20px;
-  left: 60px;
-  z-index: 1000;
-}
-
-/* ---------- Közút measurement controls ---------- */
-
-.kozut-layer-toggle [role="status"] {
-  margin-top: 2px;
-}
-
-/* Layers button + popover (optional overlays), above the map-style switcher. */
+/* Layers and zoom share the right-hand controls column. */
 .map-layers {
   position: absolute;
-  right: 30px;
-  bottom: 100px;
-  z-index: 1000;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
+  right: var(--sr-gutter);
+  bottom: calc(var(--map-sheet-offset) + var(--map-control-bottom) + var(--map-zoom-height) + var(--sr-space-2));
+  z-index: 1010;
 }
 
-.map-layers__button {
+.sr-panel.map-layers__button {
   position: relative;
-  width: 40px;
-  height: 40px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border-radius: 12px;
-  background: var(--bg-panel);
-  backdrop-filter: blur(10px);
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  color: var(--text-main);
-  cursor: pointer;
+  border: 1px solid var(--sr-border);
+  background: var(--sr-surface);
 }
 
-.map-layers__button:focus-visible {
-  outline: 2px solid #3b82f6;
-  outline-offset: 2px;
-}
-
-.map-layers__button[data-active] {
-  color: #3b82f6;
+.map-layers__button:is([data-active], [aria-expanded='true'], :hover) {
+  color: var(--sr-brand-strong);
+  background: var(--sr-brand-tint);
 }
 
 .map-layers__badge {
   position: absolute;
-  top: -5px;
-  right: -5px;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
-  background: #3b82f6;
-  color: #fff;
-  font-size: 0.65rem;
-  line-height: 16px;
-  text-align: center;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  padding: var(--sr-space-1);
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-brand);
+  color: var(--sr-on-brand);
+  font-size: var(--sr-text-xs);
+  line-height: 1;
 }
 
 .map-layers__popover {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  max-width: min(280px, calc(100vw - 32px));
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: var(--bg-panel);
-  backdrop-filter: blur(10px);
-  border: var(--glass-border);
-  box-shadow: var(--glass-shadow);
-  color: var(--text-main);
-  font-size: 0.8rem;
+  position: absolute;
+  bottom: calc(100% + var(--sr-space-2));
+  right: 0;
+  width: min(260px, calc(100vw - 2 * var(--sr-gutter)));
+  max-height: max(72px, calc(100dvh - var(--sr-public-top) - var(--map-control-bottom) - var(--map-zoom-height) - var(--sr-target) - var(--sr-space-4) - var(--map-sheet-offset)));
+  overflow: auto;
+  padding: var(--sr-space-2) var(--sr-space-3);
+  font-size: var(--sr-text-sm);
+}
+
+.map-layers__styles {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.map-layers__styles legend {
+  padding: 0 var(--sr-space-2);
+  font-weight: 700;
 }
 
 .map-layers__item {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sr-space-2);
+  min-height: var(--sr-target);
+  padding-inline: var(--sr-space-2);
+  border-radius: var(--sr-radius-sm);
   cursor: pointer;
-  user-select: none;
+}
+
+.map-layers__item:hover,
+.map-layers__item:has(:checked) {
+  background: var(--sr-brand-tint);
+}
+
+.map-layers__item input {
+  margin: 0;
+  accent-color: var(--sr-brand);
 }
 
 .map-layers__note {
-  color: var(--text-muted, inherit);
-  opacity: 0.8;
-  font-size: 0.75rem;
+  padding-inline: var(--sr-space-2);
+  color: var(--sr-muted);
+  font-size: var(--sr-text-xs);
 }
 
-/* ---------- Map notice (empty area / load error) ---------- */
-
-.map-notice {
+/* Map data states. */
+.map-notices {
   position: absolute;
-  top: 84px; /* below the floating nav */
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  max-width: calc(100vw - 140px);
-  padding: 8px 16px;
-  border-radius: 20px;
-  background: rgba(0, 0, 0, 0.7);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  color: #fff;
-  font-size: 0.85rem;
-  text-align: center;
+  top: var(--sr-public-top);
+  inset-inline: var(--sr-gutter);
+  z-index: 1015;
+  display: grid;
+  justify-items: center;
+  gap: var(--sr-space-2);
   pointer-events: none;
 }
 
-/* ---------- Legend ---------- */
-
-.map-legend {
-  position: absolute;
-  bottom: 30px;
-  left: 30px;
-  z-index: 1001; /* an opened legend may lie over the route planner */
-  max-width: min(300px, calc(100vw - 24px));
-  background: var(--bg-panel);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: var(--glass-border);
-  border-radius: 16px;
-  box-shadow: var(--glass-shadow);
-  color: #fff;
-  font-size: 0.8rem;
-  line-height: 1.35;
+.sr-panel.map-notice,
+.map-notice--error {
+  padding: var(--sr-space-2) var(--sr-space-3);
+  text-align: center;
+  font-size: var(--sr-text-sm);
 }
 
-.map-legend__toggle {
-  width: 100%;
-  min-height: 40px;
-  padding: 8px 14px;
+.sr-panel.map-notice {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: transparent;
-  color: #fff;
-  font-size: 0.95rem;
-  font-weight: 600;
+  gap: var(--sr-space-2);
+  border-radius: var(--sr-radius-pill);
+  color: var(--sr-muted);
 }
 
-.map-legend__body {
-  padding: 0 14px 12px;
+.map-notice--error {
+  display: grid;
+  justify-items: center;
+  gap: var(--sr-space-2);
+  pointer-events: auto;
+}
+
+.map-notice__spinner {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--sr-border);
+  border-top-color: var(--sr-brand);
+  border-radius: 50%;
+  animation: map-spinner 0.8s linear infinite;
+}
+
+@keyframes map-spinner {
+  to { transform: rotate(1turn); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-notice__spinner {
+    animation: none;
+  }
+
+  .route-planner--sheet {
+    transition: none;
+  }
+}
+
+/* Legend colours stay visible when the details are collapsed. */
+.map-legend {
+  position: absolute;
+  bottom: calc(var(--map-sheet-offset) + var(--map-legend-bottom));
+  left: var(--sr-gutter);
+  z-index: 1001;
+  max-width: calc(100% - 2 * var(--sr-gutter) - var(--sr-target) - var(--sr-space-3));
+  font-size: var(--sr-text-sm);
+  line-height: 1.4;
+}
+
+.map-legend__strip {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
-  color: #d1d5db;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sr-space-1) var(--sr-space-2);
+  padding: var(--sr-space-1) var(--sr-space-2);
 }
 
 .map-legend__chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: var(--sr-space-1) var(--sr-space-2);
+}
+
+.map-legend__chip.sr-chip {
+  gap: var(--sr-space-1);
 }
 
 .map-legend__chip::before {
   content: '';
-  display: inline-block;
-  width: 18px;
+  width: 16px;
   height: 5px;
-  margin-right: 6px;
-  border-radius: 3px;
-  vertical-align: middle;
-  background: var(--road-color, #888);
+  border-radius: var(--sr-radius-pill);
+  background: var(--road-color);
+  box-shadow: 0 0 0 1px var(--sr-ink);
+}
+
+.map-legend__chip--unknown::before {
+  height: 0;
+  border-top: 3px dashed var(--road-color);
+  background: none;
+  box-shadow: none;
+}
+
+.sr-btn.map-legend__toggle {
+  margin-left: auto;
+  padding-inline: var(--sr-space-2);
+  border-color: transparent;
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-sm);
+}
+
+.map-legend__body {
+  display: grid;
+  gap: var(--sr-space-2);
+  max-width: 380px;
+  max-height: clamp(72px, calc(100dvh - var(--sr-public-top) - var(--map-legend-bottom) - var(--map-legend-height) - var(--map-sheet-offset) - var(--sr-space-2)), 52dvh);
+  overflow: auto;
+  padding: var(--sr-space-2) var(--sr-space-3);
+  border-bottom: 1px solid var(--sr-border);
+  color: var(--sr-muted);
+  order: -1;
+}
+
+.map-legend:has(.map-legend__body) {
+  display: flex;
+  flex-direction: column;
 }
 
 .map-legend__line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sr-space-2);
+  margin-block: var(--sr-space-1);
 }
 
 .map-legend__line svg {
@@ -496,53 +693,129 @@
 }
 
 .map-legend__attribution {
-  font-size: 0.72rem;
-  color: #9ca3af;
+  font-size: var(--sr-text-xs);
 }
 
 .map-legend__attribution a {
-  color: #93c5fd;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--sr-target);
+  color: var(--sr-brand-strong);
 }
 
-/* ---------- Phone layout ---------- */
+@media (min-width: 601px) and (max-width: 720px) {
+  .road-card,
+  .leaflet-pane .map-kozut-popup {
+    width: calc(100% - 340px - 3 * var(--sr-gutter));
+  }
+}
 
 @media (max-width: 600px) {
-  /* Segment card becomes a bottom sheet across the screen. */
-  .road-card {
-    top: auto;
-    right: 8px;
-    left: 8px;
-    bottom: 8px;
-    width: auto;
-    max-height: 58vh;
-    max-height: 58dvh;
-    z-index: 1100; /* above the legend and the bottom-right controls */
+  .map-page {
+    --map-legend-height: 64px;
+  }
+
+  /* Phone: chips wrap in their own column, the toggle stays on the right (two rows, not three). */
+  .map-legend__strip {
+    flex-wrap: nowrap;
+  }
+
+  .map-legend__chips {
+    flex: 1 1 auto;
+    gap: 2px var(--sr-space-2);
+    font-size: var(--sr-text-xs);
+  }
+
+  .sr-btn.map-legend__toggle {
+    flex: none;
+    font-size: var(--sr-text-xs);
+  }
+
+  .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) {
+    --map-sheet-offset: var(--map-sheet-height);
+  }
+
+  .road-card,
+  .leaflet-pane .map-kozut-popup {
+    inset: auto 0 0 !important;
+    width: 100%;
+    max-height: var(--map-sheet-height);
+    border-radius: var(--sr-radius-lg) var(--sr-radius-lg) 0 0;
   }
 
   .route-planner {
-    top: 76px; /* below the floating nav */
-    left: 8px;
-    width: min(340px, calc(100vw - 16px));
-    max-height: calc(100vh - 92px);
-    max-height: calc(100dvh - 92px);
-    z-index: 1050; /* while open it covers the bottom-right map controls */
+    right: var(--sr-gutter);
+    width: auto;
+    max-height: calc(100dvh - var(--sr-public-top) - var(--map-control-bottom) - var(--map-zoom-height) - var(--sr-target) - var(--sr-space-4) - var(--map-sheet-offset));
   }
 
-  .route-planner-toggle {
-    top: 112px; /* below the touch-sized zoom control (+ and −) */
-    left: 8px;
+  /* Phone: the planner is a bottom sheet with three heights. The map controls
+     and legend ride on top of it (peek / half); at full height it covers them. */
+  .map-page {
+    --route-sheet-peek: calc(136px + env(safe-area-inset-bottom));
+    --route-sheet-half: 54dvh;
+    --route-sheet-full: calc(100dvh - var(--sr-public-top) + var(--sr-space-4));
   }
 
-  .map-legend {
-    bottom: 12px;
-    left: 8px;
+  .map-page:has(.route-planner--sheet[data-snap='peek']) {
+    --map-sheet-offset: var(--route-sheet-peek);
   }
 
-  /* Collapsed, the legend must fit beside the map-style switcher. */
-  .map-legend__toggle {
-    min-height: 36px;
-    padding: 6px 10px;
-    gap: 6px;
-    font-size: 0.82rem;
+  .map-page:has(.route-planner--sheet[data-snap='half']) {
+    --map-sheet-offset: var(--route-sheet-half);
   }
+
+  .route-planner.route-planner--sheet {
+    inset: auto 0 0;
+    width: auto;
+    height: var(--route-sheet-half);
+    max-height: none;
+    gap: var(--sr-space-2);
+    padding: 0 var(--sr-space-4) calc(var(--sr-space-4) + env(safe-area-inset-bottom));
+    border-radius: var(--sr-radius-lg) var(--sr-radius-lg) 0 0;
+    z-index: 1060;
+    transition: height 0.2s ease;
+  }
+
+  .route-planner--sheet[data-snap='peek'] {
+    height: var(--route-sheet-peek);
+    overflow: hidden;
+  }
+
+  .route-planner--sheet[data-snap='full'] {
+    height: var(--route-sheet-full);
+  }
+
+  /* A road card (also a bottom sheet) takes the place of the planner sheet;
+     closing the card brings the planner back as it was. */
+  .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) {
+    --map-sheet-offset: var(--map-sheet-height);
+  }
+
+  .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) .route-planner--sheet {
+    display: none;
+  }
+
+  .route-planner--sheet .route-planner__header {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .map-page:has(.route-planner) .map-notices {
+    top: auto;
+    bottom: calc(var(--map-legend-bottom) + var(--map-legend-height) + var(--map-sheet-offset) + var(--sr-space-2));
+    right: calc(var(--sr-gutter) + var(--sr-target) + var(--sr-space-2));
+  }
+}
+
+/* Optional "look at the place" link on the public segment card: small and
+   secondary, so it never reads as the source of the estimate. */
+.road-card__place-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sr-space-1);
+  align-self: flex-start;
+  min-height: var(--sr-target);
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-sm);
 }

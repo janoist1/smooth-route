@@ -9,8 +9,8 @@ docs and the labelling UI all read it.
 
 | Value | Key | UI label | EN | Colour |
 |---|---|---|---|---|
-| 5 | `excellent` | **Kiváló** | Excellent | `#1f5fa8` dark blue |
-| 4 | `good` | **Jó** | Good | `#3d9ad6` light blue |
+| 5 | `excellent` | **Kiváló** | Excellent | `#0f6b5c` dark teal |
+| 4 | `good` | **Jó** | Good | `#2fae8f` teal-green |
 | 3 | `fair` | **Közepes** | Fair | `#e0a400` amber |
 | 2 | `poor` | **Rossz** | Poor | `#e8632b` orange |
 | 1 | `very_poor` | **Nagyon rossz** | Very poor | `#b3172c` dark red |
@@ -28,14 +28,17 @@ the driver's test is [docs/TrainingGuide.md](../docs/TrainingGuide.md).
   predicts. Közepes is the middle, so it is 3 in either numbering.
 - `model_levels: [2, 3, 4, 5]`: the DINO model predicts Rossz … Kiváló. Labels
   at Nagyon rossz are dropped from training.
-- `unknown`: label/colour for a missing score ("Nincs adat", `#888`).
-- **Colours:** five distinct, colour-blind-safe colours, ordered good → bad.
-  Validated with the dataviz palette checker: all-pairs deutan/protan
-  ΔE ≥ 9.7 (target ≥ 8), normal vision ≥ 15.3, OKLCH lightness and chroma inside
-  the light-mode band. The amber and the light blue are below 3:1 contrast on a
-  light base map, so lines are drawn with the dark casing the segment layer
-  already uses. Blue instead of green for "good" is deliberate: a green-to-red
-  scale cannot be made colour-blind-safe.
+- `unknown`: label/colour for a missing score ("Nincs adat", `#848882`).
+- **Colours (T-151, 2026-12-16):** teal-green → amber → orange → red, never
+  the brand blue `#0b63c5` (logo, buttons) or the violet route `#6d28d9`, so a
+  coloured line on the map always means road quality. Checked by
+  [`brand/check_palettes.py`](../brand/check_palettes.py) (Machado CVD
+  simulation, dE76, all pairs): normal ≥ 27.3, deutan ≥ 18.4, protan ≥ 17.4, and
+  brand/route ≥ 60 from every level. The amber and the teal-green are below 3:1 on
+  a light base map, so lines are drawn with the dark casing the segment layer
+  uses. Badge text colour comes from `rqiTextColor` (picks the higher-contrast of
+  near-black / white). Until 2026-12-16 Kiváló/Jó were blue (`#1f5fa8`/`#3d9ad6`);
+  the owner's identity pick freed blue for the brand.
 
 ## Copies (do not edit)
 

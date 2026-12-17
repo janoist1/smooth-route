@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { fromSeverity as sv, rqiLevel, rqiValue } from '../../ui'
+import { fromSeverity as sv, RQI_UNKNOWN, rqiLevel, rqiValue } from '../../ui'
 import RouteQualityCard from './RouteQualityCard'
 import { formatScore } from '../segments/labels'
 import type { RoadSegment, RouteQuality } from '../segments/types'
@@ -58,8 +58,9 @@ const renderCard = (
 describe('RouteQualityCard', () => {
   afterEach(cleanup)
 
-  it('shows the total length and the measured share', () => {
-    renderCard()
+  it('shows the route name, time, total length and measured share', () => {
+    renderCard({ route: { summary: 'Váci út', durationS: 1380 } })
+    expect(screen.getByText('Váci út · 23 perc')).toBeInTheDocument()
     expect(screen.getByTestId('route-total')).toHaveTextContent('62,4 km')
     expect(screen.getByTestId('route-coverage')).toHaveTextContent('48%')
     expect(screen.getByTestId('route-coverage')).toHaveTextContent('felmérve (30,0 km)')
@@ -73,7 +74,7 @@ describe('RouteQualityCard', () => {
     expect(screen.getByTestId('route-bar-fair')).toHaveStyle({ width: '7.21%' })
     expect(screen.getByTestId('route-bar-poor')).toHaveStyle({ width: '2.40%' })
     expect(screen.getByRole('img')).toHaveAccessibleName(
-      'Kiváló: 15,0 km, Jó: 9,0 km, Közepes: 4,5 km, Rossz: 1,5 km, nincs adat: 52%',
+      'Kiváló: 15,0 km, Jó: 9,0 km, Közepes: 4,5 km, Rossz: 1,5 km, Nincs adat: 52%',
     )
   })
 
@@ -81,7 +82,7 @@ describe('RouteQualityCard', () => {
     renderCard()
     expect(screen.getByTestId('route-class-excellent')).toHaveTextContent('Kiváló 15,0 km')
     expect(screen.getByTestId('route-class-poor')).toHaveTextContent('Rossz 1,5 km')
-    expect(screen.getByTestId('route-class-unknown')).toHaveTextContent('nincs adat 52%')
+    expect(screen.getByTestId('route-class-unknown')).toHaveTextContent('Nincs adat 52%')
   })
 
   it('leaves out classes with no length', () => {
@@ -101,13 +102,13 @@ describe('RouteQualityCard', () => {
     renderCard({ quality: quality({ meanScore: sv(2.4) }) })
     const badge = screen.getByTestId('route-mean-badge')
     expect(badge).toHaveTextContent('Jó')
-    expect(badge.style.getPropertyValue('--road-color')).toBe(rqiLevel(rqiValue('good'))!.color)
+    expect(badge).toHaveStyle({ backgroundColor: rqiLevel(rqiValue('good'))!.color })
   })
 
   it('lists the worst segments and reports a click', () => {
     const onSelectSegment = vi.fn()
     renderCard({ onSelectSegment })
-    expect(screen.getByText('Legrosszabb szakaszok')).toBeInTheDocument()
+    expect(screen.getByText('Figyelmet érdemlő szakaszok')).toBeInTheDocument()
 
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(2)
@@ -140,9 +141,9 @@ describe('RouteQualityCard', () => {
     expect(screen.getByTestId('route-total')).toHaveTextContent('62,4 km')
     expect(screen.getByTestId('route-coverage')).toHaveTextContent('0%')
     expect(screen.getByRole('status')).toHaveTextContent('Nincs adat erre az útvonalra.')
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.getByRole('img')).toHaveStyle({ backgroundColor: RQI_UNKNOWN.color })
     expect(screen.queryByTestId('route-mean')).not.toBeInTheDocument()
-    expect(screen.queryByText('Legrosszabb szakaszok')).not.toBeInTheDocument()
+    expect(screen.queryByText('Figyelmet érdemlő szakaszok')).not.toBeInTheDocument()
   })
 
   it('warns when only a small part of the route is measured', () => {
@@ -163,8 +164,11 @@ describe('RouteQualityCard', () => {
   })
 
   it('shows an error state', () => {
-    renderCard({ quality: null, error: 'boom' })
+    const onRetry = vi.fn()
+    renderCard({ quality: null, error: 'boom', onRetry })
     expect(screen.getByRole('alert')).toHaveTextContent('Az útvonal minősége most nem érhető el.')
+    fireEvent.click(screen.getByRole('button', { name: 'Újrapróbálás' }))
+    expect(onRetry).toHaveBeenCalledOnce()
   })
 
   it('renders nothing without a result (e.g. backend without the API)', () => {

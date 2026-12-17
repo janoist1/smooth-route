@@ -1,0 +1,236 @@
+/*
+ * Simaút design tokens + shared public components (T-151, identity "Kék tábla 2.0").
+ * Source of truth for the values: brand/palette.json (a Vitest checks this file
+ * against it). Spec: docs/BRAND.md. Road-quality colours are NOT tokens: they
+ * come only from shared/rqi_scale.json (modules/ui getRQIColor / RQI_LEVELS).
+ * Public surfaces use only --sr-* tokens and .sr-* classes; admin pages still use
+ * the legacy variables in index.css.
+ */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource-variable/archivo/wght.css';
+
+:root {
+  /* Colour */
+  --sr-brand: #0b63c5;
+  --sr-brand-strong: #084c99;
+  --sr-brand-tint: #e8f1fc;
+  --sr-on-brand: #ffffff;
+  --sr-ink: #15202b;
+  --sr-muted: #5b6672;
+  --sr-subtle: #6b7683;
+  --sr-canvas: #f5f7fa;
+  --sr-surface: #ffffff;
+  --sr-border: #dde2e8;
+  --sr-border-strong: #c5cdd6;
+  --sr-danger: #b42318;
+  --sr-danger-tint: #fdecea;
+  --sr-night: #0f1720;
+  --sr-night-surface: #18222d;
+  --sr-night-ink: #e8edf2;
+  --sr-night-muted: #9aa7b4;
+  --sr-night-border: #2a3642;
+  --sr-route: #6d28d9;
+  --sr-route-alt: #a78bfa;
+  --sr-focus: #0b63c5;
+
+  /* Type */
+  --sr-font-display: 'Archivo Variable', 'Archivo', 'Inter Variable', system-ui, sans-serif;
+  --sr-font-body: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sr-text-xs: 0.75rem;   /* 12px: captions, chip labels */
+  --sr-text-sm: 0.8125rem; /* 13px: secondary text */
+  --sr-text-md: 0.9375rem; /* 15px: UI text, buttons */
+  --sr-text-lg: 1.0625rem; /* 17px: card titles */
+  --sr-text-xl: 1.375rem;  /* 22px: panel headings */
+  --sr-text-2xl: 2.25rem;  /* 36px: page titles */
+
+  /* Shape, space, depth */
+  --sr-radius-sm: 6px;
+  --sr-radius: 10px;
+  --sr-radius-lg: 14px;
+  --sr-radius-pill: 999px;
+  --sr-space-1: 4px;
+  --sr-space-2: 8px;
+  --sr-space-3: 12px;
+  --sr-space-4: 16px;
+  --sr-space-5: 24px;
+  --sr-space-6: 32px;
+  --sr-shadow: 0 1px 2px rgba(21, 32, 43, 0.08), 0 8px 24px rgba(21, 32, 43, 0.12);
+  --sr-shadow-lg: 0 2px 4px rgba(21, 32, 43, 0.08), 0 16px 40px rgba(21, 32, 43, 0.18);
+  --sr-target: 44px;
+  --sr-gutter: 16px;
+}
+
+/* ---- Shared components (plain CSS, no runtime) ---- */
+
+.sr-panel {
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+  border: 1px solid var(--sr-border);
+  border-radius: var(--sr-radius-lg);
+  box-shadow: var(--sr-shadow);
+  font-family: var(--sr-font-body);
+}
+
+.sr-title {
+  margin: 0;
+  font-family: var(--sr-font-display);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  color: var(--sr-ink);
+}
+
+.sr-muted {
+  color: var(--sr-muted);
+}
+
+.sr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sr-space-2);
+  min-height: var(--sr-target);
+  padding: 0 var(--sr-space-4);
+  border: 1px solid var(--sr-border-strong);
+  border-radius: var(--sr-radius);
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+  font: 600 var(--sr-text-md) / 1.2 var(--sr-font-body);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.sr-btn:hover {
+  border-color: var(--sr-brand);
+  background: var(--sr-brand-tint);
+}
+.sr-btn--primary {
+  border-color: var(--sr-brand);
+  background: var(--sr-brand);
+  color: var(--sr-on-brand);
+}
+.sr-btn--primary:hover {
+  border-color: var(--sr-brand-strong);
+  background: var(--sr-brand-strong);
+}
+.sr-btn:disabled,
+.sr-btn[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.sr-btn--block {
+  width: 100%;
+}
+
+.sr-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--sr-target);
+  height: var(--sr-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--sr-radius);
+  background: transparent;
+  color: var(--sr-ink);
+  cursor: pointer;
+}
+.sr-icon-btn:hover {
+  background: var(--sr-brand-tint);
+  color: var(--sr-brand-strong);
+}
+.sr-icon-btn[aria-pressed='true'] {
+  background: var(--sr-brand);
+  color: var(--sr-on-brand);
+}
+
+.sr-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sr-space-1);
+  font: 600 var(--sr-text-xs) / 1.3 var(--sr-font-body);
+  color: var(--sr-muted);
+}
+.sr-input {
+  min-height: var(--sr-target);
+  width: 100%;
+  padding: 0 var(--sr-space-3);
+  border: 1px solid var(--sr-border-strong);
+  border-radius: var(--sr-radius);
+  background: var(--sr-surface);
+  color: var(--sr-ink);
+  font: 400 1rem / 1.3 var(--sr-font-body); /* 16px: no iOS zoom on focus */
+}
+.sr-input::placeholder {
+  color: var(--sr-subtle);
+}
+.sr-input:focus {
+  border-color: var(--sr-brand);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--sr-brand-tint);
+}
+
+/* A quality badge: background from the scale, text colour from rqiTextColor(). */
+.sr-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: var(--sr-radius-pill);
+  font: 650 var(--sr-text-sm) / 1 var(--sr-font-body);
+  white-space: nowrap;
+}
+
+.sr-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sr-space-2);
+  white-space: nowrap;
+  font-size: var(--sr-text-xs);
+}
+
+.sr-stat {
+  padding: var(--sr-space-2) 10px;
+  border-radius: var(--sr-radius-sm);
+  background: var(--sr-canvas);
+  font-size: var(--sr-text-sm);
+}
+
+.sr-alert {
+  display: flex;
+  gap: var(--sr-space-2);
+  align-items: flex-start;
+  padding: var(--sr-space-3);
+  border-radius: var(--sr-radius);
+  background: var(--sr-danger-tint);
+  color: var(--sr-danger);
+  font-size: var(--sr-text-sm);
+}
+
+.sr-page {
+  min-height: 100dvh;
+  padding: calc(var(--sr-public-top) + var(--sr-space-4)) var(--sr-gutter) var(--sr-space-6);
+  background: var(--sr-canvas);
+  color: var(--sr-ink);
+  font-family: var(--sr-font-body);
+}
+
+.sr-page h1 {
+  font-size: var(--sr-text-2xl);
+}
+
+/* One focus style for every public control. */
+.sr-panel :focus-visible,
+.sr-btn:focus-visible,
+.sr-icon-btn:focus-visible,
+.sr-page :focus-visible {
+  outline: 2px solid var(--sr-focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sr-btn,
+  .sr-icon-btn {
+    transition: none;
+  }
+}

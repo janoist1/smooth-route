@@ -49,9 +49,10 @@ describe('canonical RQI scale definition', () => {
   })
 
   it('picks readable badge text on each level colour', () => {
-    expect(rqiTextColor(rqiLevel(rqiValue('excellent'))!.color)).toBe('#fff') // dark blue
+    expect(rqiTextColor(rqiLevel(rqiValue('excellent'))!.color)).toBe('#fff') // dark teal
     expect(rqiTextColor(rqiLevel(rqiValue('fair'))!.color)).toBe('#111') // amber
     expect(rqiTextColor(rqiLevel(rqiValue('very_poor'))!.color)).toBe('#fff') // dark red
+    expect(rqiTextColor(rqiLevel(rqiValue('poor'))!.color)).toBe('#111') // orange: dark text keeps AA
   })
 
   it('model contract: Nagyon rossz is never predicted; bad road from Közepes', () => {

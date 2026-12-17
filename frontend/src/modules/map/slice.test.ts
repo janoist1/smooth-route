@@ -75,32 +75,43 @@ describe('map slice — points and quality grid', () => {
   it('points and the grid are mutually exclusive views', () => {
     const grid = { cell: 0.01, cells: [[47.5, 19.04, 2.5] as [number, number, number]] }
 
-    let s = reducer(initialState, { type: actions.fetchGrid.pending.type })
+    let s = reducer(initialState, { type: actions.fetchGrid.pending.type, meta: { requestId: 'grid' } })
     expect(s.loading).toBe(true)
-    s = reducer({ ...s, points: [point(1)] }, { type: actions.fetchGrid.fulfilled.type, payload: grid })
+    s = reducer({ ...s, points: [point(1)] }, { type: actions.fetchGrid.fulfilled.type, payload: grid, meta: { requestId: 'grid' } })
     expect(s).toMatchObject({ loading: false, grid, points: [] })
 
-    s = reducer(s, { type: actions.fetchPoints.pending.type })
+    s = reducer(s, { type: actions.fetchPoints.pending.type, meta: { requestId: 'frames' } })
     expect(s).toMatchObject({ loading: true, error: null })
-    s = reducer(s, { type: actions.fetchPoints.fulfilled.type, payload: [point(1), point(2)] })
+    s = reducer(s, { type: actions.fetchPoints.fulfilled.type, payload: [point(1), point(2)], meta: { requestId: 'frames' } })
     expect(s.loading).toBe(false)
     expect(s.points.map(p => p.id)).toEqual([1, 2])
     expect(s.grid).toBeNull()
   })
 
   it.each([
-    ['fetchPoints', actions.fetchPoints.rejected.type, 'Failed to fetch points'],
-    ['fetchGrid', actions.fetchGrid.rejected.type, 'Failed to fetch overview'],
-  ])('%s reports failures but not cancelled requests', (_name, type, fallback) => {
-    const loading: MapState = { ...initialState, loading: true }
+    ['frames', actions.fetchPoints],
+    ['grid', actions.fetchGrid],
+  ] as const)('reports %s failures separately from route errors and ignores cancellation', (layer, fetch) => {
+    const meta = { requestId: layer }
+    const loading = reducer({ ...initialState, error: 'Route error' }, { type: fetch.pending.type, meta })
+    const reject = (error: { message?: string; name?: string }) =>
+      reducer(loading, { ...rejected(fetch.rejected.type, error), meta })
 
-    expect(reducer(loading, rejected(type, { message: 'HTTP 500' }))).toMatchObject({ loading: false, error: 'HTTP 500' })
-    expect(reducer(loading, rejected(type, {})).error).toBe(fallback)
-    expect(reducer(loading, rejected(type, { name: 'AbortError', message: 'cancelled' }))).toMatchObject({
+    expect(reject({ message: 'HTTP 500' })).toMatchObject({
       loading: false,
-      error: null,
+      error: 'Route error',
+      roadDataRequest: { layer, failed: true },
     })
-    expect(reducer(loading, rejected(type, { message: 'Aborted' })).error).toBeNull()
+    expect(reject({ name: 'AbortError' }).roadDataRequest?.failed).toBe(false)
+    expect(reject({ message: 'Aborted' }).roadDataRequest?.failed).toBe(false)
+  })
+
+  it('ignores a superseded viewport response while the current layer loads', () => {
+    const gridMeta = { requestId: 'grid' }
+    let s = reducer(initialState, { type: actions.fetchGrid.pending.type, meta: gridMeta })
+    s = reducer(s, { type: actions.fetchPoints.pending.type, meta: { requestId: 'frames' } })
+    expect(reducer(s, { ...rejected(actions.fetchGrid.rejected.type, { message: 'HTTP 500' }), meta: gridMeta }))
+      .toBe(s)
   })
 
   it('tracks the point detail request', () => {
@@ -147,7 +158,7 @@ describe('map slice — route planning', () => {
       isPlanningRoute: false,
       error: 'ZERO_RESULTS',
     })
-    expect(reducer(busy, rejected(actions.planRoute.rejected.type, {})).error).toBe('Route planning failed')
+    expect(reducer(busy, rejected(actions.planRoute.rejected.type, {})).error).toBe('Az útvonaltervezés nem sikerült.')
   })
 
   it('stores the alternatives and switches the drawn route between them', () => {
@@ -195,7 +206,7 @@ describe('map slice — route analysis job', () => {
       isAnalyzingRoute: false,
       error: 'quota',
     })
-    expect(reducer(busy, rejected(actions.analyzeRoute.rejected.type, {})).error).toBe('Analysis start failed')
+    expect(reducer(busy, rejected(actions.analyzeRoute.rejected.type, {})).error).toBe('Az elemzés indítása nem sikerült.')
   })
 
   it('re-attaches to a job that is still running after a reload', () => {

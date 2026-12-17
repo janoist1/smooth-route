@@ -41,6 +41,13 @@ const segment = (over: Partial<RoadSegment> = {}): RoadSegment => ({
 const renderCard = (over: Partial<RoadSegment> = {}, onClose = () => {}) =>
   render(<SegmentDetailCard segment={segment(over)} onClose={onClose} />)
 
+const renderAdminCard = (over: Partial<RoadSegment> = {}) =>
+  render(<MemoryRouter><ViewerContext.Provider value={{
+    viewer: { clerkId: 'owner', email: null, role: 'admin' }, isAdmin: true, loading: false,
+  }}>
+    <SegmentDetailCard segment={segment(over)} onClose={() => {}} />
+  </ViewerContext.Provider></MemoryRouter>)
+
 describe('SegmentDetailCard', () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -89,12 +96,11 @@ describe('SegmentDetailCard', () => {
   it('shows the quality label, score and bad-road probability', () => {
     renderCard()
     expect(screen.getByTestId('segment-quality')).toHaveTextContent('Jó')
-    const best = RQI_LEVELS[0]
-    const worst = RQI_LEVELS[RQI_LEVELS.length - 1]
+    const max = Math.max(...RQI_LEVELS.map(level => level.value))
     expect(screen.getByTestId('segment-quality')).toHaveTextContent(
-      `Pontszám: ${formatScore(sv(2.34))} (${best.value} = kiváló, ${worst.value} = nagyon rossz)`,
+      `${formatScore(sv(2.34))} az ${max}-ös skálán`,
     )
-    expect(screen.getByTestId('segment-pbad')).toHaveTextContent('Rossz út valószínűsége13%')
+    expect(screen.getByTestId('segment-pbad')).toHaveTextContent('Gyengébb állapot valószínűsége13%')
     expect(screen.queryByText(/Magyar Közút/)).not.toBeInTheDocument()
   })
 
@@ -115,11 +121,11 @@ describe('SegmentDetailCard', () => {
   it('shows human verification publicly and hides the model probability', () => {
     renderCard({ humanChecked: true, nHumanLabels: 4, rqi: sv(1), score: sv(1),
       modelRqi: sv(3), modelScore: sv(2.9) })
-    expect(screen.getByTestId('segment-human-checked')).toHaveTextContent('Ember által ellenőrzött (4 kép)')
+    expect(screen.getByTestId('segment-human-checked')).toHaveTextContent('Ember által ellenőrzött becslés')
     expect(screen.getByTestId('segment-quality')).toHaveTextContent('Kiváló')
     expect(screen.queryByTestId('segment-pbad')).not.toBeInTheDocument()
     expect(screen.queryByTestId('segment-model-estimate')).not.toBeInTheDocument()
-    expect(screen.getByTestId('segment-confidence')).toHaveTextContent('ember által címkézett')
+    expect(screen.getByTestId('segment-confidence-explanation')).toHaveTextContent('ember is ellenőrizte')
   })
 
   it('shows the original model estimate only to a resolved admin', () => {
@@ -137,19 +143,19 @@ describe('SegmentDetailCard', () => {
     renderCard()
     const block = screen.getByTestId('segment-confidence')
     expect(block).toHaveTextContent('Megbízhatóság: magas (87%)')
-    expect(block).toHaveTextContent('24 képkocka alapján; a képek egybehangzóan ugyanazt mutatják.')
+    expect(screen.getByTestId('segment-confidence-explanation')).toHaveTextContent('24 fotófelvétel alapján; a képek egybehangzóan ugyanazt mutatják.')
   })
 
   it('warns about a low-confidence estimate', () => {
     renderCard({ confidence: 0.2, confidenceLevel: 'low', nImages: 2 })
     const block = screen.getByTestId('segment-confidence')
     expect(block).toHaveTextContent('Megbízhatóság: alacsony (20%)')
-    expect(block).toHaveTextContent('2 képkocka alapján; kevés a kép, vagy a becslések ellentmondanak')
+    expect(screen.getByTestId('segment-confidence-explanation')).toHaveTextContent('2 fotófelvétel alapján; kevés a kép, vagy a becslések ellentmondanak')
   })
 
   it('shows the capture range without a warning for recent images', () => {
     renderCard()
-    expect(screen.getByTestId('segment-capture')).toHaveTextContent('Képek készültek: 2023-05 – 2025-08')
+    expect(screen.getByTestId('segment-capture')).toHaveTextContent('Felvétel ideje: 2023-05 – 2025-08')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
     expect(screen.queryByTestId('segment-partly-stale')).not.toBeInTheDocument()
   })
@@ -170,30 +176,38 @@ describe('SegmentDetailCard', () => {
 
   it('says unknown (and does not warn) without capture dates', () => {
     renderCard({ captureDateMin: null, captureDateMax: null })
-    expect(screen.getByTestId('segment-capture')).toHaveTextContent('Képek készültek: ismeretlen')
+    expect(screen.getByTestId('segment-capture')).toHaveTextContent('Felvétel ideje: ismeretlen')
     expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('links to the midpoint along the segment without embedding when the key is unset', () => {
     renderCard()
-    const link = screen.getByRole('link', { name: /Street View/ })
+    const link = screen.getByRole('link', { name: 'Helyszín megtekintése a Google Térképen' })
     expect(link).toHaveAttribute(
       'href',
       'https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=47.500500,19.040000&heading=0&pitch=0',
     )
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(screen.queryByTitle('Street View előnézet')).not.toBeInTheDocument()
+    expect(screen.queryByTitle('Utcaképfelvétel előnézete')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Másik irány' })).not.toBeInTheDocument()
   })
 
-  it('shows a lazy Street View preview with a direction toggle when the key is set', () => {
+  it('keeps the live image preview off the public card (it would read as the source)', () => {
     vi.mocked(getStreetViewEmbedKey).mockReturnValue('test-key')
     renderCard()
+    expect(screen.queryByTitle('Utcaképfelvétel előnézete')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Helyszín megtekintése a Google Térképen' })).toBeInTheDocument()
+    expect(screen.getByTestId('segment-disclaimer')).toHaveTextContent('Tájékoztató jellegű becslés')
+  })
 
-    const preview = screen.getByTitle('Street View előnézet')
+  it('shows admins a lazy Street View preview with a direction toggle when the key is set', () => {
+    vi.mocked(getStreetViewEmbedKey).mockReturnValue('test-key')
+    renderAdminCard()
+
+    const preview = screen.getByTitle('Utcaképfelvétel előnézete')
     const flip = screen.getByRole('button', { name: 'Másik irány' })
-    expect(screen.getByRole('link', { name: 'Megnyitás Street View-ban' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Helyszín megtekintése a Google Térképen' })).toBeInTheDocument()
     expect(preview).toHaveAttribute('loading', 'lazy')
     expect(preview).toHaveAttribute('allowfullscreen')
     expect(preview).toHaveAttribute('referrerpolicy', 'strict-origin-when-cross-origin')
@@ -208,7 +222,7 @@ describe('SegmentDetailCard', () => {
   it('handles an unrated segment', () => {
     renderCard({ rqi: null, score: null, pBad: null })
     expect(screen.getByTestId('segment-quality')).toHaveTextContent('Nincs adat')
-    expect(screen.getByTestId('segment-quality')).not.toHaveTextContent('Pontszám')
+    expect(screen.getByTestId('segment-quality')).not.toHaveTextContent('skálán')
     expect(screen.queryByTestId('segment-pbad')).not.toBeInTheDocument()
   })
 

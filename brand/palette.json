@@ -1,106 +1,51 @@
 {
-  "schema_version": 3,
-  "ticket": "T-122",
-  "date": "2026-12-02",
-  "status": "Design proposals; no runtime scale change",
-  "scale_source": "../shared/rqi_scale.json",
-  "map_order": "Best to worst, matching canonical level keys",
-  "palette_check": "check_palettes.py: normal >= 20, full-severity Machado deutan/protan >= 12; all pairs, CIELAB dE76, D65, display-gamut clipping",
-  "map_casing": "#302e2a",
-  "directions": [
-    {
-      "id": "1",
-      "name": "Országút",
-      "idea": "National-road wayfinding, opened into an independent identity.",
-      "colors": {
-        "primary": "#14633d",
-        "secondary": "#266da6",
-        "canvas": "#f2f1e7",
-        "surface": "#e1e5d6",
-        "ink": "#172c22",
-        "muted": "#58675b",
-        "dark": "#172c22",
-        "inverse": "#fcfbf2",
-        "border": "#c6cfc0",
-        "accent": "#266da6"
-      },
-      "typography": {
-        "display": "Archivo",
-        "display_weight": 650,
-        "display_width": 85,
-        "body": "Inter",
-        "license": "SIL OFL 1.1"
-      },
-      "map_levels": {
-        "excellent": "#0f6b5c",
-        "good": "#2fae8f",
-        "fair": "#e0a400",
-        "poor": "#e8632b",
-        "very_poor": "#b3172c"
-      },
-      "map_unknown": "#848882"
-    },
-    {
-      "id": "2",
-      "name": "Aszfalt és festék",
-      "idea": "Patched asphalt, bold white paint and a small yellow repair seam.",
-      "colors": {
-        "primary": "#242726",
-        "secondary": "#f2ca30",
-        "canvas": "#f4f3ec",
-        "surface": "#e0e0d7",
-        "ink": "#202322",
-        "muted": "#62665e",
-        "dark": "#202322",
-        "inverse": "#faf9f0",
-        "border": "#c3c6ba",
-        "accent": "#f2ca30"
-      },
-      "typography": {
-        "display": "Inter",
-        "display_weight": 850,
-        "body": "Inter",
-        "license": "SIL OFL 1.1"
-      },
-      "map_levels": {
-        "excellent": "#12675e",
-        "good": "#3cab91",
-        "fair": "#dfac16",
-        "poor": "#df672b",
-        "very_poor": "#ac1836"
-      },
-      "map_unknown": "#848882"
-    },
-    {
-      "id": "3",
-      "name": "Kátyú és kockakő",
-      "idea": "Budapest setts and two original surface profiles, rough above smooth.",
-      "colors": {
-        "primary": "#6e503d",
-        "secondary": "#b76a43",
-        "canvas": "#f3eee4",
-        "surface": "#e5dccd",
-        "ink": "#302e2a",
-        "muted": "#726453",
-        "dark": "#302e2a",
-        "inverse": "#faf3e6",
-        "border": "#cfc3b0",
-        "accent": "#e2bfa5"
-      },
-      "typography": {
-        "display": "Instrument Serif",
-        "display_weight": 400,
-        "body": "Inter",
-        "license": "SIL OFL 1.1"
-      },
-      "map_levels": {
-        "excellent": "#155e60",
-        "good": "#3fa68c",
-        "fair": "#dca51d",
-        "poor": "#e26a36",
-        "very_poor": "#a71932"
-      },
-      "map_unknown": "#848882"
-    }
-  ]
+  "schema_version": 2,
+  "ticket": "T-151",
+  "identity": "Kék tábla 2.0",
+  "date": "2026-12-16",
+  "status": "Live identity (owner's pick B, 2026-12-16). Spec: docs/BRAND.md. Runtime copy: frontend/src/styles/tokens.css + frontend/src/modules/ui/brand.ts (a Vitest checks they match this file). Road-quality colours are NOT here: they live only in shared/rqi_scale.json.",
+  "colors": {
+    "brand": "#0b63c5",
+    "brand_strong": "#084c99",
+    "brand_tint": "#e8f1fc",
+    "on_brand": "#ffffff",
+    "ink": "#15202b",
+    "muted": "#5b6672",
+    "subtle": "#6b7683",
+    "canvas": "#f5f7fa",
+    "surface": "#ffffff",
+    "border": "#dde2e8",
+    "border_strong": "#c5cdd6",
+    "danger": "#b42318",
+    "danger_tint": "#fdecea",
+    "night": "#0f1720",
+    "night_surface": "#18222d",
+    "night_ink": "#e8edf2",
+    "night_muted": "#9aa7b4",
+    "night_border": "#2a3642"
+  },
+  "map": {
+    "route": "#6d28d9",
+    "route_alt": "#a78bfa",
+    "casing": "#15202b",
+    "selection_halo": "#ffffff"
+  },
+  "contrast_aa": {
+    "ink/surface": 15.4,
+    "muted/surface": 5.85,
+    "muted/canvas": 5.45,
+    "subtle/surface": 4.62,
+    "brand/surface (text, link)": 5.82,
+    "on_brand/brand (button)": 5.82,
+    "brand_strong/brand_tint": 7.36,
+    "danger/surface": 6.57,
+    "night_muted/night_surface": 6.56,
+    "on_brand/route": 7.1
+  },
+  "typography": {
+    "display": "Archivo Variable (600-800), self-hosted via @fontsource-variable/archivo",
+    "body": "Inter Variable (400-650), self-hosted via @fontsource-variable/inter",
+    "wordmark": "Archivo 720, outlined in brand/t6 SVGs",
+    "license": "SIL OFL 1.1"
+  }
 }

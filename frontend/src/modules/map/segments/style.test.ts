@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { RQI_UNKNOWN, fromSeverity as sv, rqiLevel, rqiValue } from '../../ui'
+import { MAP_COLORS, RQI_UNKNOWN, fromSeverity as sv, rqiLevel, rqiValue } from '../../ui'
 import type { RqiLevelKey } from '../../ui'
 import {
   FRAME_DOT_MIN_ZOOM,
@@ -128,7 +128,7 @@ describe('segmentCasingStyle', () => {
   it('is a slightly wider dark line that follows the opacity and the dashes', () => {
     const solid = segmentStyle({ rqi: sv(2), confidence: 1, confidenceLevel: 'high' }, 14)
     expect(segmentCasingStyle(solid)).toEqual({
-      color: '#0b1220',
+      color: MAP_COLORS.casing,
       weight: 6,
       opacity: 0.6,
       lineCap: 'round',
@@ -145,7 +145,7 @@ describe('segmentCasingStyle', () => {
 describe('selection + staleness', () => {
   it('halo is wider than the segment it surrounds', () => {
     expect(selectionHaloStyle(14).weight).toBeGreaterThan(segmentWeight(14))
-    expect(selectionHaloStyle(14).color).toBe('#ffffff')
+    expect(selectionHaloStyle(14).color).toBe(MAP_COLORS.selectionHalo)
   })
 
   it('a segment is stale only when even its newest image is old', () => {
