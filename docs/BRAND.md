@@ -143,9 +143,36 @@ a branded 404 page ("Ilyen oldal nincs." + back to the map).
 
 ## Public wording
 
-- Image source: "utcaképfelvétel", "felvétel". Never name the image provider or
-  Közút data on public surfaces; the detail-card action is "Felvétel megnyitása".
-- We estimate; we do not survey. Show the capture date and the confidence.
+Owner rules (2026-12-17). They apply to every public surface (map, cards,
+planner, Rólunk, meta/OG text); admin and research views may differ.
+
+**Image source**
+- Never say we analyse Google images. At most "fotófelvételek alapján" or
+  "utcaképfelvételek alapján". Do not claim we capture the images ourselves.
+- A Street View link may stay, but only as an optional look at the place, never
+  as our input: a small secondary text link, "Helyszín megtekintése a Google
+  Térképen" (`PLACE_LINK_LABEL`). "Felvétel megnyitása" (it implies our analysed
+  frame) and the live image preview are admin-only.
+- Do not show analysed frame thumbnails publicly.
+
+**Simple**
+- One map, one legend, the planner. No public layer switches (Közút overlay,
+  photo overlays, base-map picker, old-image dimming): the layers button is for
+  admins and research users only.
+
+**Acceptable to Magyar Közút** (they will see the site before we ask to use
+their data publicly)
+- Neutral and helpful: we complement the official road manager, we do not
+  compete with it or imply its data or work is poor.
+- No shaming: no "kátyútérkép", "rossz utak listája", "legrosszabb utak"
+  wording. Prefer "gyengébb állapot", "figyelmet érdemlő szakaszok".
+- No official-looking claims. Scores are AI estimates for information only:
+  say "tájékoztató jellegű becslés" on the welcome card, the segment card, the
+  route summary and in the Rólunk FAQ ("Hivatalos adat ez?" → no; the road
+  manager is authoritative).
+- Never name Közút data on public pages.
+
+We estimate; we do not survey. Show the capture date and the confidence.
 
 ## Posters and billboards
 
@@ -170,9 +197,10 @@ This constraint applies to all three proposals, including the chosen one.
   jolts wear the suspension, and a deflected car or sudden swerve creates risk.
   Use possibility, not inevitable damage or fear. Never promise safe driving,
   damage prevention, pothole-free roads or the smoothest possible route.
-- **Be a little activist through visibility.** Ask that road condition be seen
-  and understood. Show repairs as clearly as deterioration. No accusations,
-  political targets, outrage, shaming or claims to speak for everyone.
+- **Complement, do not compete.** Help people choose a comfortable route; we
+  sit beside the official road manager, not against it. Show repairs as clearly
+  as deterioration. No accusations, political targets, outrage, shaming or
+  claims to speak for everyone (see [Public wording](#public-wording)).
 - **Sound like a helpful independent project.** No police, watchdog, authority,
   inspection certificate or bureaucratic language. Explain the estimate plainly;
   do not dress it up as an official road survey.

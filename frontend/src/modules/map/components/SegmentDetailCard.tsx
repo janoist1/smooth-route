@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Camera, X } from 'lucide-react'
+import { ExternalLink, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useViewer } from '../../auth'
 import { RQI_UNKNOWN, getRQIColor, rqiTextColor } from '../../ui'
@@ -21,7 +21,7 @@ import {
   rqiLabelHu,
   segmentTitle,
 } from '../segments/labels'
-import { getStreetViewEmbedKey, STREET_VIEW_FLIP_LABEL, CAPTURE_LINK_LABEL, CAPTURE_PREVIEW_TITLE } from '../streetViewEmbed'
+import { getStreetViewEmbedKey, STREET_VIEW_FLIP_LABEL, PLACE_LINK_LABEL, CAPTURE_PREVIEW_TITLE } from '../streetViewEmbed'
 import './roadCards.css'
 
 interface SegmentDetailCardProps {
@@ -108,7 +108,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
 
         {!measured && segment.humanChecked && (
           <div data-testid="segment-human-checked">
-            Ember által ellenőrzött ({segment.nHumanLabels} kép)
+            Ember által ellenőrzött becslés{isAdmin && ` (${segment.nHumanLabels} kép)`}
           </div>
         )}
         {!measured && segment.humanChecked && isAdmin && !loading && segment.modelRqi != null && (
@@ -121,7 +121,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
         {!measured && !segment.humanChecked && segment.pBad != null && (
           <div data-testid="segment-pbad">
             <div className="road-card__row road-card__dim">
-              <span>Rossz út valószínűsége</span>
+              <span>Gyengébb állapot valószínűsége</span>
               <span className="road-card__strong">{formatPercent(segment.pBad)}</span>
             </div>
             <div className="road-meter">
@@ -150,7 +150,7 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
             </div>
             <p className="road-card__dim" data-testid="segment-confidence-explanation">
               {segment.humanChecked
-                ? 'Az értékelés az útszakasz ember által címkézett képein alapul.'
+                ? 'A becslést ember is ellenőrizte a fotófelvételeken.'
                 : confidenceExplanation(segment.confidenceLevel, segment.nImages, segment.confidenceReason)}
             </p>
             {staleness === 'all' ? (
@@ -158,8 +158,8 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
                 {STALE_AFTER_YEARS} évnél régebbi képek. Az út állapota azóta változhatott.
               </p>
             ) : (
-              <p className="road-card__dim">
-                A becslés a felvételek idején látható állapotot mutatja.
+              <p className="road-card__dim" data-testid="segment-disclaimer">
+                Tájékoztató jellegű becslés a felvételek idején látható állapotról.
                 {staleness === 'some' && (
                   <span data-testid="segment-partly-stale"> A képek egy része {STALE_AFTER_YEARS} évnél régebbi.</span>
                 )}
@@ -174,17 +174,19 @@ const SegmentDetailCard: React.FC<SegmentDetailCardProps> = ({ segment, onClose,
           </Link>
         )}
 
-        {midpoint && embedKey && (
+        {/* The live image preview is for insiders: on the public card it would
+            look like the input of the estimate (owner, 2026-12-17). */}
+        {isAdmin && midpoint && embedKey && (
           <StreetViewPreview key={segment.id} embedKey={embedKey} midpoint={midpoint} />
         )}
 
         {midpoint && (
           <a
-            className="sr-btn road-link"
+            className="road-card__place-link"
             href={streetViewUrl(midpoint.lat, midpoint.lng, midpoint.heading)}
             target="_blank"
             rel="noopener noreferrer">
-            <Camera size={18} aria-hidden="true" /> {CAPTURE_LINK_LABEL}
+            {PLACE_LINK_LABEL} <ExternalLink size={14} aria-hidden="true" />
           </a>
         )}
       </div>

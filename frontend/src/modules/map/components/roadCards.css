@@ -807,3 +807,15 @@
     right: calc(var(--sr-gutter) + var(--sr-target) + var(--sr-space-2));
   }
 }
+
+/* Optional "look at the place" link on the public segment card: small and
+   secondary, so it never reads as the source of the estimate. */
+.road-card__place-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sr-space-1);
+  align-self: flex-start;
+  min-height: var(--sr-target);
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-sm);
+}

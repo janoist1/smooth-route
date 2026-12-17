@@ -50,7 +50,7 @@ const RouteAlternatives: React.FC<RouteAlternativesProps> = ({ routes, selectedI
           </button>
         )
       })}
-      <p className="road-card__dim">A gyorsabb utak hibái nagyobb súllyal számítanak.</p>
+      <p className="road-card__dim">Gyorsabb utakon a gyengébb burkolat nagyobb súllyal számít.</p>
     </section>
   )
 }

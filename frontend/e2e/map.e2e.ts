@@ -113,7 +113,7 @@ test('clicking a road segment opens its card', async ({ page, isMobile }) => {
   await expect(card.getByTestId('segment-quality')).toContainText('skálán')
   await expect(card.getByTestId('segment-pbad')).toContainText('%')
   await expect(card.getByTestId('segment-confidence')).toContainText('Megbízhatóság')
-  await expect(card.getByRole('link', { name: 'Felvétel megnyitása' })).toHaveAttribute(
+  await expect(card.getByRole('link', { name: 'Helyszín megtekintése a Google Térképen' })).toHaveAttribute(
     'href',
     /^https:\/\/www\.google\.com\/maps\//,
   )

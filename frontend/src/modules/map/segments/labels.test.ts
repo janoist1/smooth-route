@@ -55,35 +55,35 @@ describe('confidence wording', () => {
 
   it('explains the level in one sentence based on the frame count', () => {
     expect(confidenceExplanation('high', 24)).toBe(
-      '24 képkocka alapján; a képek egybehangzóan ugyanazt mutatják.',
+      '24 fotófelvétel alapján; a képek egybehangzóan ugyanazt mutatják.',
     )
     expect(confidenceExplanation('medium', 9)).toBe(
-      '9 képkocka alapján; a képek nem teljesen egyeznek, vagy kevés a kép.',
+      '9 fotófelvétel alapján; a képek nem teljesen egyeznek, vagy kevés a kép.',
     )
     expect(confidenceExplanation('low', 2)).toBe(
-      '2 képkocka alapján; kevés a kép, vagy a becslések ellentmondanak – kezeld fenntartással.',
+      '2 fotófelvétel alapján; kevés a kép, vagy a becslések ellentmondanak – kezeld fenntartással.',
     )
   })
 
   it('explains the unlabelled-area cap in its own words', () => {
     expect(confidenceExplanation('medium', 12, 'unlabelled_area')).toBe(
-      '12 képkocka alapján. Ezen a környéken még nincs ellenőrző (emberi) címke, ezért a becslés bizonytalanabb.',
+      '12 fotófelvétel alapján. Ezen a környéken még nincs ellenőrző (emberi) címke, ezért a becslés bizonytalanabb.',
     )
     // other reasons keep the generic wording; a high segment has no caveat
     expect(confidenceExplanation('medium', 9, 'disagreement')).toBe(
-      '9 képkocka alapján; a képek nem teljesen egyeznek, vagy kevés a kép.',
+      '9 fotófelvétel alapján; a képek nem teljesen egyeznek, vagy kevés a kép.',
     )
     expect(confidenceExplanation('high', 24, 'unlabelled_area')).toBe(
-      '24 képkocka alapján; a képek egybehangzóan ugyanazt mutatják.',
+      '24 fotófelvétel alapján; a képek egybehangzóan ugyanazt mutatják.',
     )
     expect(confidenceExplanation('medium', 0, 'unlabelled_area')).toBe(
-      'Nincs hozzá képkocka – a becslés nem ellenőrizhető.',
+      'Nincs hozzá fotófelvétel – a becslés nem ellenőrizhető.',
     )
   })
 
   it('handles zero frames and unknown levels', () => {
-    expect(confidenceExplanation('low', 0)).toBe('Nincs hozzá képkocka – a becslés nem ellenőrizhető.')
-    expect(confidenceExplanation('weird', 5)).toBe('5 képkocka alapján.')
+    expect(confidenceExplanation('low', 0)).toBe('Nincs hozzá fotófelvétel – a becslés nem ellenőrizhető.')
+    expect(confidenceExplanation('weird', 5)).toBe('5 fotófelvétel alapján.')
   })
 })
 

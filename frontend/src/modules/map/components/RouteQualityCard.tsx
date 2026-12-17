@@ -139,7 +139,7 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
           {worst.length > 0 && (
             <div>
               <div className="road-card__dim">
-                Legrosszabb szakaszok
+                Figyelmet érdemlő szakaszok
               </div>
               <ul className="route-quality__worst">
                 {worst.map(segment => (
@@ -160,6 +160,7 @@ const RouteQualityCard: React.FC<RouteQualityCardProps> = ({
           )}
         </>
       )}
+      <p className="road-card__dim" data-testid="route-disclaimer">Tájékoztató jellegű becslés.</p>
     </section>
   )
 }

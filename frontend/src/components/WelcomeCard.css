@@ -21,6 +21,11 @@
   line-height: 1.5;
 }
 
+.map-welcome p.map-welcome__note {
+  margin-top: calc(-1 * var(--sr-space-1));
+  font-size: var(--sr-text-sm);
+}
+
 .map-welcome__actions {
   display: flex;
   flex-wrap: wrap;

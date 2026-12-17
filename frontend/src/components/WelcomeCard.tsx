@@ -42,6 +42,7 @@ export default function WelcomeCard() {
         Nézd meg a már elemzett utak becsült állapotát indulás előtt.
         Hasonlítsd össze a térképen látható utakat, és keress simább lehetőséget.
       </p>
+      <p className="map-welcome__note">Tájékoztató jellegű, mesterséges intelligenciával készült becslés.</p>
       <div className="map-welcome__actions">
         <button className="sr-btn sr-btn--primary" type="button" onClick={() => setVisible(false)}>Vágjunk bele</button>
         <Link to={ROUTES.ABOUT.path}>Mi ez a térkép?</Link>

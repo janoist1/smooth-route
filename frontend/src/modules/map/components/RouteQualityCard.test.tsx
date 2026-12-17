@@ -108,7 +108,7 @@ describe('RouteQualityCard', () => {
   it('lists the worst segments and reports a click', () => {
     const onSelectSegment = vi.fn()
     renderCard({ onSelectSegment })
-    expect(screen.getByText('Legrosszabb szakaszok')).toBeInTheDocument()
+    expect(screen.getByText('Figyelmet érdemlő szakaszok')).toBeInTheDocument()
 
     const buttons = screen.getAllByRole('button')
     expect(buttons).toHaveLength(2)
@@ -143,7 +143,7 @@ describe('RouteQualityCard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Nincs adat erre az útvonalra.')
     expect(screen.getByRole('img')).toHaveStyle({ backgroundColor: RQI_UNKNOWN.color })
     expect(screen.queryByTestId('route-mean')).not.toBeInTheDocument()
-    expect(screen.queryByText('Legrosszabb szakaszok')).not.toBeInTheDocument()
+    expect(screen.queryByText('Figyelmet érdemlő szakaszok')).not.toBeInTheDocument()
   })
 
   it('warns when only a small part of the route is measured', () => {

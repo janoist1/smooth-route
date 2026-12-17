@@ -2,7 +2,10 @@ import { streetViewEmbedUrl } from './segments/geometry'
 import type { PathMidpoint } from './segments/geometry'
 
 export const CAPTURE_PREVIEW_TITLE = 'Utcaképfelvétel előnézete'
+/** Insider cards (frame, Közút): opens the analysed capture. */
 export const CAPTURE_LINK_LABEL = 'Felvétel megnyitása'
+/** Public segment card: an optional look at the place, not our input. */
+export const PLACE_LINK_LABEL = 'Helyszín megtekintése a Google Térképen'
 
 export const STREET_VIEW_FLIP_LABEL = 'Másik irány'
 

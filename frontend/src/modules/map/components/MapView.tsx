@@ -21,7 +21,7 @@ import { useRqiDisplaySource } from '../../settings/hooks'
 import QualityGridLayer from './QualityGridLayer'
 import StaleImageToggle from './StaleImageToggle'
 import MapLayersControl from './MapLayersControl'
-import { loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../layerPrefs'
+import { DEFAULT_LAYER_PREFS, loadLayerPrefs, saveLayerPrefs, type LayerPrefs } from '../layerPrefs'
 import { BASE_MAPS } from '../baseMaps'
 import { routingAttribution } from '../routingAttribution'
 import { isStaleCapture } from '../captureDate'
@@ -200,9 +200,12 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
   const [layerPrefs, setLayerPrefs] = useState<LayerPrefs>(loadLayerPrefs)
   const updateLayerPrefs = (patch: Partial<LayerPrefs>) => setLayerPrefs(prev => ({ ...prev, ...patch }))
   useEffect(() => saveLayerPrefs(layerPrefs), [layerPrefs])
+  // Public visitors get one map: no layers button, the default light base
+  // map, no overlays (owner, 2026-12-17). Insiders keep the switches.
+  const showLayersControl = isAdmin || canViewKozut
   const showKozut = layerPrefs.kozut
-  const dimStale = layerPrefs.dimStale
-  const mapStyle = layerPrefs.mapStyle
+  const dimStale = showLayersControl && layerPrefs.dimStale
+  const mapStyle = showLayersControl ? layerPrefs.mapStyle : DEFAULT_LAYER_PREFS.mapStyle
   const mapRef = useRef<L.Map>(null)
   const { status: kozutStatus } = useKozutState()
   // One canvas for every vector layer (segments, dots, route). The tolerance
@@ -383,7 +386,7 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
 
       <RoutePlanner />
 
-      <MapLayersControl
+      {showLayersControl && <MapLayersControl
         mapStyle={mapStyle}
         onMapStyleChange={style => updateLayerPrefs({ mapStyle: style })}
         open={layerPrefs.open}
@@ -396,7 +399,7 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
         {showStaleToggle && (
           <StaleImageToggle enabled={dimStale} onChange={value => updateLayerPrefs({ dimStale: value })} />
         )}
-      </MapLayersControl>
+      </MapLayersControl>}
 
       {/* Both detail cards share the same slot. A frame takes priority when open. */}
       {selectedSegment && (

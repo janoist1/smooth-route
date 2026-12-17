@@ -14,8 +14,8 @@ export default function AboutPage() {
           <section aria-labelledby="about-intro">
             <h1 className="sr-title" id="about-intro">Rólunk</h1>
             <p>
-              A Simaút független, ingyenes térkép a magyar utak becsült állapotáról.
-              Hasonlítsd össze a már elemzett utakat, és keress simább lehetőséget indulás előtt.
+              A Simaút független, ingyenes térkép a magyar utak becsült burkolatállapotáról.
+              Segít összevetni az útvonalakat, és kényelmesebb, simább lehetőséget választani indulás előtt.
             </p>
             <Link className="about-page__map-link sr-btn sr-btn--primary" to={ROUTES.HOME.path}>Vissza a térképhez</Link>
           </section>
@@ -23,9 +23,8 @@ export default function AboutPage() {
           <section aria-labelledby="about-method">
             <h2 className="sr-title" id="about-method">Hogyan működik?</h2>
             <p>
-              Utcaképfelvételek alapján mesterséges intelligencia becsüli meg a képen látható
-              útburkolat állapotát. A térkép színei az útminőség-index (RQI) szerinti értékelést
-              mutatják. A skála {RQI_LEVELS.length} fokozata sorrendben {levelLabels}.
+              Utcaképfelvételek alapján mesterséges intelligencia becsüli meg az útburkolat látható
+              állapotát. A térkép színei ezt a becslést mutatják egy ötfokú skálán. A skála {RQI_LEVELS.length} fokozata sorrendben {levelLabels}.
             </p>
             <ul className="about-page__legend" aria-label="Útminőségi szintek">
               {RQI_LEVELS.map(level => (
@@ -40,16 +39,21 @@ export default function AboutPage() {
           <section aria-labelledby="about-goal">
             <h2 className="sr-title" id="about-goal">Célunk</h2>
             <p>
-              Szeretnénk, hogy láthatóbb legyen, hol okoz gondot a burkolat, és hol találsz simább utat.
-              Egy kátyú megrongálhatja a gumit vagy a felnit, az ismétlődő ütések pedig idővel
-              koptatják a futóművet.
+              Szeretnénk, hogy indulás előtt könnyebb legyen kényelmes, járműkímélő útvonalat választani.
+              A térkép kiegészítő tájékoztatás: a hivatalos útállapot-információt és a közútkezelők
+              munkáját nem helyettesíti.
             </p>
           </section>
 
           <section aria-labelledby="about-faq">
             <h2 className="sr-title" id="about-faq">GYIK</h2>
+            <h3>Hivatalos adat ez?</h3>
+            <p>
+              Nem. Az értékelések mesterséges intelligenciával készült, tájékoztató jellegű becslések.
+              Hivatalos útállapot-információért az illetékes közútkezelő a mérvadó.
+            </p>
             <h3>Mennyire pontos az értékelés?</h3>
-            <p>A pontszám képi becslés, amely tévedhet. Budapesten egyelőre bizonytalanabb.</p>
+            <p>A becslés tévedhet, ezért kezeld fenntartással. Budapesten egyelőre bizonytalanabb.</p>
             <h3>Mennyire friss az adat?</h3>
             <p>
               Az értékelés a felvétel idején látható állapotot mutatja. A részletkártyán megnézheted

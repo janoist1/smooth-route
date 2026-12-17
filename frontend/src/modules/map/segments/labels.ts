@@ -39,8 +39,8 @@ export const confidenceExplanation = (
   reason?: string | null,
 ): string => {
   const n = Math.max(0, Math.round(nImages))
-  if (n === 0) return 'Nincs hozzá képkocka – a becslés nem ellenőrizhető.'
-  const basis = `${n} képkocka alapján`
+  if (n === 0) return 'Nincs hozzá fotófelvétel – a becslés nem ellenőrizhető.'
+  const basis = `${n} fotófelvétel alapján`
   if (reason === 'unlabelled_area' && level !== 'high') return `${basis}. ${UNLABELLED_AREA_HU}`
   switch (level) {
     case 'high':
