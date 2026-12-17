@@ -218,6 +218,14 @@ test('route planner: alternatives, selection and quality summary', async ({ page
     destination: 'Balatonfüred',
   })
 
+  // Phone: the bottom sheet drops to its peek summary so the route shows on
+  // the map; tapping it opens the alternatives.
+  if (isMobile) {
+    const peek = page.getByRole('button', { name: 'Útvonal részletei' })
+    await expect(peek).toContainText('2 változat')
+    await peek.click()
+  }
+
   // Both alternatives, badged; the confident smoothest one is selected by default.
   const alternatives = page.getByRole('region', { name: 'Útvonal-változatok' })
   const fastest = alternatives.getByTestId('route-alt-0')
@@ -237,11 +245,13 @@ test('route planner: alternatives, selection and quality summary', async ({ page
   const path = (await nextQuality).postDataJSON().variables.path as [number, number][]
   expect(path[0][0]).toBeCloseTo(BALATON.lat, 5)
 
-  // The selected route crosses the map centre: the vector canvas turns violet there.
-  const { centre } = await screenProjector(page)
+  // The map fits the planned routes; the selected one turns the vector canvas
+  // violet at its midpoint.
   await expect
     .poll(async () => {
-      const px = await canvasPixel(page, centre.x, centre.y)
+      const { toScreen } = await screenProjector(page)
+      const mid = toScreen(BALATON.lat, BALATON.lng)
+      const px = await canvasPixel(page, mid.x, mid.y)
       return px !== null && px.a > 0 && px.b > px.r + 40 && px.r > px.g + 30
     })
     .toBe(true)
