@@ -1,13 +1,20 @@
-import { useId, useState } from 'react'
-import { ChevronUp, MapPin, Play, Route, X } from 'lucide-react'
+import { useId, useRef, useState, type PointerEvent } from 'react'
+import { ChevronDown, ChevronUp, MapPin, Play, Route, X } from 'lucide-react'
 import { useMap } from '../hooks'
 import { useViewer } from '../../auth'
 import { useRoadSegments } from '../segments/hooks'
 import type { RoadSegment } from '../segments/types'
-import { isNarrowScreen } from '../screen'
+import { isNarrowScreen, useNarrowScreen } from '../screen'
 import RouteQualityCard from './RouteQualityCard'
 import RouteAlternatives from './RouteAlternatives'
+import RoutePeek from './RoutePeek'
 import './roadCards.css'
+
+/** Phone bottom-sheet heights; the CSS gives each one its height. */
+type SheetSnap = 'peek' | 'half' | 'full'
+const SNAPS: SheetSnap[] = ['peek', 'half', 'full']
+/** A drag on the grabber shorter than this (px) counts as a tap. */
+const DRAG_THRESHOLD_PX = 30
 
 const RoutePlanner = () => {
   const [isOpen, setIsOpen] = useState(() => !isNarrowScreen())
@@ -21,6 +28,39 @@ const RoutePlanner = () => {
   const { isAdmin: canAnalyze } = useViewer()
   const { routeQuality, routeQualityLoading, routeQualityError, focusSegment, refreshRouteQuality } = useRoadSegments()
 
+  // Phone: the planner is a bottom sheet (peek / half / full). The form opens
+  // at half height; a freshly planned route drops it to the peek summary so the
+  // route stays visible on the map above it.
+  const narrow = useNarrowScreen()
+  const [snap, setSnap] = useState<SheetSnap>('half')
+  const planKey = routeAlternatives ?? routePoints
+  const [lastPlan, setLastPlan] = useState(planKey)
+  if (planKey !== lastPlan) {
+    setLastPlan(planKey)
+    if (planKey) setSnap('peek')
+  }
+  const dragStart = useRef<number | null>(null)
+  const dragged = useRef(false)
+  const step = (dir: 1 | -1) =>
+    setSnap(current => SNAPS[Math.min(SNAPS.length - 1, Math.max(0, SNAPS.indexOf(current) + dir))])
+  const onGrabberDown = (event: PointerEvent<HTMLButtonElement>) => {
+    dragStart.current = event.clientY
+    dragged.current = false
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+  }
+  const onGrabberUp = (event: PointerEvent<HTMLButtonElement>) => {
+    if (dragStart.current == null) return
+    const dy = event.clientY - dragStart.current
+    dragStart.current = null
+    if (Math.abs(dy) < DRAG_THRESHOLD_PX) return
+    dragged.current = true
+    step(dy < 0 ? 1 : -1)
+  }
+  const onGrabberClick = () => {
+    if (dragged.current) { dragged.current = false; return }
+    setSnap(current => (current === 'peek' ? 'half' : 'peek'))
+  }
+
   const handleSelectSegment = (segment: RoadSegment) => {
     focusSegment(segment)
     if (isNarrowScreen()) setIsOpen(false)
@@ -28,6 +68,7 @@ const RoutePlanner = () => {
 
   const handleClose = () => {
     setIsOpen(false)
+    setSnap('half')
     clearRoute()
     cancelPickingLocation()
   }
@@ -54,14 +95,38 @@ const RoutePlanner = () => {
   const { progress: jobProgress, status: jobStatus, message: jobMessage } =
     job || { progress: 0, status: null, message: null }
 
+  const peek = narrow && snap === 'peek'
+  const sizeButton = !narrow
+    ? { label: 'Panel összecsukása', title: 'Panel összecsukása (az útvonal megmarad)', icon: <ChevronUp size={20} aria-hidden="true" />, onClick: () => setIsOpen(false) }
+    : snap === 'full'
+      ? { label: 'Panel kisebbre', title: 'Panel kisebbre', icon: <ChevronDown size={20} aria-hidden="true" />, onClick: () => setSnap('peek') }
+      : { label: 'Panel nagyobbra', title: 'Panel nagyobbra', icon: <ChevronUp size={20} aria-hidden="true" />, onClick: () => step(1) }
+
   return (
-    <section className="route-planner sr-panel" aria-labelledby={id}>
+    <section
+      className={`route-planner sr-panel${narrow ? ' route-planner--sheet' : ''}`}
+      data-snap={narrow ? snap : undefined}
+      aria-labelledby={id}
+    >
+      {narrow && (
+        <button
+          type="button"
+          className="route-planner__grabber"
+          aria-label={peek ? 'Panel kinyitása' : 'Panel összecsukása'}
+          onPointerDown={onGrabberDown}
+          onPointerUp={onGrabberUp}
+          onPointerCancel={() => { dragStart.current = null }}
+          onClick={onGrabberClick}
+        >
+          <span aria-hidden="true" />
+        </button>
+      )}
       <header className="route-planner__header">
         <h2 className="sr-title" id={id}><Route size={20} aria-hidden="true" /> Útvonal</h2>
         <div className="route-planner__header-actions">
-          <button type="button" className="sr-icon-btn" onClick={() => setIsOpen(false)}
-            title="Panel összecsukása (az útvonal megmarad)" aria-label="Panel összecsukása">
-            <ChevronUp size={20} aria-hidden="true" />
+          <button type="button" className="sr-icon-btn" onClick={sizeButton.onClick}
+            title={sizeButton.title} aria-label={sizeButton.label}>
+            {sizeButton.icon}
           </button>
           <button type="button" className="sr-icon-btn" onClick={handleClose} aria-label="Bezárás és útvonal törlése">
             <X size={20} aria-hidden="true" />
@@ -69,6 +134,16 @@ const RoutePlanner = () => {
         </div>
       </header>
 
+      {peek ? (
+        <RoutePeek
+          route={selectedRoute}
+          routeCount={routeAlternatives?.length ?? 0}
+          quality={routeQuality}
+          loading={routeQualityLoading || isPlanningRoute}
+          hasRoute={Boolean(routePoints)}
+          onExpand={() => setSnap('half')}
+        />
+      ) : (<>
       {([
         { field: 'origin', value: origin, label: 'Honnan', pickLabel: 'Indulási hely kijelölése a térképen' },
         { field: 'destination', value: destination, label: 'Hová', pickLabel: 'Cél kijelölése a térképen' },
@@ -145,6 +220,7 @@ const RoutePlanner = () => {
           <div className="sr-muted">Azonosító: {routeAnalysisJobId}</div>
         </div>
       )}
+      </>)}
     </section>
   )
 }

@@ -131,6 +131,30 @@ const SegmentFocusController = ({
   return null
 }
 
+/**
+ * Bring a freshly planned route (all its alternatives) into view, clear of the
+ * planner: the left panel on a wide screen, the bottom sheet's peek on a phone.
+ * Picking another alternative does not move the map.
+ */
+const RouteFit = ({ planKey, points }: { planKey: unknown; points: [number, number][] }) => {
+  const map = useMapEvents({})
+  const handled = useRef(planKey)
+  useEffect(() => {
+    if (planKey === handled.current) return
+    handled.current = planKey
+    if (!planKey || points.length < 2) return
+    const size = map.getSize()
+    const narrow = isNarrowScreen()
+    const sidePanel = !narrow && size.x >= 800
+    map.fitBounds(L.latLngBounds(points), {
+      paddingTopLeft: [sidePanel ? 390 : 32, 96],
+      paddingBottomRight: [narrow ? 32 : 72, narrow ? 240 : 96],
+      maxZoom: 16,
+    })
+  }, [planKey, points, map])
+  return null
+}
+
 interface MapViewProps {
   onTrain: (id: string | number) => void
   onMapMove: (bbox: number[], center: [number, number], zoom: number) => void
@@ -284,6 +308,11 @@ const MapView: React.FC<MapViewProps> = ({ onTrain, onMapMove }) => {
               pathOptions={{ color: MAP_COLORS.routeAlt, weight: 6, opacity: 0.8, lineCap: 'round' }}
             />
           ))}
+
+        <RouteFit
+          planKey={routeAlternatives ?? routePoints}
+          points={routeAlternatives ? routeAlternatives.flatMap(r => r.points) : routePoints ?? []}
+        />
 
         {routePoints && (
           <Polyline

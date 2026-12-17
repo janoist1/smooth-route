@@ -72,10 +72,16 @@ const STATES = {
     const toggle = page.locator('.route-planner-toggle')
     if (await toggle.count()) await toggle.click()
     const inputs = page.locator('.route-planner input')
-    await inputs.nth(0).fill('47.4979, 19.0402')
-    await inputs.nth(1).fill('47.1860, 18.4221')
+    await inputs.nth(0).fill('47.5120, 18.9300')
+    await inputs.nth(1).fill('47.4770, 19.0470')
     await page.locator('.route-planner button', { hasText: /útvonal (mutatása|keresése)/i }).first().click()
     await page.waitForTimeout(6000)
+  },
+  'route-details': async page => {
+    await STATES.alternatives(page)
+    // Phone: the planned route sits in the bottom sheet's peek; open it.
+    const peek = page.locator('.route-peek')
+    if (await peek.count()) { await peek.click(); await page.waitForTimeout(600) }
   },
   loading: async page => {
     await page.addInitScript(seen)

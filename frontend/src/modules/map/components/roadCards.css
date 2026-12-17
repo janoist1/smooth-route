@@ -284,6 +284,53 @@
   background: var(--sr-brand-tint);
 }
 
+.route-peek {
+  display: grid;
+  gap: var(--sr-space-2);
+  width: 100%;
+  min-height: var(--sr-target);
+  padding: var(--sr-space-1) 0;
+  border: 0;
+  background: none;
+  color: var(--sr-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.route-peek__line {
+  display: flex;
+  align-items: center;
+  gap: var(--sr-space-2);
+  font-size: var(--sr-text-md);
+}
+
+.route-peek__more {
+  margin-left: auto;
+  color: var(--sr-brand-strong);
+  font-size: var(--sr-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.route-planner__grabber {
+  display: grid;
+  place-items: center;
+  height: 24px;
+  margin: 0 calc(-1 * var(--sr-space-4)) calc(-1 * var(--sr-space-2));
+  border: 0;
+  background: none;
+  cursor: grab;
+  touch-action: none;
+}
+
+.route-planner__grabber span {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--sr-radius-pill);
+  background: var(--sr-border-strong);
+}
+
 .route-planner__job progress {
   display: block;
   width: 100%;
@@ -558,6 +605,10 @@
   .map-notice__spinner {
     animation: none;
   }
+
+  .route-planner--sheet {
+    transition: none;
+  }
 }
 
 /* Legend colours stay visible when the details are collapsed. */
@@ -696,6 +747,58 @@
     right: var(--sr-gutter);
     width: auto;
     max-height: calc(100dvh - var(--sr-public-top) - var(--map-control-bottom) - var(--map-zoom-height) - var(--sr-target) - var(--sr-space-4) - var(--map-sheet-offset));
+  }
+
+  /* Phone: the planner is a bottom sheet with three heights. The map controls
+     and legend ride on top of it (peek / half); at full height it covers them. */
+  .map-page {
+    --route-sheet-peek: calc(136px + env(safe-area-inset-bottom));
+    --route-sheet-half: 54dvh;
+    --route-sheet-full: calc(100dvh - var(--sr-public-top) + var(--sr-space-4));
+  }
+
+  .map-page:has(.route-planner--sheet[data-snap='peek']) {
+    --map-sheet-offset: var(--route-sheet-peek);
+  }
+
+  .map-page:has(.route-planner--sheet[data-snap='half']) {
+    --map-sheet-offset: var(--route-sheet-half);
+  }
+
+  .route-planner.route-planner--sheet {
+    inset: auto 0 0;
+    width: auto;
+    height: var(--route-sheet-half);
+    max-height: none;
+    gap: var(--sr-space-2);
+    padding: 0 var(--sr-space-4) calc(var(--sr-space-4) + env(safe-area-inset-bottom));
+    border-radius: var(--sr-radius-lg) var(--sr-radius-lg) 0 0;
+    z-index: 1060;
+    transition: height 0.2s ease;
+  }
+
+  .route-planner--sheet[data-snap='peek'] {
+    height: var(--route-sheet-peek);
+    overflow: hidden;
+  }
+
+  .route-planner--sheet[data-snap='full'] {
+    height: var(--route-sheet-full);
+  }
+
+  /* A road card (also a bottom sheet) takes the place of the planner sheet;
+     closing the card brings the planner back as it was. */
+  .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) {
+    --map-sheet-offset: var(--map-sheet-height);
+  }
+
+  .map-page:has(.road-card:not(.road-card--behind), .map-kozut-popup) .route-planner--sheet {
+    display: none;
+  }
+
+  .route-planner--sheet .route-planner__header {
+    border-bottom: 0;
+    padding-bottom: 0;
   }
 
   .map-page:has(.route-planner) .map-notices {
